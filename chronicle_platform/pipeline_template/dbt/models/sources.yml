@@ -1,0 +1,10 @@
+version: 2
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: ingested_events
+  - name: ref
+    schema: ref
+    tables:
+      - name: pincodes

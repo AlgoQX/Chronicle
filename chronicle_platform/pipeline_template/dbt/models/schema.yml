@@ -1,0 +1,43 @@
+version: 2
+models:
+  - name: stg_shipment_events
+    meta:
+      chronicle:
+        event_key: event_id
+        upstream: raw.ingested_events
+        cardinality: one_to_one
+        filters: []
+        rejections: []
+  - name: rej_shipment_events
+    meta:
+      chronicle:
+        role: rejection
+  - name: int_shipment_events_valid
+    meta:
+      chronicle:
+        event_key: event_id
+        upstream: stg_shipment_events
+        cardinality: one_to_one
+        filters: ["status = 'TEST'"]
+        rejections: [rej_shipment_events]
+  - name: fct_shipment_events
+    meta:
+      chronicle:
+        event_key: event_id
+        upstream: int_shipment_events_valid
+        cardinality: one_to_one
+        filters: []
+        rejections: []
+  - name: fct_cod_collections
+    # Sibling of fct_shipment_events (both read int_shipment_events_valid). The upstream is written
+    # schema-qualified, like raw.ingested_events above: the investigator's current linear lineage
+    # walk keys children by the bare upstream name and keeps only the last one dbt happens to list,
+    # so a bare name here would make the lineage depend on manifest order. DAG-aware lineage
+    # resolves main.<model> to the model.
+    meta:
+      chronicle:
+        event_key: event_id
+        upstream: main.int_shipment_events_valid
+        cardinality: one_to_one
+        filters: ["payment_mode <> 'COD'"]
+        rejections: []

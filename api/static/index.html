@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chronicle</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #14181f; --muted: #5b6472; --line: #dde1e7;
+    --red: #c62828; --red-bg: #fdecea; --green: #2e7d32; --green-bg: #e8f5e9;
+    --amber: #b26a00; --amber-bg: #fff4e0; --accent: #1f4fd1; --accent-bg: #e8eefc;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Tamil", sans-serif; }
+  header { background: var(--ink); color: #fff; padding: 14px 24px; display: flex; align-items: baseline; gap: 20px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 26px; letter-spacing: .5px; }
+  header .tag { color: #c9d1dc; font-size: 16px; }
+  .layout { display: grid; grid-template-columns: 340px 1fr; height: calc(100% - 62px); }
+  aside { border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto; padding: 16px; }
+  main { overflow-y: auto; padding: 20px 28px 60px; }
+  h2 { font-size: 18px; margin: 22px 0 10px; }
+  h2:first-child { margin-top: 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  select, input[type=password] { font: inherit; padding: 6px; border-radius: 6px; border: 1px solid var(--line); width: 100%; }
+  [hidden] { display: none !important; }
+  .run-tag { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .run-box { display: grid; gap: 8px; margin-bottom: 8px; }
+  .run-row { display: flex; gap: 8px; }
+  .run-row button { flex: 1; }
+  #job-status { min-height: 22px; font-size: 14px; }
+  .inc-list { list-style: none; padding: 0; margin: 0; }
+  .inc-list li { border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; margin-bottom: 8px; cursor: pointer; }
+  .inc-list li:hover { border-color: var(--accent); }
+  .inc-list li.sel { border-color: var(--accent); background: var(--accent-bg); }
+  .inc-id { font-family: var(--mono); font-size: 13px; word-break: break-all; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .4px; }
+  .badge.incident { background: var(--red-bg); color: var(--red); }
+  .badge.false_alarm { background: var(--green-bg); color: var(--green); }
+  .badge.insufficient_evidence { background: var(--amber-bg); color: var(--amber); }
+  .badge.big { font-size: 16px; padding: 4px 14px; }
+  .alert-box { border-left: 5px solid var(--red); background: var(--red-bg); padding: 12px 16px; border-radius: 6px; }
+  .alert-box .name { font-weight: 700; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 14px; }
+  .title-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .title-row h2 { margin: 0; font-family: var(--mono); font-size: 20px; }
+  table { border-collapse: collapse; width: 100%; background: var(--panel); }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); background: #fafbfc; }
+  td.num { font-variant-numeric: tabular-nums; text-align: right; }
+  tr.first td { background: #fff7f6; font-weight: 600; }
+  .cat { font-family: var(--mono); font-weight: 700; font-size: 17px; }
+  .conf { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+  .conf-bar { flex: 1; height: 12px; background: #eceff3; border-radius: 6px; overflow: hidden; max-width: 360px; }
+  .conf-fill { height: 100%; background: var(--accent); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .chip { display: inline-flex; gap: 6px; align-items: baseline; border-radius: 6px; padding: 3px 9px; font-size: 14px; border: 1px solid var(--line); background: #fff; }
+  .chip.pass { background: var(--green-bg); border-color: #b8dcbb; }
+  .chip.fail { background: var(--red-bg); border-color: #f2b8b5; }
+  .chip.ev { font-family: var(--mono); cursor: pointer; background: var(--accent-bg); border-color: #c3d1f7; }
+  .chip.ev.contra { background: var(--amber-bg); border-color: #f0d199; }
+  .critic-list { list-style: none; padding: 0; margin: 6px 0; }
+  .critic-list li { margin: 4px 0; display: flex; gap: 8px; align-items: baseline; }
+  .critic-list .detail { color: var(--muted); font-size: 14px; }
+  pre { background: #10141b; color: #e6e9ee; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font: 13px/1.45 var(--mono); white-space: pre-wrap; word-break: break-word; margin: 6px 0; }
+  .proof { border-top: 1px dashed var(--line); margin-top: 12px; padding-top: 10px; }
+  .repro.yes { color: var(--green); font-weight: 700; }
+  .repro.no { color: var(--red); font-weight: 700; }
+  .label { font-size: 13px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); margin-top: 8px; }
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; }
+  summary { cursor: pointer; font-weight: 600; }
+  .mono { font-family: var(--mono); font-size: 13px; }
+  .q { font-family: var(--mono); font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+  .linkish { color: var(--accent); cursor: pointer; font-size: 13px; border: 0; background: none; padding: 0; }
+  tr.hl td { animation: hl 2.4s ease-out; }
+  @keyframes hl { 0% { background: #ffe58a; } 100% { background: transparent; } }
+  .stats { color: var(--muted); font-size: 14px; margin-top: 18px; }
+  .empty { color: var(--muted); padding: 60px 0; text-align: center; font-size: 18px; }
+  ul.plain { margin: 4px 0; padding-left: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Chronicle</h1>
+  <span class="tag">Every failure leaves a trace. Chronicle finds it, follows it and proves the cause.</span>
+</header>
+<div class="layout">
+  <aside>
+    <section id="run-section" hidden>
+      <h2>Run a scenario</h2>
+      <div class="run-box">
+        <label class="small muted" for="demo-token">Demo token</label>
+        <input id="demo-token" type="password" autocomplete="off" spellcheck="false" placeholder="X-Chronicle-Token">
+        <select id="scenario-select"><option value="hero">hero</option></select>
+        <div class="run-row">
+          <button id="run-btn" class="primary">Run</button>
+          <button id="random-btn">Random unseen incident</button>
+        </div>
+        <div id="job-status" class="muted"></div>
+      </div>
+    </section>
+    <div id="readonly-note" class="muted small" hidden>Read-only investigator. The demo harness is off.</div>
+    <h2>Incidents</h2>
+    <ul id="incident-list" class="inc-list"></ul>
+    <div id="incident-empty" class="muted small">No reports yet.</div>
+  </aside>
+  <main id="main">
+    <div class="empty">Select an incident on the left.</div>
+  </main>
+</div>
+<script>
+"use strict";
+(function () {
+  // demoToken lives only in this closure: never in localStorage, cookies or the URL.
+  var state = { selected: null, selectedRun: null, report: null, jobId: null, lastListKey: "", demoToken: "" };
+
+  // ---------- DOM helpers (all data goes through textContent) ----------
+  function el(tag, attrs, children) {
+    var n = document.createElement(tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (!Object.prototype.hasOwnProperty.call(attrs, k)) continue;
+        var v = attrs[k];
+        if (v === undefined || v === null) continue;
+        if (k === "class") n.className = v;
+        else if (k === "text") n.textContent = String(v);
+        else if (k === "onclick") n.addEventListener("click", v);
+        else n.setAttribute(k, String(v));
+      }
+    }
+    (children || []).forEach(function (c) {
+      if (c === null || c === undefined) return;
+      n.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+    });
+    return n;
+  }
+  function txt(v) { return v === null || v === undefined ? "" : String(v); }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function fmtNum(v) { return typeof v === "number" ? v.toLocaleString("en-IN") : txt(v); }
+  function evRowId(id) { return "ev-row-" + String(id).replace(/[^A-Za-z0-9_-]/g, "_"); }
+
+  function getJSON(url, opts) {
+    return fetch(url, opts).then(function (r) {
+      if (!r.ok) {
+        return r.text().then(function (t) {
+          var msg = t;
+          try { msg = JSON.parse(t).detail || t; } catch (e) {}
+          var err = new Error(msg); err.status = r.status; throw err;
+        });
+      }
+      return r.json();
+    });
+  }
+
+  function runLabel(run) {
+    if (!run || run === "main") return "main runtime";
+    return "run " + String(run).slice(0, 8);
+  }
+  function incidentUrl(id, run, suffix) {
+    var u = "/api/incidents/" + encodeURIComponent(id) + (suffix || "");
+    if (run) u += (u.indexOf("?") === -1 ? "?" : "&") + "run=" + encodeURIComponent(run);
+    return u;
+  }
+
+  // ---------- scenarios and jobs (demo harness, only when the server enables it) ----------
+  var runSection = document.getElementById("run-section");
+  var readonlyNote = document.getElementById("readonly-note");
+  var tokenInput = document.getElementById("demo-token");
+  var sel = document.getElementById("scenario-select");
+  var runBtn = document.getElementById("run-btn");
+  var randBtn = document.getElementById("random-btn");
+  var jobStatus = document.getElementById("job-status");
+
+  tokenInput.addEventListener("input", function () { state.demoToken = tokenInput.value; });
+
+  function demoHeaders(extra) {
+    var h = { "X-Chronicle-Token": state.demoToken };
+    for (var k in (extra || {})) { if (Object.prototype.hasOwnProperty.call(extra, k)) h[k] = extra[k]; }
+    return h;
+  }
+
+  function loadHealth() {
+    getJSON("/api/health").then(function (h) {
+      var on = !!(h && h.demo_mode === true);
+      runSection.hidden = !on;
+      readonlyNote.hidden = on;
+      if (on) loadScenarios();
+    }).catch(function () { runSection.hidden = true; readonlyNote.hidden = false; });
+  }
+
+  function demoError(e) {
+    if (e.status === 401) return "Wrong or missing demo token.";
+    if (e.status === 403) return "The demo harness only accepts local clients.";
+    if (e.status === 404) return "The demo harness is off on this server.";
+    if (e.status === 409) return "Another run is in progress.";
+    return "Error: " + e.message;
+  }
+
+  function loadScenarios() {
+    getJSON("/api/scenarios").then(function (items) {
+      if (!items || !items.length) return;
+      clear(sel);
+      items.forEach(function (s) {
+        var label = txt(s.name) + (s.description ? " — " + txt(s.description) : "");
+        sel.appendChild(el("option", { value: txt(s.name), text: label }));
+      });
+    }).catch(function () {});
+  }
+
+  function setRunning(on) { runBtn.disabled = on; randBtn.disabled = on; }
+
+  function startRun(scenario) {
+    if (!state.demoToken) { jobStatus.textContent = "Enter the demo token first."; return; }
+    setRunning(true);
+    jobStatus.textContent = "Starting " + scenario + "…";
+    getJSON("/api/run", {
+      method: "POST", headers: demoHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ scenario: scenario })
+    }).then(function (res) {
+      state.jobId = res.job_id;
+      jobStatus.textContent = "Running " + scenario + " (" + runLabel(res.job_id) + ")…";
+      pollJob();
+    }).catch(function (e) {
+      setRunning(false);
+      jobStatus.textContent = demoError(e);
+    });
+  }
+
+  function pollJob() {
+    if (!state.jobId) return;
+    getJSON("/api/jobs/" + encodeURIComponent(state.jobId), { headers: demoHeaders() }).then(function (j) {
+      if (j.status === "running") { setTimeout(pollJob, 1500); return; }
+      setRunning(false);
+      state.jobId = null;
+      if (j.status === "done") {
+        jobStatus.textContent = j.incident_id
+          ? "Done: " + txt(j.incident_id) + " (" + runLabel(j.run) + ")"
+          : "Done: " + txt(j.note || "no incident");
+        refreshList().then(function () { if (j.incident_id) selectIncident(j.incident_id, j.run); });
+      } else {
+        jobStatus.textContent = "Error: " + txt(j.error);
+      }
+    }).catch(function (e) {
+      setRunning(false); state.jobId = null;
+      jobStatus.textContent = demoError(e);
+    });
+  }
+
+  runBtn.addEventListener("click", function () { startRun(sel.value || "hero"); });
+  randBtn.addEventListener("click", function () { startRun("random"); });
+
+  // ---------- incident list ----------
+  var list = document.getElementById("incident-list");
+  var listEmpty = document.getElementById("incident-empty");
+
+  function refreshList() {
+    return getJSON("/api/incidents").then(function (items) {
+      var key = JSON.stringify(items) + "|" + state.selected + "|" + state.selectedRun;
+      if (key === state.lastListKey) return;
+      state.lastListKey = key;
+      clear(list);
+      listEmpty.style.display = items.length ? "none" : "block";
+      items.forEach(function (it) {
+        var isSel = it.incident_id === state.selected && (it.run || "main") === (state.selectedRun || "main");
+        var li = el("li", { class: isSel ? "sel" : "" }, [
+          el("div", { class: "inc-id", text: it.incident_id }),
+          el("div", { class: "run-tag", title: txt(it.run), text: runLabel(it.run) }),
+          el("div", {}, [
+            el("span", { class: "badge " + txt(it.verdict), text: txt(it.verdict).replace(/_/g, " ") }),
+            " ",
+            el("span", { class: "muted small", text: txt(it.scenario) })
+          ]),
+          el("div", { class: "muted small", text:
+            (it.top_cause ? it.top_cause + (typeof it.confidence === "number" ? " · " + Math.round(it.confidence * 100) + "%" : "") + " · " : "") +
+            (it.created ? new Date(it.created).toLocaleString() : "") })
+        ]);
+        li.addEventListener("click", function () { selectIncident(it.incident_id, it.run); });
+        list.appendChild(li);
+      });
+    }).catch(function () {});
+  }
+
+  function selectIncident(id, run) {
+    state.selected = id;
+    state.selectedRun = run || "main";
+    state.lastListKey = "";
+    refreshList();
+    getJSON(incidentUrl(id, state.selectedRun)).then(function (r) {
+      state.report = r; renderReport(r, state.selectedRun);
+    }).catch(function (e) {
+      var m = document.getElementById("main"); clear(m);
+      m.appendChild(el("div", { class: "empty", text: "Could not load " + id + ": " + e.message }));
+    });
+  }
+
+  // ---------- report rendering ----------
+  function scrollToEvidence(id) {
+    var row = document.getElementById(evRowId(id));
+    if (!row) return;
+    row.scrollIntoView({ behavior: "smooth", block: "center" });
+    row.classList.remove("hl"); void row.offsetWidth; row.classList.add("hl");
+  }
+
+  function evChips(ids, contra) {
+    var wrap = el("div", { class: "chips" });
+    (ids || []).forEach(function (id) {
+      wrap.appendChild(el("span", { class: "chip ev" + (contra ? " contra" : ""), text: id, title: "Jump to evidence",
+        onclick: function () { scrollToEvidence(id); } }));
+    });
+    if (!ids || !ids.length) wrap.appendChild(el("span", { class: "muted small", text: "none" }));
+    return wrap;
+  }
+
+  function criticList(checks) {
+    var ul = el("ul", { class: "critic-list" });
+    (checks || []).forEach(function (c) {
+      var res = txt(c.result).toLowerCase() === "pass" ? "pass" : "fail";
+      var chip = el("span", { class: "chip " + res }, [
+        el("strong", { text: res === "pass" ? "✓" : "✗" }),
+        el("span", { text: txt(c.name || c.check) }),
+        c.check && c.name ? el("span", { class: "muted small", text: "(" + c.check + ")" }) : null
+      ]);
+      var li = el("li", {}, [chip, el("span", { class: "detail", text: txt(c.detail) })]);
+      if (c.evidence) li.appendChild(el("span", { class: "chip ev", text: c.evidence, onclick: function () { scrollToEvidence(c.evidence); } }));
+      ul.appendChild(li);
+    });
+    if (!checks || !checks.length) ul.appendChild(el("li", { class: "muted small", text: "No critic checks recorded." }));
+    return ul;
+  }
+
+  function proofBlock(incidentId, run, idx, p) {
+    if (!p) return null;
+    var box = el("div", { class: "proof" });
+    box.appendChild(el("div", {}, [
+      el("strong", { text: "Proof · reproduced: " }),
+      el("span", { class: "repro " + (p.reproduced ? "yes" : "no"), text: p.reproduced ? "yes" : "no" })
+    ]));
+    if (p.detail) box.appendChild(el("div", { class: "muted", text: p.detail }));
+    if (p.sql) { box.appendChild(el("div", { class: "label", text: "Failing reconciliation SQL" })); box.appendChild(el("pre", { text: p.sql })); }
+    if (p.sql_result !== undefined && p.sql_result !== null && p.sql_result !== "") {
+      box.appendChild(el("div", { class: "label", text: "Result" }));
+      box.appendChild(el("pre", { text: typeof p.sql_result === "string" ? p.sql_result : JSON.stringify(p.sql_result, null, 2) }));
+    }
+    if (p.command) { box.appendChild(el("div", { class: "label", text: "Verify it yourself" })); box.appendChild(el("pre", { text: p.command })); }
+    if (p.test_path) {
+      var out = el("pre", { style: "display:none" });
+      var btn = el("button", { text: "View proof test" });
+      btn.addEventListener("click", function () {
+        if (out.style.display !== "none") { out.style.display = "none"; btn.textContent = "View proof test"; return; }
+        out.textContent = "Loading…"; out.style.display = "block";
+        fetch(incidentUrl(incidentId, run, "/proof?i=" + encodeURIComponent(idx))).then(function (r) {
+          return r.text().then(function (t) { if (!r.ok) throw new Error(t); return t; });
+        }).then(function (t) { out.textContent = t; btn.textContent = "Hide proof test"; })
+          .catch(function (e) { out.textContent = "Could not load proof test: " + e.message; });
+      });
+      box.appendChild(el("div", { style: "margin-top:8px" }, [btn, " ", el("span", { class: "mono muted", text: p.test_path })]));
+      box.appendChild(out);
+    }
+    return box;
+  }
+
+  function causeCard(r, run, rc, idx) {
+    var conf = typeof rc.confidence === "number" ? Math.max(0, Math.min(1, rc.confidence)) : null;
+    var card = el("div", { class: "card" }, [
+      el("div", { class: "title-row" }, [
+        el("span", { class: "muted mono", text: txt(rc.id) }),
+        el("span", { class: "cat", text: txt(rc.category) }),
+        rc.stage ? el("span", { class: "muted", text: "at stage " + rc.stage }) : null
+      ]),
+      el("p", { text: txt(rc.statement) }),
+      el("div", { class: "conf" }, [
+        el("span", { class: "label", style: "margin:0", text: "Confidence" }),
+        el("div", { class: "conf-bar" }, [el("div", { class: "conf-fill", style: "width:" + (conf === null ? 0 : Math.round(conf * 100)) + "%" })]),
+        el("strong", { text: conf === null ? "n/a" : Math.round(conf * 100) + "%" })
+      ]),
+      el("div", { class: "label", text: "Critic checks" }), criticList(rc.critic),
+      el("div", { class: "label", text: "Supporting evidence" }), evChips(rc.supporting, false),
+      el("div", { class: "label", text: "Contradicting evidence" }), evChips(rc.contradicting, true)
+    ]);
+    var pb = proofBlock(r.incident_id, run, idx, rc.proof);
+    if (pb) card.appendChild(pb);
+    if (rc.limitations && rc.limitations.length) {
+      card.appendChild(el("div", { class: "label", text: "Limitations" }));
+      var ul = el("ul", { class: "plain" });
+      rc.limitations.forEach(function (l) { ul.appendChild(el("li", { text: txt(l) })); });
+      card.appendChild(ul);
+    }
+    return card;
+  }
+
+  function findingsTable(findings) {
+    var t = el("table", {}, [el("thead", {}, [el("tr", {}, ["Boundary", "Stage", "Missing", "Duplicated", "Extra", "First violated", "Evidence"].map(function (h) { return el("th", { text: h }); }))])]);
+    var tb = el("tbody");
+    (findings || []).forEach(function (f) {
+      tb.appendChild(el("tr", { class: f.first_violated ? "first" : "" }, [
+        el("td", { class: "mono", text: txt(f.boundary) }),
+        el("td", { text: txt(f.stage) }),
+        el("td", { class: "num", text: fmtNum(f.missing) }),
+        el("td", { class: "num", text: fmtNum(f.duplicated) }),
+        el("td", { class: "num", text: fmtNum(f.extra) }),
+        el("td", { text: f.first_violated ? "yes" : "" }),
+        el("td", {}, [evChips(f.evidence, false)])
+      ]));
+    });
+    if (!findings || !findings.length) tb.appendChild(el("tr", {}, [el("td", { colspan: 7, class: "muted", text: "No discrepancies found." })]));
+    t.appendChild(tb);
+    return t;
+  }
+
+  function evidenceTable(evs) {
+    var t = el("table", {}, [el("thead", {}, [el("tr", {}, ["Id", "Tool", "Query", "Time", "SHA-256", "Summary"].map(function (h) { return el("th", { text: h }); }))])]);
+    var tb = el("tbody");
+    (evs || []).forEach(function (e) {
+      var q = txt(e.query || (e.args && Object.keys(e.args).length ? JSON.stringify(e.args) : ""));
+      var qCell = el("td", {});
+      var LIMIT = 120;
+      if (q.length > LIMIT) {
+        var span = el("span", { class: "q", text: q.slice(0, LIMIT) + "…" });
+        var b = el("button", { class: "linkish", text: "expand" });
+        var open = false;
+        b.addEventListener("click", function () {
+          open = !open; span.textContent = open ? q : q.slice(0, LIMIT) + "…"; b.textContent = open ? "collapse" : "expand";
+        });
+        qCell.appendChild(span); qCell.appendChild(el("br")); qCell.appendChild(b);
+      } else {
+        qCell.appendChild(el("span", { class: "q", text: q }));
+      }
+      tb.appendChild(el("tr", { id: evRowId(e.id) }, [
+        el("td", { class: "mono", text: txt(e.id) }),
+        el("td", { class: "mono", text: txt(e.tool) }),
+        qCell,
+        el("td", { class: "small muted", text: txt(e.ts) }),
+        el("td", { class: "mono", title: txt(e.sha256), text: txt(e.sha256).slice(0, 12) }),
+        el("td", { text: txt(e.summary) })
+      ]));
+    });
+    if (!evs || !evs.length) tb.appendChild(el("tr", {}, [el("td", { colspan: 6, class: "muted", text: "No evidence recorded." })]));
+    t.appendChild(tb);
+    return t;
+  }
+
+  function renderReport(r, run) {
+    var m = document.getElementById("main");
+    clear(m);
+    m.appendChild(el("div", { class: "title-row" }, [
+      el("h2", { text: txt(r.incident_id) }),
+      el("span", { class: "badge big " + txt(r.verdict), text: txt(r.verdict).replace(/_/g, " ") }),
+      r.scenario ? el("span", { class: "muted", text: "scenario: " + r.scenario }) : null,
+      el("span", { class: "run-tag", title: txt(run), text: runLabel(run) })
+    ]));
+
+    var a = r.alert || {};
+    m.appendChild(el("h2", { text: "Alert" }));
+    m.appendChild(el("div", { class: "alert-box" }, [
+      el("div", { class: "name", text: txt(a.name) }),
+      el("div", { class: "muted small", text: [a.dataset, a.batch_date ? "batch " + a.batch_date : null].filter(Boolean).join(" · ") }),
+      el("div", { text: txt(a.message) })
+    ]));
+
+    m.appendChild(el("h2", { text: "Summary" }));
+    m.appendChild(el("div", { class: "card" }, [el("p", { style: "margin:0", text: txt(r.summary) })]));
+    if (r.narrative) {
+      m.appendChild(el("div", { class: "card" }, [
+        el("p", { style: "margin:0 0 4px 0;font-weight:600", text: "Model narrative (citations verified against the evidence store)" }),
+        el("p", { style: "margin:0", text: txt(r.narrative) })]));
+    }
+
+    m.appendChild(el("h2", { text: "Reconciliation findings" }));
+    m.appendChild(findingsTable(r.findings));
+
+    m.appendChild(el("h2", { text: "Root cause" + ((r.root_causes || []).length === 1 ? "" : "s") }));
+    if (r.root_causes && r.root_causes.length) {
+      r.root_causes.forEach(function (rc, i) { m.appendChild(causeCard(r, run, rc, i)); });
+    } else {
+      m.appendChild(el("div", { class: "muted", text: "No root cause asserted." }));
+    }
+
+    if (r.rejected_hypotheses && r.rejected_hypotheses.length) {
+      m.appendChild(el("h2", { text: "Rejected hypotheses" }));
+      r.rejected_hypotheses.forEach(function (h) {
+        m.appendChild(el("details", {}, [
+          el("summary", {}, [el("span", { class: "mono", text: txt(h.id) + " " }), el("span", { text: txt(h.category) })]),
+          el("p", { text: txt(h.statement) }),
+          el("div", { class: "label", text: "Why rejected" }),
+          el("p", { style: "margin-top:2px", text: txt(h.reason) }),
+          h.critic && h.critic.length ? criticList(h.critic) : null
+        ]));
+      });
+    }
+
+    m.appendChild(el("h2", { text: "Evidence chain" }));
+    m.appendChild(evidenceTable(r.evidence));
+
+    var s = r.stats || {};
+    m.appendChild(el("div", { class: "stats", text:
+      "Tool calls: " + txt(s.tool_calls) + " · LLM calls: " + txt(s.llm_calls) +
+      " · Latency: " + (typeof s.latency_s === "number" ? s.latency_s.toFixed(1) + " s" : txt(s.latency_s)) +
+      " · Planner: " + txt(s.planner) }));
+  }
+
+  loadHealth();
+  refreshList();
+  setInterval(refreshList, 3000);
+})();
+</script>
+</body>
+</html>

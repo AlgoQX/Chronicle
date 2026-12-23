@@ -1,0 +1,37 @@
+name: ci
+
+# Tests only. No secrets are used here, so it is safe to run on pull requests.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DO_NOT_TRACK: "1"
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Allow unprivileged user namespaces (for Chronicle's replay sandbox)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -q -r requirements.lock
+      - name: Sandbox availability
+        run: python -c "from investigator.replay import os_sandbox; print('::notice title=sandbox::', os_sandbox())"
+      - name: Tests
+        shell: bash
+        run: |
+          set +e +o pipefail  # GitHub runs bash with -e -o pipefail; keep going to report the failures
+          python -m pytest -q -rf -p no:cacheprovider 2>&1 | tee pytest.txt; rc=${PIPESTATUS[0]}
+          sed 's/\x1b\[[0-9;]*m//g' pytest.txt > pytest_plain.txt
+          grep -oE '(FAILED|ERROR) tests/[^ ]+( - .{0,150})?' pytest_plain.txt | head -7 | sed 's/^/::error title=pytest::/'
+          tail -3 pytest_plain.txt | sed 's/^/::notice title=pytest-tail::/'
+          exit $rc

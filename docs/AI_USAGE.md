@@ -1,0 +1,115 @@
+# AI usage declaration — Chronicle
+
+## Scope and development disclosure
+
+Chronicle is Team Maattraan’s Level 1 engineering project for the Shaastra FedEx Hackathon 2027. The team selected the problem, defined the identity-based accounting approach, established the technical scope and acceptance criteria, directed implementation, reviewed results, and made the release and submission decisions. AI tools supported implementation, documentation, test execution and review under the team’s direction; their use is disclosed here for transparency. The project’s ownership and engineering accountability remain with Team Maattraan.
+
+- **Claude (Anthropic):** planning, implementation, documentation and iteration under team direction. Original Git commit trailers identify Claude Opus 5.5 on certain commits; this does not establish that every development interaction used that model.
+- **ChatGPT (OpenAI), including the independent Dot reviewer:** independent review, research and evaluation suggestions, acceptance testing on synthetic fixtures, and preparation of presentation materials. The reviewer's exact underlying model identifier is not exposed in the review context.
+- **Other model/API use:** measured runtime experiments are separately listed below; they are not development-assistant token usage.
+
+### Recorded Claude development-session usage (one coding session)
+
+The Claude development agent reported the following exact counters from its own exposed session metadata for the Level 1 development task, measured from session creation at 2026-12-22 16:08 UTC through read time 2026-12-23 09:48 UTC. The team’s reviewer received the measured counters in the historical coordination PR #1, comment ID 7987839868 (repository ID 1507471676). These are self-reported by that agent from its session record, not an independently downloaded provider billing export.
+
+| Counter | Recorded tokens |
+|---|---:|
+| Uncached input | 27,532 |
+| Output | 853,359 |
+| Cache read | 402,562,407 |
+| Cache write | 3,588,452 |
+| Input-side sum including cache counters | 406,178,391 |
+| Arithmetic sum across all four counters | 407,031,750 |
+
+The arithmetic sums are for disclosure only; they are not a billable-token total. Cache reads, cache writes, uncached input and output are distinct accounting categories. The session record also reported a USD 122.85 cost figure; it is not a verified bill/amount paid. The record identifies one development coding session, not the project coordinator chat, independent reviewer sessions, or runtime inference experiments below. Whether subagent activity is included is unspecified. The session was still open, so the counters correspond to the stated read time, not a final lifetime total. Original commit trailers identify Claude Opus 5.5 on certain commits; the exact per-call model breakdown is not exposed in the returned metadata.
+
+### Unavailable development usage
+
+Exact development token totals for the separate ChatGPT/OpenAI Dot reviewer, coordinator chat, and any other development sessions are not exposed in the retained project records. This is unavailable, not zero. No estimates or fabricated totals are substituted. If a provider offers a project/session-scoped original usage or billing export, retain that export as evidence. Account-wide usage from a provider’s Settings > Usage is not Chronicle-specific; label it as account-wide rather than attributing unrelated tokens to this project.
+
+## Runtime architecture and external services
+
+Chronicle defaults to a deterministic investigation pipeline, using LangGraph for orchestration, DuckDB for local snapshot and reconciliation operations, dbt for the synthetic shipment pipeline, and a FastAPI demonstration interface. No LLM is called when the model endpoint is not configured. The deterministic algorithm decides the incident verdict, localisation, evidence-supported candidates and heuristic confidence score. The baseline does not incur runtime model tokens.
+
+A separately configured OpenAI-compatible inference endpoint allows an optional bounded model loop to request an allowlisted read-only probe, propose an evidence-linked hypothesis, identify missing evidence, stop or abstain, and optionally assist the narrative. The model cannot assign a verdict or confidence score. Model-proposed causes in the final implementation require a reproduced causal replay; a proposed explanation without such proof remains a lead. No model output can authorise an automated production change.
+
+Historical evaluation requests reached a self-hosted inference endpoint via GitHub Actions. The workflow uses GitHub Actions secrets/variables for endpoint and model configuration and a secret for the API credential. Credentials, raw endpoint addresses and raw prompts are omitted from this declaration. The supported configuration includes:
+
+```text
+CHRONICLE_LLM_BASE_URL   OpenAI-compatible inference endpoint
+CHRONICLE_LLM_MODEL      Exact served model identifier
+CHRONICLE_LLM_API_KEY    Optional inference credential (secret)
+```
+
+These are Chronicle’s current environment variables; historical workflow records use the configuration at their recorded commit. Refer to `investigator/llm.py` for supported configuration and defaults. Prompt construction, schemas, tool allowlist and bounds are defined in `investigator/llm.py`, `investigator/graph.py`, `investigator/engine.py`, and `investigator/tools/`; the probe-choice experiment is in `bench/probe_choice.py`. Before model prompts, the system masks supported Aadhaar, PAN, GSTIN, phone, email and credential patterns. Runtime evidence is retrieved by allowlisted local tools, not invented by the model. Masking is a documented defensive control, not a formal privacy/compliance certification.
+
+## Historical model versions and measured runtime usage
+
+Measured historical experiments ran on the team’s pre-rebrand development snapshot on 22–23 December 2026 (UTC). The exact served model identifiers observed in retained reports were:
+
+| Model | Runtime identifier |
+|---|---|
+| Qwen4 | `unsloth/Qwen4-35B-A3B-GGUF` |
+| Muse-Glimmer | `unsloth/Muse-Glimmer-1.5-30B-GGUF` |
+
+The endpoint returned these model IDs. The precise model-weight digest, inference runtime build and quantisation for the historical runs were not independently recorded; do not infer them from the display name.
+
+### Recorded evaluation totals
+
+The following table sums each retained, unique model-enabled investigation report's `stats.llm_calls`, `stats.llm_tokens.prompt`, `stats.llm_tokens.completion`, and `stats.tool_calls`, grouped by workflow run and `stats.planner`. Total tokens are the arithmetic sum of recorded input and output fields. These figures are application-recorded, provider-reported usage, not a billing export. Requests include failed requests for which a usage response might not have been available. Evidence tool calls are local investigation tool invocations, not model-provider calls.
+
+Typical complete runs retained 30 model-enabled reports (10 model-on ablation investigations plus 20 blind cases), with 10 additional model-off ablation reports. The early run retained seven model-enabled demonstrations. The separate token log in the artifact is a subset in several runs; it is **not** added to the report totals again.
+
+| GitHub Actions run | Model | Model-enabled reports | Model requests | Input tokens | Output tokens | Recorded total | Evidence tool calls |
+|---|---|---:|---:|---:|---:|---:|---:|
+| [51121966917](https://api.github.com/repositories/1507471676/actions/runs/51121966917) | Qwen4 | 7 | 18 | 25,992 | 11,904 | 37,896 | 186 |
+| [51141702903](https://api.github.com/repositories/1507471676/actions/runs/51141702903) | Qwen4 | 30 | 120 | 276,805 | 56,379 | 333,184 | 1,032 |
+| [51152554815](https://api.github.com/repositories/1507471676/actions/runs/51152554815) | Qwen4 | 30 | 124 | 413,290 | 58,651 | 471,941 | 1,074 |
+| [51160082721](https://api.github.com/repositories/1507471676/actions/runs/51160082721) | Qwen4 | 30 | 178 | 658,010 | 386,988 | 1,044,998 | 1,125 |
+| [51187430381](https://api.github.com/repositories/1507471676/actions/runs/51187430381) | Qwen4 | 30 | 63 | 155,369 | 22,482 | 177,851 | 1,081 |
+| [51192119903](https://api.github.com/repositories/1507471676/actions/runs/51192119903) | Qwen4 | 30 | 56 | 133,782 | 20,369 | 154,151 | 1,071 |
+| [51265852378](https://api.github.com/repositories/1507471676/actions/runs/51265852378) | Qwen4 (degraded endpoint) | 30 | 125 | 4,817 | 852 | 5,669 | 1,103 |
+| **Qwen4 recorded subtotal** | | **187** | **684** | **1,668,065** | **557,625** | **2,225,690** | **6,672** |
+| [51277465696](https://api.github.com/repositories/1507471676/actions/runs/51277465696) | Muse-Glimmer | 30 | 86 | 224,080 | 36,622 | 260,702 | 1,170 |
+
+The separate 70 deterministic ablation reports retained across the above experiments recorded **zero model calls and zero model tokens**, with 2,475 local evidence tool calls. This is only the model-off ablation subset and does not include every deterministic test or benchmark run. Models are reported separately; do not conflate their usage or performance.
+
+### Run configuration and interpretation
+
+| Run | Original commit | Blind seed | Exact / safe (20 blind cases) | Notes |
+|---|---|---|---|---|
+| 51121966917 | `f693e2195571d29196479245d8e1d753271d9771` | Early demos | Not a blind run | Original planning / hypotheses / narrative calls |
+| 51141702903 | `31131b1939d0adbc6ef7b2448f1c23ddcf3ee11d` | 60280390583355 | 20/20 / 20/20 | Historical model-enabled evaluation |
+| 51152554815 | `ec15cf75421fef884e69b219cd64e38921f3c8fd` | 12075896065657 | 19/20 / 20/20 | Historical pre-fix evaluation |
+| 51160082721 | `765e114559e73fa3ab9fd10e3055e5abcfdb7109` | 93616409571708 | 19/20 / 20/20 | After parsing fixes, still pre-retry-line fix; 23 adaptive retries in retained ablation log |
+| 51187430381 | `bccfd02fb62055dff688e21b89979e9a0c5dc346` | 273504873536714 | 20/20 / 20/20 | Thinking disabled; 0 novel probes in ablation |
+| 51192119903 | `e6207e594697ec04025d21b54d085cd46a961f55` | 218654075746906 | 20/20 / 20/20 | Thinking disabled; separate Qwen probe-choice experiment |
+| 51265852378 | `3c23d9ecca5fa3abfa0ccca01de341fe213eafa6` | 147335726951903 | 20/20 / 20/20 | Degraded endpoint; 36/38 ablation API errors; all 72 probe-choice answers invalid. No model performance credit. |
+| 51277465696 | `663c90896ffba5e04630352018333d8e58fb167a` | 182708259456688 | 19/20 / 19/20 | Historical Muse evaluation before the final gate; one incorrectly proposed cause |
+
+The probe-choice comparison concerns a separate controlled experiment that deliberately withholds discriminating observations, not end-to-end diagnostic accuracy:
+
+- Qwen4: seed 192054701023641, 11/12 cases identified versus greedy splitting 8/12.
+- Muse-Glimmer: seeds 30222033650661, 50348440721377, 9488158434087; 26/36 versus greedy 29/36. There were 22 invalid/length-limited model replies.
+- The historical Muse blind mistake prompted a stricter reproduced-replay gate for model-proposed causes. That gate was tested using mock/synthetic model responses; no new successful live Muse rerun is claimed.
+
+These are synthetic-generator experiments, not new-platform or production accuracy guarantees. Model-on ablations did not establish an improvement in final diagnoses; the deterministic engine makes the diagnoses.
+
+The final deterministic review of original runtime commit `4800586e1686d3e6636c2ce3595ca3d4035acf8b` recorded 60/60 exact and safe synthetic scenarios, 60/60 unchanged sources, 45/45 applicable localisations; no model was configured and retrieved Python remained disabled. That benchmark used three 20-case windows, including fresh seed 198367870607531. These results are inherited historical project evidence, not an assertion that a fresh model evaluation ran on the renamed repository.
+
+### Unavailable / incomplete runtime usage
+
+Seven historical failed workflow runs had retained artifacts with **no model token/report JSON**: 51296665997, 51272835691, 51265011581, 51186412800, 51185190980, 51183901786 and 51139608172. Their usage is unknown, not assumed zero.
+
+The above recorded subtotals also exclude separately instrumented standalone probe-choice calls and endpoint smoke requests where their per-request token logs were not retained in the downloaded evaluation archive, and missing provider usage on failed requests. For the degraded run 51265852378, the small recorded token count is explicitly incomplete. Consequently the table documents measured partial runtime usage, **not an exhaustive lifetime or billing total**.
+
+## Reproducing and maintaining this declaration
+
+Original records: the private pre-rebrand development repository (GitHub repository ID 1507471676), workflow run IDs above and their retained model-evaluation artifacts, verified via authenticated GitHub access. The run links use GitHub’s numeric repository API route and require access to the private development archive. Reports contain `stats.planner`, `stats.llm_calls`, `stats.llm_tokens`, `stats.tool_calls` and `stats.evidence_records`. The runtime model-call log records timestamp, purpose, model, latency, provider usage fields and an error indicator. The benchmark stores its seed, commit, configuration-related metadata and oracle results. No raw model prompts or API credentials are included here.
+
+For a future run, retain the complete model-call logs across every phase (ablation, probe choice, blind evaluation, endpoint smoke); group by exact model ID, code SHA and configuration. Preserve reported token values, count missing-usage calls separately, and report failures and deterministic runs. Keep account-wide developer usage separate from runtime inference. Attach provider usage exports only where accessible and appropriately scoped; never present estimates as actuals or commit secrets.
+
+
+## Final Chronicle evaluation after external-name and evidence-gate updates
+
+The final deterministic runtime snapshot `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1` produced 80/80 exact and safe synthetic cases across four seeds, including a new fresh seed and the previously failing misleading-retry case. All source snapshots remained unchanged and 62/62 applicable localisations were correct. These runs used **zero model calls and zero runtime model tokens**; the pre-correction 59/60 result is retained, not discarded. See [recorded server validation](../bench/server_validation/README.md) for exact seeds, report hashes and timing.

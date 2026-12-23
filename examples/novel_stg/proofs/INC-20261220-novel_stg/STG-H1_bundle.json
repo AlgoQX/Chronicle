@@ -1,0 +1,102 @@
+{
+  "incident": "INC-20261220-novel_stg",
+  "hypothesis": "STG-H1",
+  "spec": {
+    "faulty_version": "stg_shipment_events at 8ef4d4fcda",
+    "control_version": "stg_shipment_events at a091262ba3 (previous version)",
+    "model": "stg_shipment_events",
+    "observed_defect": {
+      "lost": [
+        "EVT-20261220-000003",
+        "EVT-20261220-000005",
+        "EVT-20261220-000006",
+        "EVT-20261220-000007",
+        "EVT-20261220-000009",
+        "EVT-20261220-000018",
+        "EVT-20261220-000021",
+        "EVT-20261220-000024",
+        "EVT-20261220-000025",
+        "EVT-20261220-000029",
+        "EVT-20261220-000030",
+        "EVT-20261220-000031",
+        "EVT-20261220-000034",
+        "EVT-20261220-000036",
+        "EVT-20261220-000037",
+        "EVT-20261220-000040",
+        "EVT-20261220-000042",
+        "EVT-20261220-000043",
+        "EVT-20261220-000044",
+        "EVT-20261220-000045",
+        "EVT-20261220-000048",
+        "EVT-20261220-000049",
+        "EVT-20261220-000055",
+        "EVT-20261220-000056",
+        "EVT-20261220-000058",
+        "EVT-20261220-000063",
+        "EVT-20261220-000068",
+        "EVT-20261220-000069",
+        "EVT-20261220-000070",
+        "EVT-20261220-000071"
+      ],
+      "partial": {},
+      "duplicated": {},
+      "extra": {}
+    },
+    "observed_evidence": "ev-0035"
+  },
+  "replay": {
+    "engine": "duckdb-in-memory (external access off, config locked)",
+    "executed": true,
+    "inputs_sha256": "31bc01bcebb40f07bf563651d9541bce9dc6b0d38dc096eb7fe54b83950e8fdc",
+    "control_inputs_sha256": "31bc01bcebb40f07bf563651d9541bce9dc6b0d38dc096eb7fe54b83950e8fdc",
+    "sandbox": "SQL engine sandbox: no file or network access",
+    "mode": "identical_inputs"
+  },
+  "outcome": {
+    "faulty": {
+      "lost": [
+        "EVT-20261220-000003",
+        "EVT-20261220-000005",
+        "EVT-20261220-000006",
+        "EVT-20261220-000007",
+        "EVT-20261220-000009",
+        "EVT-20261220-000018",
+        "EVT-20261220-000021",
+        "EVT-20261220-000024",
+        "EVT-20261220-000025",
+        "EVT-20261220-000029",
+        "EVT-20261220-000030",
+        "EVT-20261220-000031",
+        "EVT-20261220-000034",
+        "EVT-20261220-000036",
+        "EVT-20261220-000037",
+        "EVT-20261220-000040",
+        "EVT-20261220-000042",
+        "EVT-20261220-000043",
+        "EVT-20261220-000044",
+        "EVT-20261220-000045",
+        "EVT-20261220-000048",
+        "EVT-20261220-000049",
+        "EVT-20261220-000055",
+        "EVT-20261220-000056",
+        "EVT-20261220-000058",
+        "EVT-20261220-000063",
+        "EVT-20261220-000068",
+        "EVT-20261220-000069",
+        "EVT-20261220-000070",
+        "EVT-20261220-000071"
+      ],
+      "partial": {},
+      "duplicated": {},
+      "extra": {}
+    },
+    "control": {
+      "lost": [],
+      "partial": {},
+      "duplicated": {},
+      "extra": {}
+    }
+  },
+  "reproduced": true,
+  "reasons": []
+}

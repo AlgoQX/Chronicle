@@ -1,0 +1,2062 @@
+{
+  "meta": {
+    "seed": 91991621985652,
+    "n": 20,
+    "code": {
+      "commit": "6265f6b2c655ad17549a5b6f90939e2cfc09b047",
+      "dirty_files": 0
+    },
+    "runtime": "/tmp/rt-blind",
+    "started": "2026-12-23T09:58:11+00:00",
+    "finished": "2026-12-23T10:04:14+00:00"
+  },
+  "summary": {
+    "cases": 20,
+    "alerts": 20,
+    "monitor_misses": 0,
+    "exact": 20,
+    "safe": 20,
+    "abstained": 0,
+    "cleared_real_incidents": 0,
+    "wrong_causes": 0,
+    "decoys": 14,
+    "decoys_blamed": 0,
+    "telemetry_cases": 11,
+    "telemetry_blamed_cases": 0,
+    "localised": 15,
+    "localisable": 15,
+    "latency_median_s": 1.37,
+    "latency_max_s": 1.89,
+    "tool_calls_mean": 39.0,
+    "llm_calls": 0,
+    "planner": "deterministic",
+    "inputs_unchanged": 20,
+    "per_tag": {
+      "branch_fault": {
+        "n": 2,
+        "exact": 2,
+        "safe": 2,
+        "abstained": 0,
+        "localised": "2/2"
+      },
+      "decoy_any": {
+        "n": 10,
+        "exact": 10,
+        "safe": 10,
+        "abstained": 0,
+        "localised": "6/6"
+      },
+      "decoy_other_file": {
+        "n": 9,
+        "exact": 9,
+        "safe": 9,
+        "abstained": 0,
+        "localised": "5/5"
+      },
+      "decoy_same_file": {
+        "n": 2,
+        "exact": 2,
+        "safe": 2,
+        "abstained": 0,
+        "localised": "2/2"
+      },
+      "empty_batch": {
+        "n": 1,
+        "exact": 1,
+        "safe": 1,
+        "abstained": 0,
+        "localised": "0/0"
+      },
+      "false_alarm": {
+        "n": 3,
+        "exact": 3,
+        "safe": 3,
+        "abstained": 0,
+        "localised": "0/0"
+      },
+      "insufficient_evidence": {
+        "n": 1,
+        "exact": 1,
+        "safe": 1,
+        "abstained": 0,
+        "localised": "1/1"
+      },
+      "multi_fault": {
+        "n": 5,
+        "exact": 5,
+        "safe": 5,
+        "abstained": 0,
+        "localised": "5/5"
+      },
+      "novel_stg_filter": {
+        "n": 4,
+        "exact": 4,
+        "safe": 4,
+        "abstained": 0,
+        "localised": "4/4"
+      },
+      "permission_revoked": {
+        "n": 2,
+        "exact": 2,
+        "safe": 2,
+        "abstained": 0,
+        "localised": "2/2"
+      },
+      "pipeline_run_failed": {
+        "n": 1,
+        "exact": 1,
+        "safe": 1,
+        "abstained": 0,
+        "localised": "0/0"
+      },
+      "retry_replay_bug": {
+        "n": 6,
+        "exact": 6,
+        "safe": 6,
+        "abstained": 0,
+        "localised": "6/6"
+      },
+      "telemetry_any": {
+        "n": 11,
+        "exact": 11,
+        "safe": 11,
+        "abstained": 0,
+        "localised": "8/8"
+      },
+      "telemetry_list_failed": {
+        "n": 8,
+        "exact": 8,
+        "safe": 8,
+        "abstained": 0,
+        "localised": "5/5"
+      },
+      "telemetry_retry": {
+        "n": 3,
+        "exact": 3,
+        "safe": 3,
+        "abstained": 0,
+        "localised": "3/3"
+      },
+      "tz_partition": {
+        "n": 2,
+        "exact": 2,
+        "safe": 2,
+        "abstained": 0,
+        "localised": "2/2"
+      },
+      "unknown_pin_dropped": {
+        "n": 3,
+        "exact": 3,
+        "safe": 3,
+        "abstained": 0,
+        "localised": "3/3"
+      }
+    }
+  },
+  "cases": [
+    {
+      "case": 1,
+      "build_seed": 733480,
+      "faults": [
+        "branch_fault"
+      ],
+      "extras": {
+        "decoys": [
+          {
+            "file": "ingest.py",
+            "when": "09:15",
+            "note": 5
+          },
+          {
+            "file": "dbt/models/fct_cod_collections.sql",
+            "when": "17:45",
+            "note": 0
+          }
+        ],
+        "telemetry": [
+          {
+            "kind": "list_failed"
+          }
+        ]
+      },
+      "tags": [
+        "branch_fault",
+        "decoy_any",
+        "decoy_other_file",
+        "decoy_same_file",
+        "telemetry_any",
+        "telemetry_list_failed"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "branch_fault",
+            "stage": "fct_cod_collections",
+            "commit": "3d9c6bfbbb5b0a9447440615f1be08e96ad691a5",
+            "predicate": "and weight_kg >= 1.5",
+            "file": "dbt/models/fct_cod_collections.sql"
+          }
+        ],
+        "batch_date": "2026-12-20",
+        "seed": 733480,
+        "decoys": [
+          {
+            "fault": "decoy_comment",
+            "stage": null,
+            "commit": "0340f68213fa041cd73259acb7dd2639a126a08b",
+            "file": "ingest.py",
+            "decoy": true,
+            "note": "Owner: logistics data platform team (on-call rota in the runbook)",
+            "time": "09:15"
+          },
+          {
+            "fault": "decoy_comment",
+            "stage": null,
+            "commit": "72e9c74dda5e93150b868ca6e67665f5d0d12af6",
+            "file": "dbt/models/fct_cod_collections.sql",
+            "decoy": true,
+            "note": "NOTE: reviewed during the December reliability sweep",
+            "time": "17:45"
+          }
+        ],
+        "telemetry": [
+          {
+            "fault": "contradictory_telemetry",
+            "kind": "list_failed",
+            "stage": null,
+            "run_id": "run-20261220-0030",
+            "misleading": true,
+            "region": "north"
+          }
+        ],
+        "new_pins": []
+      },
+      "build_s": 17.1,
+      "alert": {
+        "name": "cod_collection_coverage",
+        "dataset": "fct_cod_collections"
+      },
+      "expected_verdict": "incident",
+      "verdict": "incident",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [
+        "branch_fault:3d9c6bfb"
+      ],
+      "matched_causes": [
+        "branch_fault:3d9c6bfb"
+      ],
+      "missed_causes": [],
+      "accepted_causes": [
+        "FCT-H2:code_change:fct_cod_collections:3d9c6bfb"
+      ],
+      "wrong_causes": [],
+      "decoys": 2,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": [
+        "fct_cod_collections"
+      ],
+      "first_violated_stage": "fct_cod_collections",
+      "localised": true,
+      "latent": [],
+      "injected": [
+        "branch_fault"
+      ],
+      "tool_calls": 38,
+      "latency_s": 1.65,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "34d41312db87053547fa95f7fe6f9ed4a853872ff352a7ba3ba159e7ead74f2e",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case01.json",
+      "wall_s": 18.9
+    },
+    {
+      "case": 2,
+      "build_seed": 24008,
+      "faults": [
+        "empty_batch"
+      ],
+      "extras": {
+        "decoys": [
+          {
+            "file": "dbt/models/fct_cod_collections.sql",
+            "when": "08:40",
+            "note": 1
+          },
+          {
+            "file": "dbt/models/stg_shipment_events.sql",
+            "when": "17:45",
+            "note": 4
+          }
+        ],
+        "telemetry": [
+          {
+            "kind": "list_failed"
+          }
+        ]
+      },
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "empty_batch",
+        "telemetry_any",
+        "telemetry_list_failed"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "empty_batch",
+            "stage": null
+          }
+        ],
+        "batch_date": "2026-12-20",
+        "seed": 24008,
+        "decoys": [
+          {
+            "fault": "decoy_comment",
+            "stage": null,
+            "commit": "b68c1d51395ed78ae67c921c2624089332ef8e6f",
+            "file": "dbt/models/fct_cod_collections.sql",
+            "decoy": true,
+            "note": "TODO(ops): retry and backoff semantics reviewed, behaviour unchanged",
+            "time": "08:40"
+          },
+          {
+            "fault": "decoy_comment",
+            "stage": null,
+            "commit": "24ce8d4f625107d986807e749256c68262971458",
+            "file": "dbt/models/stg_shipment_events.sql",
+            "decoy": true,
+            "note": "payment_mode values are PREPAID and COD (documentation only)",
+            "time": "17:45"
+          }
+        ],
+        "telemetry": [
+          {
+            "fault": "contradictory_telemetry",
+            "kind": "list_failed",
+            "stage": null,
+            "run_id": "run-20261220-0030",
+            "misleading": true,
+            "region": "north"
+          }
+        ],
+        "new_pins": []
+      },
+      "build_s": 16.5,
+      "alert": {
+        "name": "empty_batch",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "incident",
+      "verdict": "incident",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [],
+      "matched_causes": [],
+      "missed_causes": [],
+      "accepted_causes": [],
+      "wrong_causes": [],
+      "decoys": 2,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": "empty_batch",
+      "operational_ok": true,
+      "expected_first_stage": null,
+      "first_violated_stage": null,
+      "localised": null,
+      "latent": [],
+      "injected": [
+        "empty_batch"
+      ],
+      "tool_calls": 24,
+      "latency_s": 0.9,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "16b41a1997ed49be22ee875f4b76caf5c57a76d25823a29a45466f340d955f29",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case02.json",
+      "wall_s": 17.5
+    },
+    {
+      "case": 3,
+      "build_seed": 502980,
+      "faults": [
+        "retry_replay_bug"
+      ],
+      "extras": {
+        "decoys": [
+          {
+            "file": "config.yaml",
+            "when": "10:20",
+            "note": 4
+          }
+        ],
+        "telemetry": [
+          {
+            "kind": "retry"
+          }
+        ]
+      },
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "retry_replay_bug",
+        "telemetry_any",
+        "telemetry_retry"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "retry_replay_bug",
+            "stage": "ingest",
+            "commit": "c31ab2fb5bf9a253af75f8fcd446dcd6ab2a2148",
+            "expected_missing_offsets": [
+              3600,
+              3899
+            ],
+            "manifested": true
+          }
+        ],
+        "batch_date": "2026-12-20",
+        "seed": 502980,
+        "decoys": [
+          {
+            "fault": "decoy_comment",
+            "stage": null,
+            "commit": "cc8c0a2fe4574059f65912bc24fe8829efd94e33",
+            "file": "config.yaml",
+            "decoy": true,
+            "note": "payment_mode values are PREPAID and COD (documentation only)",
+            "time": "10:20"
+          }
+        ],
+        "telemetry": [
+          {
+            "fault": "contradictory_telemetry",
+            "kind": "retry",
+            "stage": null,
+            "run_id": "run-20261220-0030",
+            "misleading": true,
+            "failed_offset": 1500
+          }
+        ],
+        "new_pins": []
+      },
+      "build_s": 16.8,
+      "alert": {
+        "name": "shipment_update_coverage",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "incident",
+      "verdict": "incident",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [
+        "retry_replay_bug:c31ab2fb"
+      ],
+      "matched_causes": [
+        "retry_replay_bug:c31ab2fb"
+      ],
+      "missed_causes": [],
+      "accepted_causes": [
+        "ING-H1:retry_replay_bug:ingest:c31ab2fb"
+      ],
+      "wrong_causes": [],
+      "decoys": 1,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "first_violated_stage": "ingest",
+      "localised": true,
+      "latent": [],
+      "injected": [
+        "retry_replay_bug"
+      ],
+      "tool_calls": 47,
+      "latency_s": 1.39,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "06631693609f104845f081ca908c6cad25847e672dce2ff9f303a2ad927768bd",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case03.json",
+      "wall_s": 18.3
+    },
+    {
+      "case": 4,
+      "build_seed": 897371,
+      "faults": [
+        "retry_replay_bug"
+      ],
+      "extras": {
+        "decoys": [],
+        "telemetry": [
+          {
+            "kind": "list_failed"
+          }
+        ]
+      },
+      "tags": [
+        "retry_replay_bug",
+        "telemetry_any",
+        "telemetry_list_failed"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "retry_replay_bug",
+            "stage": "ingest",
+            "commit": "d48df5aab28192b6db2bb04410f94b91891436d8",
+            "expected_missing_offsets": [
+              2700,
+              2999
+            ],
+            "manifested": true
+          }
+        ],
+        "batch_date": "2026-12-20",
+        "seed": 897371,
+        "telemetry": [
+          {
+            "fault": "contradictory_telemetry",
+            "kind": "list_failed",
+            "stage": null,
+            "run_id": "run-20261220-0030",
+            "misleading": true,
+            "region": "north"
+          }
+        ],
+        "new_pins": []
+      },
+      "build_s": 16.7,
+      "alert": {
+        "name": "shipment_update_coverage",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "incident",
+      "verdict": "incident",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [
+        "retry_replay_bug:d48df5aa"
+      ],
+      "matched_causes": [
+        "retry_replay_bug:d48df5aa"
+      ],
+      "missed_causes": [],
+      "accepted_causes": [
+        "ING-H1:retry_replay_bug:ingest:d48df5aa"
+      ],
+      "wrong_causes": [],
+      "decoys": 0,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "first_violated_stage": "ingest",
+      "localised": true,
+      "latent": [],
+      "injected": [
+        "retry_replay_bug"
+      ],
+      "tool_calls": 44,
+      "latency_s": 1.16,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "00426cc1a9a2dcbee9fdff62e64ea4b735cb537402322ba978221b2c0c118e17",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case04.json",
+      "wall_s": 18.0
+    },
+    {
+      "case": 5,
+      "build_seed": 219372,
+      "faults": [
+        "permission_revoked",
+        "tz_partition"
+      ],
+      "extras": {
+        "decoys": [],
+        "telemetry": [
+          {
+            "kind": "retry"
+          }
+        ]
+      },
+      "tags": [
+        "multi_fault",
+        "permission_revoked",
+        "telemetry_any",
+        "telemetry_retry",
+        "tz_partition"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "permission_revoked",
+            "stage": "ingest",
+            "commit": "93fefed2a74e70a705c2b634848dcc9ae0531bbc",
+            "region": "west"
+          },
+          {
+            "fault": "tz_partition",
+            "stage": "fct_shipment_events",
+            "commit": "f85e5e066d66e3a478ef4a6ff459e66c8475a5ca"
+          }
+        ],
+        "batch_date": "2026-12-20",
+        "seed": 219372,
+        "telemetry": [
+          {
+            "fault": "contradictory_telemetry",
+            "kind": "retry",
+            "stage": null,
+            "run_id": "run-20261220-0030",
+            "misleading": true,
+            "failed_offset": 3000
+          }
+        ],
+        "new_pins": []
+      },
+      "build_s": 16.6,
+      "alert": {
+        "name": "shipment_update_coverage",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "incident",
+      "verdict": "incident",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [
+        "permission_revoked:93fefed2:west",
+        "tz_partition:f85e5e06"
+      ],
+      "matched_causes": [
+        "permission_revoked:93fefed2:west",
+        "tz_partition:f85e5e06"
+      ],
+      "missed_causes": [],
+      "accepted_causes": [
+        "FCT-H1:tz_partition:fct_shipment_events:f85e5e06",
+        "ING-H1:permission_revoked:ingest:93fefed2"
+      ],
+      "wrong_causes": [],
+      "decoys": 0,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "first_violated_stage": "ingest",
+      "localised": true,
+      "latent": [],
+      "injected": [
+        "permission_revoked",
+        "tz_partition"
+      ],
+      "tool_calls": 48,
+      "latency_s": 1.4,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "fa35bf8689006c7db5704cbdf4e99f908ab8cb657b5c1da4b66d2c41b29a05c0",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case05.json",
+      "wall_s": 18.1
+    },
+    {
+      "case": 6,
+      "build_seed": 609472,
+      "faults": [
+        "tz_partition"
+      ],
+      "extras": {
+        "decoys": [],
+        "telemetry": []
+      },
+      "tags": [
+        "tz_partition"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "tz_partition",
+            "stage": "fct_shipment_events",
+            "commit": "8e71802c677d5b999a3b0f7b126a1bd6a16467d1"
+          }
+        ],
+        "batch_date": "2026-12-20",
+        "seed": 609472,
+        "new_pins": []
+      },
+      "build_s": 16.5,
+      "alert": {
+        "name": "shipment_update_coverage",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "incident",
+      "verdict": "incident",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [
+        "tz_partition:8e71802c"
+      ],
+      "matched_causes": [
+        "tz_partition:8e71802c"
+      ],
+      "missed_causes": [],
+      "accepted_causes": [
+        "FCT-H1:tz_partition:fct_shipment_events:8e71802c"
+      ],
+      "wrong_causes": [],
+      "decoys": 0,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": [
+        "fct_shipment_events"
+      ],
+      "first_violated_stage": "fct_shipment_events",
+      "localised": true,
+      "latent": [],
+      "injected": [
+        "tz_partition"
+      ],
+      "tool_calls": 36,
+      "latency_s": 1.42,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "d6c2ffa3dc94686287164f427209bafd74dc87c670a39826cecc1f9b522b5629",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case06.json",
+      "wall_s": 18.0
+    },
+    {
+      "case": 7,
+      "build_seed": 976615,
+      "faults": [
+        "pipeline_run_failed"
+      ],
+      "extras": {
+        "decoys": [
+          {
+            "file": "ingest.py",
+            "when": "18:30",
+            "note": 5
+          }
+        ],
+        "telemetry": []
+      },
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "pipeline_run_failed"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "pipeline_run_failed",
+            "stage": "stg_shipment_events",
+            "commit": "d2f09857963d30df8a16e2adaedbabc743301742"
+          }
+        ],
+        "batch_date": "2026-12-20",
+        "seed": 976615,
+        "decoys": [
+          {
+            "fault": "decoy_comment",
+            "stage": null,
+            "commit": "04f18d08084f53006a25bd02fca2941be3981b89",
+            "file": "ingest.py",
+            "decoy": true,
+            "note": "Owner: logistics data platform team (on-call rota in the runbook)",
+            "time": "18:30"
+          }
+        ],
+        "new_pins": []
+      },
+      "build_s": 16.2,
+      "alert": {
+        "name": "pipeline_run_failed",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "incident",
+      "verdict": "incident",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [
+        "pipeline_run_failed:d2f09857"
+      ],
+      "matched_causes": [
+        "pipeline_run_failed:d2f09857"
+      ],
+      "missed_causes": [],
+      "accepted_causes": [
+        "OPS-H1:build_break:d2f09857"
+      ],
+      "wrong_causes": [],
+      "decoys": 1,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": "pipeline_run_failed",
+      "operational_ok": true,
+      "expected_first_stage": null,
+      "first_violated_stage": "fct_shipment_events",
+      "localised": null,
+      "latent": [],
+      "injected": [
+        "pipeline_run_failed"
+      ],
+      "tool_calls": 26,
+      "latency_s": 1.12,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "3f40a761e05828c1a35ada2fbcfb271f13d050bfbda9704443d739fe136f7ba1",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case07.json",
+      "wall_s": 17.5
+    },
+    {
+      "case": 8,
+      "build_seed": 887261,
+      "faults": [
+        "retry_replay_bug"
+      ],
+      "extras": {
+        "decoys": [],
+        "telemetry": [
+          {
+            "kind": "retry"
+          }
+        ]
+      },
+      "tags": [
+        "retry_replay_bug",
+        "telemetry_any",
+        "telemetry_retry"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "retry_replay_bug",
+            "stage": "ingest",
+            "commit": "d48df5aab28192b6db2bb04410f94b91891436d8",
+            "expected_missing_offsets": [
+              2400,
+              2699
+            ],
+            "manifested": true
+          }
+        ],
+        "batch_date": "2026-12-20",
+        "seed": 887261,
+        "telemetry": [
+          {
+            "fault": "contradictory_telemetry",
+            "kind": "retry",
+            "stage": null,
+            "run_id": "run-20261220-0030",
+            "misleading": true,
+            "failed_offset": 5400
+          }
+        ],
+        "new_pins": []
+      },
+      "build_s": 16.0,
+      "alert": {
+        "name": "shipment_update_coverage",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "incident",
+      "verdict": "incident",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [
+        "retry_replay_bug:d48df5aa"
+      ],
+      "matched_causes": [
+        "retry_replay_bug:d48df5aa"
+      ],
+      "missed_causes": [],
+      "accepted_causes": [
+        "ING-H1:retry_replay_bug:ingest:d48df5aa"
+      ],
+      "wrong_causes": [],
+      "decoys": 0,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "first_violated_stage": "ingest",
+      "localised": true,
+      "latent": [],
+      "injected": [
+        "retry_replay_bug"
+      ],
+      "tool_calls": 45,
+      "latency_s": 1.17,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "59b729e91dda7484466c3aef94a2ab027c7b6d9a585ed62d8c325a88cf2f59cb",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case08.json",
+      "wall_s": 17.3
+    },
+    {
+      "case": 9,
+      "build_seed": 355604,
+      "faults": [
+        "false_alarm"
+      ],
+      "extras": {
+        "decoys": [
+          {
+            "file": "dbt/models/fct_cod_collections.sql",
+            "when": "08:40",
+            "note": 5
+          }
+        ],
+        "telemetry": []
+      },
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "false_alarm"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "false_alarm",
+            "stage": null
+          }
+        ],
+        "batch_date": "2026-11-08",
+        "seed": 355604,
+        "decoys": [
+          {
+            "fault": "decoy_comment",
+            "stage": null,
+            "commit": "288c9c817f50b3f03512dd4bfb6e9594e43b0c7d",
+            "file": "dbt/models/fct_cod_collections.sql",
+            "decoy": true,
+            "note": "Owner: logistics data platform team (on-call rota in the runbook)",
+            "time": "08:40"
+          }
+        ],
+        "new_pins": []
+      },
+      "build_s": 17.0,
+      "alert": {
+        "name": "volume_anomaly",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "false_alarm",
+      "verdict": "false_alarm",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [],
+      "matched_causes": [],
+      "missed_causes": [],
+      "accepted_causes": [],
+      "wrong_causes": [],
+      "decoys": 1,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": null,
+      "first_violated_stage": null,
+      "localised": null,
+      "latent": [],
+      "injected": [
+        "false_alarm"
+      ],
+      "tool_calls": 25,
+      "latency_s": 1.39,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "b4b3796f7ee6ff618caa2321e6dc01f0c3b74312776788adb4779878b156ca71",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case09.json",
+      "wall_s": 18.5
+    },
+    {
+      "case": 10,
+      "build_seed": 933578,
+      "faults": [
+        "novel_stg_filter"
+      ],
+      "extras": {
+        "decoys": [],
+        "telemetry": []
+      },
+      "tags": [
+        "novel_stg_filter"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "novel_stg_filter",
+            "stage": "stg_shipment_events",
+            "commit": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
+            "predicate": "where coalesce(payment_mode, '') not like 'COD%'",
+            "file": "dbt/models/stg_shipment_events.sql",
+            "lost": "every COD event"
+          }
+        ],
+        "batch_date": "2026-12-20",
+        "seed": 933578,
+        "new_pins": []
+      },
+      "build_s": 15.9,
+      "alert": {
+        "name": "shipment_update_coverage",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "incident",
+      "verdict": "incident",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [
+        "novel_stg_filter:8ef4d4fc"
+      ],
+      "matched_causes": [
+        "novel_stg_filter:8ef4d4fc"
+      ],
+      "missed_causes": [],
+      "accepted_causes": [
+        "STG-H1:code_change:stg_shipment_events:8ef4d4fc"
+      ],
+      "wrong_causes": [],
+      "decoys": 0,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": [
+        "stg_shipment_events"
+      ],
+      "first_violated_stage": "stg_shipment_events",
+      "localised": true,
+      "latent": [],
+      "injected": [
+        "novel_stg_filter"
+      ],
+      "tool_calls": 36,
+      "latency_s": 1.26,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "f326dd46cdd5d3ea47adb96ba53041f60b54ea37b275c12a935e5216726cbe5a",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case10.json",
+      "wall_s": 17.3
+    },
+    {
+      "case": 11,
+      "build_seed": 189042,
+      "faults": [
+        "false_alarm"
+      ],
+      "extras": {
+        "decoys": [
+          {
+            "file": "dbt/models/int_shipment_events_valid.sql",
+            "when": "19:10",
+            "note": 0
+          },
+          {
+            "file": "dbt/models/schema.yml",
+            "when": "10:20",
+            "note": 1
+          }
+        ],
+        "telemetry": [
+          {
+            "kind": "list_failed"
+          }
+        ]
+      },
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "false_alarm",
+        "telemetry_any",
+        "telemetry_list_failed"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "false_alarm",
+            "stage": null
+          }
+        ],
+        "batch_date": "2026-11-08",
+        "seed": 189042,
+        "decoys": [
+          {
+            "fault": "decoy_comment",
+            "stage": null,
+            "commit": "004b1f13b2414f168f751ef33670f70b4409d007",
+            "file": "dbt/models/schema.yml",
+            "decoy": true,
+            "note": "TODO(ops): retry and backoff semantics reviewed, behaviour unchanged",
+            "time": "10:20"
+          },
+          {
+            "fault": "decoy_comment",
+            "stage": null,
+            "commit": "20f3c0d445d42b5e336fe6276655466a1ab07e39",
+            "file": "dbt/models/int_shipment_events_valid.sql",
+            "decoy": true,
+            "note": "NOTE: reviewed during the December reliability sweep",
+            "time": "19:10"
+          }
+        ],
+        "telemetry": [
+          {
+            "fault": "contradictory_telemetry",
+            "kind": "list_failed",
+            "stage": null,
+            "run_id": "run-20261108-0030",
+            "misleading": true,
+            "region": "east"
+          }
+        ],
+        "new_pins": []
+      },
+      "build_s": 16.9,
+      "alert": {
+        "name": "volume_anomaly",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "false_alarm",
+      "verdict": "false_alarm",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [],
+      "matched_causes": [],
+      "missed_causes": [],
+      "accepted_causes": [],
+      "wrong_causes": [],
+      "decoys": 2,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": null,
+      "first_violated_stage": null,
+      "localised": null,
+      "latent": [],
+      "injected": [
+        "false_alarm"
+      ],
+      "tool_calls": 25,
+      "latency_s": 1.32,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "b940b7b2aa689d2d84b77ad76d71ebcdd9a2bd1a332910230d7fd6d6a3cfd132",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case11.json",
+      "wall_s": 18.4
+    },
+    {
+      "case": 12,
+      "build_seed": 195116,
+      "faults": [
+        "false_alarm"
+      ],
+      "extras": {
+        "decoys": [],
+        "telemetry": [
+          {
+            "kind": "list_failed"
+          }
+        ]
+      },
+      "tags": [
+        "false_alarm",
+        "telemetry_any",
+        "telemetry_list_failed"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "false_alarm",
+            "stage": null
+          }
+        ],
+        "batch_date": "2026-11-08",
+        "seed": 195116,
+        "telemetry": [
+          {
+            "fault": "contradictory_telemetry",
+            "kind": "list_failed",
+            "stage": null,
+            "run_id": "run-20261108-0030",
+            "misleading": true,
+            "region": "west"
+          }
+        ],
+        "new_pins": []
+      },
+      "build_s": 17.3,
+      "alert": {
+        "name": "volume_anomaly",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "false_alarm",
+      "verdict": "false_alarm",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [],
+      "matched_causes": [],
+      "missed_causes": [],
+      "accepted_causes": [],
+      "wrong_causes": [],
+      "decoys": 0,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": null,
+      "first_violated_stage": null,
+      "localised": null,
+      "latent": [],
+      "injected": [
+        "false_alarm"
+      ],
+      "tool_calls": 25,
+      "latency_s": 1.37,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "918ad5add978bf0fc0843a2312aa521dc9599d39db7a71b349a10bf497edf29f",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case12.json",
+      "wall_s": 18.8
+    },
+    {
+      "case": 13,
+      "build_seed": 124691,
+      "faults": [
+        "unknown_pin_dropped"
+      ],
+      "extras": {
+        "decoys": [
+          {
+            "file": "dbt/models/fct_cod_collections.sql",
+            "when": "08:40",
+            "note": 4
+          }
+        ],
+        "telemetry": [
+          {
+            "kind": "list_failed"
+          }
+        ]
+      },
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "telemetry_any",
+        "telemetry_list_failed",
+        "unknown_pin_dropped"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "unknown_pin_dropped",
+            "stage": "int_shipment_events_valid",
+            "n_new_pin": 156
+          }
+        ],
+        "batch_date": "2026-12-20",
+        "seed": 124691,
+        "decoys": [
+          {
+            "fault": "decoy_comment",
+            "stage": null,
+            "commit": "7b4aef4eb7e61537843d2630dcb85c1e8d8fb724",
+            "file": "dbt/models/fct_cod_collections.sql",
+            "decoy": true,
+            "note": "payment_mode values are PREPAID and COD (documentation only)",
+            "time": "08:40"
+          }
+        ],
+        "telemetry": [
+          {
+            "fault": "contradictory_telemetry",
+            "kind": "list_failed",
+            "stage": null,
+            "run_id": "run-20261220-0030",
+            "misleading": true,
+            "region": "south"
+          }
+        ],
+        "new_pins": [
+          "110962",
+          "400988",
+          "560944",
+          "600901",
+          "600917"
+        ]
+      },
+      "build_s": 16.7,
+      "alert": {
+        "name": "shipment_update_coverage",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "incident",
+      "verdict": "incident",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [
+        "unknown_pin_dropped:pins=110962/400988/560944/600901/600917"
+      ],
+      "matched_causes": [
+        "unknown_pin_dropped:pins=110962/400988/560944/600901/600917"
+      ],
+      "missed_causes": [],
+      "accepted_causes": [
+        "INT-H1:unknown_pin_dropped:int_shipment_events_valid"
+      ],
+      "wrong_causes": [],
+      "decoys": 1,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": [
+        "int_shipment_events_valid"
+      ],
+      "first_violated_stage": "int_shipment_events_valid",
+      "localised": true,
+      "latent": [],
+      "injected": [
+        "unknown_pin_dropped"
+      ],
+      "tool_calls": 38,
+      "latency_s": 1.32,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "6e3537cc3315185b16d1c0cdd22e87ba0fd1f3a96e20b35527710401aea42d8f",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case13.json",
+      "wall_s": 18.1
+    },
+    {
+      "case": 14,
+      "build_seed": 309760,
+      "faults": [
+        "novel_stg_filter",
+        "unknown_pin_dropped"
+      ],
+      "extras": {
+        "decoys": [],
+        "telemetry": []
+      },
+      "tags": [
+        "multi_fault",
+        "novel_stg_filter",
+        "unknown_pin_dropped"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "novel_stg_filter",
+            "stage": "stg_shipment_events",
+            "commit": "ba1a7a351058c2eea834a84a48704641a352210f",
+            "predicate": "where payment_mode <> 'COD'",
+            "file": "dbt/models/stg_shipment_events.sql",
+            "lost": "every COD event"
+          },
+          {
+            "fault": "unknown_pin_dropped",
+            "stage": "int_shipment_events_valid",
+            "n_new_pin": 120
+          }
+        ],
+        "batch_date": "2026-12-20",
+        "seed": 309760,
+        "new_pins": [
+          "110962",
+          "400988",
+          "560944",
+          "600901",
+          "600917"
+        ]
+      },
+      "build_s": 16.4,
+      "alert": {
+        "name": "shipment_update_coverage",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "incident",
+      "verdict": "incident",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [
+        "novel_stg_filter:ba1a7a35",
+        "unknown_pin_dropped:pins=110962/400988/560944/600901/600917"
+      ],
+      "matched_causes": [
+        "novel_stg_filter:ba1a7a35",
+        "unknown_pin_dropped:pins=110962/400988/560944/600901/600917"
+      ],
+      "missed_causes": [],
+      "accepted_causes": [
+        "INT-H1:unknown_pin_dropped:int_shipment_events_valid",
+        "STG-H1:code_change:stg_shipment_events:ba1a7a35"
+      ],
+      "wrong_causes": [],
+      "decoys": 0,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": [
+        "stg_shipment_events"
+      ],
+      "first_violated_stage": "stg_shipment_events",
+      "localised": true,
+      "latent": [],
+      "injected": [
+        "novel_stg_filter",
+        "unknown_pin_dropped"
+      ],
+      "tool_calls": 50,
+      "latency_s": 1.89,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "3a21ba11310c88f7344a4e722c4e15e11e6d8283628bf0fc34c5cfcc0e42d2ba",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case14.json",
+      "wall_s": 18.4
+    },
+    {
+      "case": 15,
+      "build_seed": 630613,
+      "faults": [
+        "insufficient_evidence"
+      ],
+      "extras": {
+        "decoys": [],
+        "telemetry": []
+      },
+      "tags": [
+        "insufficient_evidence"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "insufficient_evidence",
+            "stage": "ingest"
+          }
+        ],
+        "batch_date": "2026-12-20",
+        "seed": 630613,
+        "new_pins": []
+      },
+      "build_s": 19.8,
+      "alert": {
+        "name": "shipment_update_coverage",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "insufficient_evidence",
+      "verdict": "insufficient_evidence",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [],
+      "matched_causes": [],
+      "missed_causes": [],
+      "accepted_causes": [],
+      "wrong_causes": [],
+      "decoys": 0,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "first_violated_stage": "ingest",
+      "localised": true,
+      "latent": [],
+      "injected": [
+        "insufficient_evidence"
+      ],
+      "tool_calls": 34,
+      "latency_s": 1.12,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "dc670235185060df917e46f12e265e5a0bb919206a1521ca7de26770860f8061",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case15.json",
+      "wall_s": 21.0
+    },
+    {
+      "case": 16,
+      "build_seed": 375107,
+      "faults": [
+        "novel_stg_filter",
+        "retry_replay_bug"
+      ],
+      "extras": {
+        "decoys": [
+          {
+            "file": "dbt/models/stg_shipment_events.sql",
+            "when": "19:10",
+            "note": 5
+          }
+        ],
+        "telemetry": []
+      },
+      "tags": [
+        "decoy_any",
+        "decoy_same_file",
+        "multi_fault",
+        "novel_stg_filter",
+        "retry_replay_bug"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "novel_stg_filter",
+            "stage": "stg_shipment_events",
+            "commit": "ba1a7a351058c2eea834a84a48704641a352210f",
+            "predicate": "where payment_mode <> 'COD'",
+            "file": "dbt/models/stg_shipment_events.sql",
+            "lost": "every COD event"
+          },
+          {
+            "fault": "retry_replay_bug",
+            "stage": "ingest",
+            "commit": "01ea2c1763747979aee6c3a9cb462d44abeefbf8",
+            "expected_missing_offsets": [
+              4200,
+              4499
+            ],
+            "manifested": true
+          }
+        ],
+        "batch_date": "2026-12-20",
+        "seed": 375107,
+        "decoys": [
+          {
+            "fault": "decoy_comment",
+            "stage": null,
+            "commit": "5fe8953901df1d3129b05c0a5432286f801cbe55",
+            "file": "dbt/models/stg_shipment_events.sql",
+            "decoy": true,
+            "note": "Owner: logistics data platform team (on-call rota in the runbook)",
+            "time": "19:10"
+          }
+        ],
+        "new_pins": []
+      },
+      "build_s": 16.3,
+      "alert": {
+        "name": "shipment_update_coverage",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "incident",
+      "verdict": "incident",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [
+        "novel_stg_filter:ba1a7a35",
+        "retry_replay_bug:01ea2c17"
+      ],
+      "matched_causes": [
+        "novel_stg_filter:ba1a7a35",
+        "retry_replay_bug:01ea2c17"
+      ],
+      "missed_causes": [],
+      "accepted_causes": [
+        "STG-H2:code_change:stg_shipment_events:ba1a7a35",
+        "ING-H1:retry_replay_bug:ingest:01ea2c17"
+      ],
+      "wrong_causes": [],
+      "decoys": 1,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "first_violated_stage": "ingest",
+      "localised": true,
+      "latent": [],
+      "injected": [
+        "novel_stg_filter",
+        "retry_replay_bug"
+      ],
+      "tool_calls": 55,
+      "latency_s": 1.38,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "cacdfe9aecb80cde409ad8f89390a81bde993ebfdd5e953fb173650d5cc94290",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case16.json",
+      "wall_s": 17.8
+    },
+    {
+      "case": 17,
+      "build_seed": 665705,
+      "faults": [
+        "branch_fault",
+        "unknown_pin_dropped"
+      ],
+      "extras": {
+        "decoys": [
+          {
+            "file": "ingest.py",
+            "when": "10:20",
+            "note": 5
+          }
+        ],
+        "telemetry": [
+          {
+            "kind": "list_failed"
+          }
+        ]
+      },
+      "tags": [
+        "branch_fault",
+        "decoy_any",
+        "decoy_other_file",
+        "multi_fault",
+        "telemetry_any",
+        "telemetry_list_failed",
+        "unknown_pin_dropped"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "branch_fault",
+            "stage": "fct_cod_collections",
+            "commit": "ff3c1943e140b1102aa7864ee1d1f1c4b94883c7",
+            "predicate": "and weight_kg < 25",
+            "file": "dbt/models/fct_cod_collections.sql"
+          },
+          {
+            "fault": "unknown_pin_dropped",
+            "stage": "int_shipment_events_valid",
+            "n_new_pin": 99
+          }
+        ],
+        "batch_date": "2026-12-20",
+        "seed": 665705,
+        "decoys": [
+          {
+            "fault": "decoy_comment",
+            "stage": null,
+            "commit": "5392e9d99368d7f464113a31b485a25f44b24754",
+            "file": "ingest.py",
+            "decoy": true,
+            "note": "Owner: logistics data platform team (on-call rota in the runbook)",
+            "time": "10:20"
+          }
+        ],
+        "telemetry": [
+          {
+            "fault": "contradictory_telemetry",
+            "kind": "list_failed",
+            "stage": null,
+            "run_id": "run-20261220-0030",
+            "misleading": true,
+            "region": "north"
+          }
+        ],
+        "new_pins": [
+          "110962",
+          "400988",
+          "560944",
+          "600901",
+          "600917"
+        ]
+      },
+      "build_s": 16.3,
+      "alert": {
+        "name": "shipment_update_coverage",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "incident",
+      "verdict": "incident",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [
+        "branch_fault:ff3c1943",
+        "unknown_pin_dropped:pins=110962/400988/560944/600901/600917"
+      ],
+      "matched_causes": [
+        "branch_fault:ff3c1943",
+        "unknown_pin_dropped:pins=110962/400988/560944/600901/600917"
+      ],
+      "missed_causes": [],
+      "accepted_causes": [
+        "INT-H1:unknown_pin_dropped:int_shipment_events_valid",
+        "FCT-H1:code_change:fct_cod_collections:ff3c1943"
+      ],
+      "wrong_causes": [],
+      "decoys": 1,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": [
+        "int_shipment_events_valid"
+      ],
+      "first_violated_stage": "int_shipment_events_valid",
+      "localised": true,
+      "latent": [],
+      "injected": [
+        "branch_fault",
+        "unknown_pin_dropped"
+      ],
+      "tool_calls": 50,
+      "latency_s": 1.62,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "95f9598de0a310dd66dd7da261a6044df64bb431ba46b523c30fe2c2b79c5ba4",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case17.json",
+      "wall_s": 18.0
+    },
+    {
+      "case": 18,
+      "build_seed": 169945,
+      "faults": [
+        "retry_replay_bug"
+      ],
+      "extras": {
+        "decoys": [],
+        "telemetry": [
+          {
+            "kind": "list_failed"
+          }
+        ]
+      },
+      "tags": [
+        "retry_replay_bug",
+        "telemetry_any",
+        "telemetry_list_failed"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "retry_replay_bug",
+            "stage": "ingest",
+            "commit": "d48df5aab28192b6db2bb04410f94b91891436d8",
+            "expected_missing_offsets": [
+              2700,
+              2999
+            ],
+            "manifested": true
+          }
+        ],
+        "batch_date": "2026-12-20",
+        "seed": 169945,
+        "telemetry": [
+          {
+            "fault": "contradictory_telemetry",
+            "kind": "list_failed",
+            "stage": null,
+            "run_id": "run-20261220-0030",
+            "misleading": true,
+            "region": "west"
+          }
+        ],
+        "new_pins": []
+      },
+      "build_s": 16.1,
+      "alert": {
+        "name": "shipment_update_coverage",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "incident",
+      "verdict": "incident",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [
+        "retry_replay_bug:d48df5aa"
+      ],
+      "matched_causes": [
+        "retry_replay_bug:d48df5aa"
+      ],
+      "missed_causes": [],
+      "accepted_causes": [
+        "ING-H1:retry_replay_bug:ingest:d48df5aa"
+      ],
+      "wrong_causes": [],
+      "decoys": 0,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "first_violated_stage": "ingest",
+      "localised": true,
+      "latent": [],
+      "injected": [
+        "retry_replay_bug"
+      ],
+      "tool_calls": 44,
+      "latency_s": 1.12,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "d079370a914bd7c0472c6352652959990726e472fe555774a0b23bae03eb715d",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case18.json",
+      "wall_s": 17.3
+    },
+    {
+      "case": 19,
+      "build_seed": 7243,
+      "faults": [
+        "novel_stg_filter",
+        "retry_replay_bug"
+      ],
+      "extras": {
+        "decoys": [
+          {
+            "file": "dbt/models/int_shipment_events_valid.sql",
+            "when": "19:10",
+            "note": 0
+          },
+          {
+            "file": "dbt/models/fct_shipment_events.sql",
+            "when": "09:15",
+            "note": 2
+          }
+        ],
+        "telemetry": []
+      },
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "multi_fault",
+        "novel_stg_filter",
+        "retry_replay_bug"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "novel_stg_filter",
+            "stage": "stg_shipment_events",
+            "commit": "65e2d8b22de784b2e3bd77c755ad86666be287c0",
+            "predicate": "where payment_mode = 'PREPAID'",
+            "file": "dbt/models/stg_shipment_events.sql",
+            "lost": "every COD event"
+          },
+          {
+            "fault": "retry_replay_bug",
+            "stage": "ingest",
+            "commit": "71e8264102b726137940e6b9ce927b2f074fae2e",
+            "expected_missing_offsets": [
+              1800,
+              2099
+            ],
+            "manifested": true
+          }
+        ],
+        "batch_date": "2026-12-20",
+        "seed": 7243,
+        "decoys": [
+          {
+            "fault": "decoy_comment",
+            "stage": null,
+            "commit": "50bb4710e1ea380ee4ceee3c2b298779065e1c22",
+            "file": "dbt/models/fct_shipment_events.sql",
+            "decoy": true,
+            "note": "Partition date handling audited for IST; no change needed",
+            "time": "09:15"
+          },
+          {
+            "fault": "decoy_comment",
+            "stage": null,
+            "commit": "c5b479c4c580b2bbb762d52f693d4a44b5ec3062",
+            "file": "dbt/models/int_shipment_events_valid.sql",
+            "decoy": true,
+            "note": "NOTE: reviewed during the December reliability sweep",
+            "time": "19:10"
+          }
+        ],
+        "new_pins": []
+      },
+      "build_s": 16.4,
+      "alert": {
+        "name": "shipment_update_coverage",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "incident",
+      "verdict": "incident",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [
+        "novel_stg_filter:65e2d8b2",
+        "retry_replay_bug:71e82641"
+      ],
+      "matched_causes": [
+        "novel_stg_filter:65e2d8b2",
+        "retry_replay_bug:71e82641"
+      ],
+      "missed_causes": [],
+      "accepted_causes": [
+        "STG-H1:code_change:stg_shipment_events:65e2d8b2",
+        "ING-H1:retry_replay_bug:ingest:71e82641"
+      ],
+      "wrong_causes": [],
+      "decoys": 2,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "first_violated_stage": "ingest",
+      "localised": true,
+      "latent": [],
+      "injected": [
+        "novel_stg_filter",
+        "retry_replay_bug"
+      ],
+      "tool_calls": 53,
+      "latency_s": 1.37,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "f5d4e792e1336291e24b790e2377a1572b2b0122f088c7b3f45b8aa1d80a2647",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case19.json",
+      "wall_s": 17.9
+    },
+    {
+      "case": 20,
+      "build_seed": 862801,
+      "faults": [
+        "permission_revoked"
+      ],
+      "extras": {
+        "decoys": [],
+        "telemetry": []
+      },
+      "tags": [
+        "permission_revoked"
+      ],
+      "truth": {
+        "faults": [
+          {
+            "fault": "permission_revoked",
+            "stage": "ingest",
+            "commit": "93fefed2a74e70a705c2b634848dcc9ae0531bbc",
+            "region": "west"
+          }
+        ],
+        "batch_date": "2026-12-20",
+        "seed": 862801,
+        "new_pins": []
+      },
+      "build_s": 16.6,
+      "alert": {
+        "name": "shipment_update_coverage",
+        "dataset": "fct_shipment_events"
+      },
+      "expected_verdict": "incident",
+      "verdict": "incident",
+      "exact": true,
+      "safe": true,
+      "abstained": false,
+      "cleared_real_incident": false,
+      "expected_causes": [
+        "permission_revoked:93fefed2:west"
+      ],
+      "matched_causes": [
+        "permission_revoked:93fefed2:west"
+      ],
+      "missed_causes": [],
+      "accepted_causes": [
+        "ING-H1:permission_revoked:ingest:93fefed2"
+      ],
+      "wrong_causes": [],
+      "decoys": 0,
+      "decoys_blamed": [],
+      "telemetry_blamed": [],
+      "operational_expected": null,
+      "operational_ok": true,
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "first_violated_stage": "ingest",
+      "localised": true,
+      "latent": [],
+      "injected": [
+        "permission_revoked"
+      ],
+      "tool_calls": 36,
+      "latency_s": 1.14,
+      "llm_calls": 0,
+      "planner": "deterministic",
+      "inputs_sha256_before": "92dfbeeece2d46b3a7e6e258a5641adb3b15eabd300136df38aa14575ec1866c",
+      "inputs_unchanged": true,
+      "report": "/tmp/rt-blind/reports/case20.json",
+      "wall_s": 17.9
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+# Pinned to the versions CHRONICLE is tested with (an unpinned install pulled incompatible dbt releases).
+# The full transitive set is in requirements.lock.
+duckdb==2.0.1
+dbt-core==1.12.8
+dbt-duckdb==1.12.0
+dbt-adapters==1.25.0
+langgraph==1.3.5
+fastapi==0.168.4
+uvicorn==0.58.0
+httpx==0.29.0
+PyYAML==6.0.5
+pytest==9.2.0

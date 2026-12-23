@@ -1,0 +1,1581 @@
+{
+  "incident_id": "INC-20261220-hero",
+  "scenario": "hero",
+  "created": "2026-12-23T10:07:19.011289+00:00",
+  "alert": {
+    "batch_date": "2026-12-20",
+    "dataset": "fct_shipment_events",
+    "dashboards": {
+      "ingest_rowcount_match": "green",
+      "freshness": "green",
+      "dbt_run": "success",
+      "fct_rowcount_vs_manifest": "9960 / 10000"
+    },
+    "observed": {
+      "manifest_events": 10000,
+      "manifest_shipments": 10000,
+      "fct_rows": 9960,
+      "fct_shipments": 9661,
+      "coverage": 0.9661
+    },
+    "name": "shipment_update_coverage",
+    "message": "339 manifested shipments (3.4%) have no status update in fct_shipment_events for 2026-12-20. Coverage 96.61% is below 99%."
+  },
+  "verdict": "incident",
+  "domain": "data_integrity",
+  "severity": "critical",
+  "evidence_gaps": [],
+  "operational": [],
+  "summary": "The 2026-12-20 batch entered the pipeline with 10000 events and 10000 rows were ingested [ev-0003]. First violated contract: landing.events -> raw.ingested_events lost 300 events and duplicated 300 [ev-0003]. Cause (75%): Commit d48df5aa by Karthik Subramanian ('ingest: resume from last committed checkpoint on retry (faster recovery)') changed ingest.py and introduced the ingest contract violation (retry path replays the wrong chunk).",
+  "narrative": null,
+  "model_trace": [],
+  "model_assessment": null,
+  "findings": [
+    {
+      "boundary": "landing.events -> raw.ingested_events",
+      "stage": "ingest",
+      "missing": 300,
+      "duplicated": 300,
+      "extra": 0,
+      "partial": 0,
+      "upstream_rows": 10000,
+      "downstream_rows": 10000,
+      "first_violated": true,
+      "on_alert_lineage": true,
+      "depth": 0,
+      "evidence": [
+        "ev-0003"
+      ],
+      "why_not": {
+        "event_id": "EVT-20261220-003233",
+        "boundary": "landing.events -> raw.ingested_events",
+        "present_upstream": 1,
+        "paths": [
+          {
+            "path": "present in raw.ingested_events",
+            "holds": false
+          }
+        ],
+        "steps": [],
+        "verdict": "unexplained_python_stage",
+        "note": "ingest is Python code: no step-by-step evaluation; see the sandboxed replay",
+        "evidence": "ev-0025"
+      },
+      "explained": 300,
+      "unexplained": 0
+    }
+  ],
+  "root_causes": [
+    {
+      "id": "ING-H1",
+      "category": "retry_replay_bug",
+      "label": "Retry path replays the wrong chunk",
+      "stage": "ingest",
+      "statement": "Commit d48df5aa by Karthik Subramanian ('ingest: resume from last committed checkpoint on retry (faster recovery)') changed ingest.py and introduced the ingest contract violation (retry path replays the wrong chunk).",
+      "confidence": 0.75,
+      "confidence_explanation": "(S + 2P) / (S + 2P + 2C + 1) with S=5, C=0, P=0: 5 check(s) passed (Unproved, Mistimed, Inconclusive, Contradicted, Counterbalanced); no causal replay was possible, so it is capped at 0.75. The model's own confidence is never an input.",
+      "establishes_cause": true,
+      "source": "engine",
+      "role": "cause",
+      "corroborates": null,
+      "commit": "d48df5aab28192b6db2bb04410f94b91891436d8",
+      "supporting": [
+        "ev-0003",
+        "ev-0026",
+        "ev-0027",
+        "ev-0028",
+        "ev-0029",
+        "ev-0038"
+      ],
+      "contradicting": [],
+      "critic": [
+        {
+          "check": "asiddha",
+          "name": "Unproved",
+          "result": "pass",
+          "detail": "all 4 cited evidence records exist and verify by hash",
+          "evidence": "ev-0003"
+        },
+        {
+          "check": "kalatita",
+          "name": "Mistimed",
+          "result": "pass",
+          "detail": "cause at 2026-12-20 14:10 IST, after the last healthy run (00:30 IST Dec 20) and before the failing run (00:30 IST Dec 21)",
+          "evidence": "ev-0027"
+        },
+        {
+          "check": "savyabhicara",
+          "name": "Inconclusive",
+          "result": "pass",
+          "detail": "healthy runs retried 2 time(s), always replaying the failed offset; only the failing run replayed a different offset",
+          "evidence": "ev-0029"
+        },
+        {
+          "check": "viruddha",
+          "name": "Contradicted",
+          "result": "pass",
+          "detail": "predicted: the failed chunk (offsets 5400-5699) is lost and the replayed chunk (5100-5399) is duplicated. Observed: 300/300 lost, 300/300 duplicated, 300 duplicates in total",
+          "evidence": "ev-0038"
+        },
+        {
+          "check": "satpratipaksha",
+          "name": "Counterbalanced",
+          "result": "pass",
+          "detail": "no surviving rival explains this finding as well",
+          "evidence": null
+        }
+      ],
+      "proof": {
+        "sql": "with up as (select event_id, count(*) as n from landing.events where batch_date = DATE '2026-12-20' group by 1),\ndn as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-20' group by 1)\nselect\n  (select count(*) from landing.events where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-20')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+        "sql_result": "landing.events -> raw.ingested_events on 2026-12-20: 10000 in, 10000 out, filtered 0, rejected 0, missing 300, duplicated 300, extra 0",
+        "sql_evidence": "ev-0003",
+        "reproduced": false,
+        "test_path": "proofs/INC-20261220-hero/ING-H1_test_proof.py",
+        "command": "pytest runtime/proofs/INC-20261220-hero/ING-H1_test_proof.py",
+        "detail": "",
+        "sample_evidence": "ev-0042",
+        "kind": "discrepancy_only",
+        "engine": "python-os-sandbox",
+        "sandbox": "retrieved Python is not executed by default (set CHRONICLE_PYTHON_REPLAY=sandbox to run it in the namespace sandbox, which is partial containment, not a hardened jail)",
+        "inputs_sha256": "a12a33aee295d612f47756518025afce2ced6aeb3ac2a0a43b6e2d221695a66a",
+        "replay_mode": "identical_inputs",
+        "expected_defect": {
+          "lost": 300,
+          "duplicated": 300,
+          "partial": 0,
+          "extra": 0
+        },
+        "faulty_result": "not executed",
+        "control_result": "not executed",
+        "bundle_path": "proofs/INC-20261220-hero/ING-H1_bundle.json",
+        "artifacts": {
+          "proofs/INC-20261220-hero/ING-H1_test_proof.py": "2a0cc5ee42ef9615c909352824b3589517e538143eb9d6b84fa720ad1b3e4160",
+          "proofs/INC-20261220-hero/ING-H1_bundle.json": "5adffd36657d09ca8411d1e97a23aba7468017d654d90f9f66441fda5946acba",
+          "proofs/INC-20261220-hero/ING-H1_discrepancy.sql": "40e94b5ba4a848a4693598eabfddf66b7ec3ca1b5b66633c2efd2a924eee1e33"
+        },
+        "artifact_evidence": "ev-0044"
+      },
+      "limitations": [
+        "causal replay unavailable (retrieved Python is not executed by default (set CHRONICLE_PYTHON_REPLAY=sandbox to run it in the namespace sandbox, which is partial containment, not a hardened jail)); retrieved code was not executed"
+      ]
+    }
+  ],
+  "rejected_hypotheses": [
+    {
+      "id": "ING-H2",
+      "category": "transient_network",
+      "statement": "1 transient write error(s) during run-20261220-0030 lost the events of the failed chunk.",
+      "reason": "Inconclusive: healthy runs also had 2 transient retries and lost nothing (run-20261217-0030, run-20261219-0030); Contradicted: A plain lost write cannot explain duplicates, extras or partial loss",
+      "critic": [
+        {
+          "check": "asiddha",
+          "name": "Unproved",
+          "result": "pass",
+          "detail": "all 4 cited evidence records exist and verify by hash",
+          "evidence": "ev-0003"
+        },
+        {
+          "check": "kalatita",
+          "name": "Mistimed",
+          "result": "pass",
+          "detail": "first retry at 2026-12-21 00:30 IST, during the faulty run",
+          "evidence": "ev-0028"
+        },
+        {
+          "check": "savyabhicara",
+          "name": "Inconclusive",
+          "result": "fail",
+          "detail": "healthy runs also had 2 transient retries and lost nothing (run-20261217-0030, run-20261219-0030)",
+          "evidence": "ev-0029"
+        },
+        {
+          "check": "viruddha",
+          "name": "Contradicted",
+          "result": "fail",
+          "detail": "A plain lost write cannot explain duplicates, extras or partial loss",
+          "evidence": "ev-0003"
+        },
+        {
+          "check": "satpratipaksha",
+          "name": "Counterbalanced",
+          "result": "n/a",
+          "detail": "already rejected",
+          "evidence": null
+        }
+      ],
+      "source": "engine",
+      "confidence": 0.29
+    },
+    {
+      "id": "ING-H3",
+      "category": "source_under_delivery",
+      "statement": "The source system delivered fewer events than its control manifest.",
+      "reason": "Contradicted: landing zone holds 10000 events and the manifest says 10000",
+      "critic": [
+        {
+          "check": "asiddha",
+          "name": "Unproved",
+          "result": "pass",
+          "detail": "all 3 cited evidence records exist and verify by hash",
+          "evidence": "ev-0003"
+        },
+        {
+          "check": "kalatita",
+          "name": "Mistimed",
+          "result": "n/a",
+          "detail": "no timestamped cause to place on the timeline",
+          "evidence": null
+        },
+        {
+          "check": "savyabhicara",
+          "name": "Inconclusive",
+          "result": "n/a",
+          "detail": "no signal to compare against healthy runs",
+          "evidence": null
+        },
+        {
+          "check": "viruddha",
+          "name": "Contradicted",
+          "result": "fail",
+          "detail": "landing zone holds 10000 events and the manifest says 10000",
+          "evidence": "ev-0033"
+        },
+        {
+          "check": "satpratipaksha",
+          "name": "Counterbalanced",
+          "result": "n/a",
+          "detail": "already rejected",
+          "evidence": null
+        }
+      ],
+      "source": "engine",
+      "confidence": 0.25
+    }
+  ],
+  "stats": {
+    "tool_calls": 44,
+    "llm_calls": 0,
+    "llm_tokens": {
+      "prompt": 0,
+      "completion": 0
+    },
+    "latency_s": 1.19,
+    "planner": "deterministic",
+    "evidence_records": 44,
+    "structured_output": "none",
+    "model_thinking_off": null,
+    "model_rounds": 0,
+    "model_probes": 0,
+    "model_novel_probes": 0,
+    "model_probes_cited_by_accepted_causes": 0,
+    "model_proposals": 0,
+    "model_proposals_accepted": 0,
+    "model_evidence_requests": 0
+  },
+  "evidence": [
+    {
+      "id": "ev-0001",
+      "tool": "runs",
+      "args": {
+        "batch_date": "2026-12-20",
+        "lookback_days": 7
+      },
+      "query": "select run_id, batch_date, started_at, finished_at, git_sha, config_version, rows_landed, rows_ingested, retries, warnings, status from ops.pipeline_runs where batch_date between cast(? as date) - ? and cast(? as date) order by batch_date",
+      "ts": "2026-12-23T10:07:18.534+00:00",
+      "sha256": "fd7583c482ed2917e01fbfeb166cb84204048d249dea1296aeecc1cee68b9bc8",
+      "summary": "2026-12-17 sha a091262b retries 1 warnings 1 10000->10000; 2026-12-18 sha a091262b retries 0 warnings 0 10000->10000; 2026-12-19 sha a091262b retries 1 warnings 1 10000->10000; 2026-12-20 sha d48df5aa retries 1 warnings 1 10000->10000",
+      "result": [
+        {
+          "run_id": "run-20261217-0030",
+          "batch_date": "2026-12-17",
+          "started_at": "2026-12-17 19:00:00",
+          "finished_at": "2026-12-17 19:00:10",
+          "git_sha": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
+          "config_version": 7,
+          "rows_landed": 10000,
+          "rows_ingested": 10000,
+          "retries": 1,
+          "warnings": 1,
+          "status": "success"
+        },
+        {
+          "run_id": "run-20261218-0030",
+          "batch_date": "2026-12-18",
+          "started_at": "2026-12-18 19:00:00",
+          "finished_at": "2026-12-18 19:00:08",
+          "git_sha": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
+          "config_version": 7,
+          "rows_landed": 10000,
+          "rows_ingested": 10000,
+          "retries": 0,
+          "warnings": 0,
+          "status": "success"
+        },
+        {
+          "run_id": "run-20261219-0030",
+          "batch_date": "2026-12-19",
+          "started_at": "2026-12-19 19:00:00",
+          "finished_at": "2026-12-19 19:00:10",
+          "git_sha": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
+          "config_version": 7,
+          "rows_landed": 10000,
+          "rows_ingested": 10000,
+          "retries": 1,
+          "warnings": 1,
+          "status": "success"
+        },
+        {
+          "run_id": "run-20261220-0030",
+          "batch_date": "2026-12-20",
+          "started_at": "2026-12-20 19:00:00",
+          "finished_at": "2026-12-20 19:00:10",
+          "git_sha": "d48df5aab28192b6db2bb04410f94b91891436d8",
+          "config_version": 7,
+          "rows_landed": 10000,
+          "rows_ingested": 10000,
+          "retries": 1,
+          "warnings": 1,
+          "status": "success"
+        }
+      ],
+      "prev": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "id": "ev-0002",
+      "tool": "contracts",
+      "args": {
+        "sha": "d48df5aab28192b6db2bb04410f94b91891436d8"
+      },
+      "query": "git show d48df5aab2:config.yaml + dbt/models/schema.yml (meta.chronicle)",
+      "ts": "2026-12-23T10:07:18.542+00:00",
+      "sha256": "8f6611e52118347597494a9d7687d9d169ea8e3d6cc2655ad54a754861c4fde6",
+      "summary": "5 contracts at d48df5aab2: landing.events -> raw.ingested_events; raw.ingested_events -> main.stg_shipment_events; main.stg_shipment_events -> main.int_shipment_events_valid; main.int_shipment_events_valid -> main.fct_cod_collections; main.int_shipment_events_valid -> main.fct_shipment_events",
+      "result": [
+        {
+          "name": "ingest",
+          "stage": "ingest",
+          "upstream": "landing.events",
+          "downstream": "raw.ingested_events",
+          "parents": [
+            "landing.events"
+          ],
+          "event_key": "event_id",
+          "cardinality": "one_to_one",
+          "filters": [],
+          "rejections": [],
+          "files": [
+            "ingest.py",
+            "config.yaml",
+            "infra/iam.tf"
+          ],
+          "depth": 0
+        },
+        {
+          "name": "stg_shipment_events",
+          "stage": "stg_shipment_events",
+          "upstream": "raw.ingested_events",
+          "parents": [
+            "raw.ingested_events"
+          ],
+          "downstream": "main.stg_shipment_events",
+          "event_key": "event_id",
+          "cardinality": "one_to_one",
+          "filters": [],
+          "rejections": [],
+          "files": [
+            "dbt/models/stg_shipment_events.sql"
+          ],
+          "depth": 1
+        },
+        {
+          "name": "int_shipment_events_valid",
+          "stage": "int_shipment_events_valid",
+          "upstream": "main.stg_shipment_events",
+          "parents": [
+            "main.stg_shipment_events"
+          ],
+          "downstream": "main.int_shipment_events_valid",
+          "event_key": "event_id",
+          "cardinality": "one_to_one",
+          "filters": [
+            "status = 'TEST'"
+          ],
+          "rejections": [
+            "main.rej_shipment_events"
+          ],
+          "files": [
+            "dbt/models/int_shipment_events_valid.sql",
+            "dbt/models/rej_shipment_events.sql"
+          ],
+          "depth": 2
+        },
+        {
+          "name": "fct_cod_collections",
+          "stage": "fct_cod_collections",
+          "upstream": "main.int_shipment_events_valid",
+          "parents": [
+            "main.int_shipment_events_valid"
+          ],
+          "downstream": "main.fct_cod_collections",
+          "event_key": "event_id",
+          "cardinality": "one_to_one",
+          "filters": [
+            "payment_mode <> 'COD'"
+          ],
+          "rejections": [],
+          "files": [
+            "dbt/models/fct_cod_collections.sql"
+          ],
+          "depth": 3
+        },
+        {
+          "name": "fct_shipment_events",
+          "stage": "fct_shipment_events",
+          "upstream": "main.int_shipment_events_valid",
+          "parents": [
+            "main.int_shipment_events_valid"
+          ],
+          "downstream": "main.fct_shipment_events",
+          "event_key": "event_id",
+          "cardinality": "one_to_one",
+          "filters": [],
+          "rejections": [],
+          "files": [
+            "dbt/models/fct_shipment_events.sql"
+          ],
+          "depth": 3
+        }
+      ],
+      "prev": "fd7583c482ed2917e01fbfeb166cb84204048d249dea1296aeecc1cee68b9bc8"
+    },
+    {
+      "id": "ev-0003",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "ingest",
+        "batch_date": "2026-12-20"
+      },
+      "query": "with up as (select event_id, count(*) as n from landing.events where batch_date = DATE '2026-12-20' group by 1),\ndn as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-20' group by 1)\nselect\n  (select count(*) from landing.events where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-20')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.556+00:00",
+      "sha256": "6aa1c2d6601e0fe94a5141a499f1dbf0cf83e8b53433ced6c9c119880a64813b",
+      "summary": "landing.events -> raw.ingested_events on 2026-12-20: 10000 in, 10000 out, filtered 0, rejected 0, missing 300, duplicated 300, extra 0",
+      "result": {
+        "upstream_rows": 10000,
+        "downstream_rows": 10000,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "missing": 300,
+        "duplicated": 300,
+        "excess_rows": 300,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [
+          "EVT-20261220-003233",
+          "EVT-20261220-003234",
+          "EVT-20261220-003237",
+          "EVT-20261220-003238",
+          "EVT-20261220-003243"
+        ],
+        "violated": true,
+        "boundary": "landing.events -> raw.ingested_events"
+      },
+      "prev": "8f6611e52118347597494a9d7687d9d169ea8e3d6cc2655ad54a754861c4fde6"
+    },
+    {
+      "id": "ev-0004",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "stg_shipment_events",
+        "batch_date": "2026-12-20"
+      },
+      "query": "with up as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-20' group by 1),\ndn as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-20' group by 1)\nselect\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-20')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.567+00:00",
+      "sha256": "fced10f2b7a881a16be47375a7d0e04c84514269ff8da118f1ecbc076c9bb4ff",
+      "summary": "raw.ingested_events -> main.stg_shipment_events on 2026-12-20: 10000 in, 10000 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 10000,
+        "downstream_rows": 10000,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "raw.ingested_events -> main.stg_shipment_events"
+      },
+      "prev": "6aa1c2d6601e0fe94a5141a499f1dbf0cf83e8b53433ced6c9c119880a64813b"
+    },
+    {
+      "id": "ev-0005",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "int_shipment_events_valid",
+        "batch_date": "2026-12-20"
+      },
+      "query": "with up as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-20' and not coalesce((status = 'TEST'), false) and event_id not in (select event_id from main.rej_shipment_events where batch_date = DATE '2026-12-20') group by 1),\ndn as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-20' group by 1)\nselect\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20')          as downstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-20' and (status = 'TEST'))                                                                  as declared_filtered,\n  (select count(*) from main.rej_shipment_events where batch_date = DATE '2026-12-20')                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.600+00:00",
+      "sha256": "9e32f0e6b339df7a4e38f2093ab53fdaeb32967b4a3c4a28c23bb9b1237d024f",
+      "summary": "main.stg_shipment_events -> main.int_shipment_events_valid on 2026-12-20: 10000 in, 9960 out, filtered 24, rejected 16, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 10000,
+        "downstream_rows": 9960,
+        "declared_filtered": 24,
+        "declared_rejected": 16,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "main.stg_shipment_events -> main.int_shipment_events_valid"
+      },
+      "prev": "fced10f2b7a881a16be47375a7d0e04c84514269ff8da118f1ecbc076c9bb4ff"
+    },
+    {
+      "id": "ev-0006",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "fct_cod_collections",
+        "batch_date": "2026-12-20"
+      },
+      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-20' and not coalesce((payment_mode <> 'COD'), false) group by 1),\ndn as (select event_id, count(*) as n from main.fct_cod_collections where batch_date = DATE '2026-12-20' group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-20')          as downstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20' and (payment_mode <> 'COD'))                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.618+00:00",
+      "sha256": "a1b6004ddc8c5ce4bdf6548480be4368efb2967bb1d98cd18bc57465013647e8",
+      "summary": "main.int_shipment_events_valid -> main.fct_cod_collections on 2026-12-20: 9960 in, 4940 out, filtered 5020, rejected 0, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 9960,
+        "downstream_rows": 4940,
+        "declared_filtered": 5020,
+        "declared_rejected": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "main.int_shipment_events_valid -> main.fct_cod_collections"
+      },
+      "prev": "9e32f0e6b339df7a4e38f2093ab53fdaeb32967b4a3c4a28c23bb9b1237d024f"
+    },
+    {
+      "id": "ev-0007",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "fct_shipment_events",
+        "batch_date": "2026-12-20"
+      },
+      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-20' group by 1),\ndn as (select event_id, count(*) as n from main.fct_shipment_events where batch_date = DATE '2026-12-20' group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-20')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.634+00:00",
+      "sha256": "6df9d2ca6375b94f5f7921d2cdc5289cdc379d447b568b490ca6b0dc9567bfc1",
+      "summary": "main.int_shipment_events_valid -> main.fct_shipment_events on 2026-12-20: 9960 in, 9960 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 9960,
+        "downstream_rows": 9960,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "main.int_shipment_events_valid -> main.fct_shipment_events"
+      },
+      "prev": "a1b6004ddc8c5ce4bdf6548480be4368efb2967bb1d98cd18bc57465013647e8"
+    },
+    {
+      "id": "ev-0008",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "ingest",
+        "batch_date": "2026-12-17"
+      },
+      "query": "with up as (select event_id, count(*) as n from landing.events where batch_date = DATE '2026-12-17' group by 1),\ndn as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-17' group by 1)\nselect\n  (select count(*) from landing.events where batch_date = DATE '2026-12-17')            as upstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-17')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.644+00:00",
+      "sha256": "90659fd359ac8c261b152118110ea50b2f54e8f9fe6a1e7b033af1d08d4babd2",
+      "summary": "landing.events -> raw.ingested_events on 2026-12-17: 10000 in, 10000 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 10000,
+        "downstream_rows": 10000,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "landing.events -> raw.ingested_events"
+      },
+      "prev": "6df9d2ca6375b94f5f7921d2cdc5289cdc379d447b568b490ca6b0dc9567bfc1"
+    },
+    {
+      "id": "ev-0009",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "stg_shipment_events",
+        "batch_date": "2026-12-17"
+      },
+      "query": "with up as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-17' group by 1),\ndn as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-17' group by 1)\nselect\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-17')            as upstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-17')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.655+00:00",
+      "sha256": "290ca3613332a83a2e967d9f88188ab0db9f20bd865df71ea1f09120f28eb23f",
+      "summary": "raw.ingested_events -> main.stg_shipment_events on 2026-12-17: 10000 in, 10000 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 10000,
+        "downstream_rows": 10000,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "raw.ingested_events -> main.stg_shipment_events"
+      },
+      "prev": "90659fd359ac8c261b152118110ea50b2f54e8f9fe6a1e7b033af1d08d4babd2"
+    },
+    {
+      "id": "ev-0010",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "int_shipment_events_valid",
+        "batch_date": "2026-12-17"
+      },
+      "query": "with up as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-17' and not coalesce((status = 'TEST'), false) and event_id not in (select event_id from main.rej_shipment_events where batch_date = DATE '2026-12-17') group by 1),\ndn as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-17' group by 1)\nselect\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-17')            as upstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17')          as downstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-17' and (status = 'TEST'))                                                                  as declared_filtered,\n  (select count(*) from main.rej_shipment_events where batch_date = DATE '2026-12-17')                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.688+00:00",
+      "sha256": "dda84dcd7ab179e96bc93553eb2f058b5bb50be85ea5e7d6f8d9fdb51dee0755",
+      "summary": "main.stg_shipment_events -> main.int_shipment_events_valid on 2026-12-17: 10000 in, 9960 out, filtered 25, rejected 15, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 10000,
+        "downstream_rows": 9960,
+        "declared_filtered": 25,
+        "declared_rejected": 15,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "main.stg_shipment_events -> main.int_shipment_events_valid"
+      },
+      "prev": "290ca3613332a83a2e967d9f88188ab0db9f20bd865df71ea1f09120f28eb23f"
+    },
+    {
+      "id": "ev-0011",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "fct_cod_collections",
+        "batch_date": "2026-12-17"
+      },
+      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-17' and not coalesce((payment_mode <> 'COD'), false) group by 1),\ndn as (select event_id, count(*) as n from main.fct_cod_collections where batch_date = DATE '2026-12-17' group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17')            as upstream_rows,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-17')          as downstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17' and (payment_mode <> 'COD'))                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.705+00:00",
+      "sha256": "78f2b5782464dbd56abbbf7c2849aa47074ab500470a2bd4b4713d65553c3298",
+      "summary": "main.int_shipment_events_valid -> main.fct_cod_collections on 2026-12-17: 9960 in, 5042 out, filtered 4918, rejected 0, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 9960,
+        "downstream_rows": 5042,
+        "declared_filtered": 4918,
+        "declared_rejected": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "main.int_shipment_events_valid -> main.fct_cod_collections"
+      },
+      "prev": "dda84dcd7ab179e96bc93553eb2f058b5bb50be85ea5e7d6f8d9fdb51dee0755"
+    },
+    {
+      "id": "ev-0012",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "fct_shipment_events",
+        "batch_date": "2026-12-17"
+      },
+      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-17' group by 1),\ndn as (select event_id, count(*) as n from main.fct_shipment_events where batch_date = DATE '2026-12-17' group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17')            as upstream_rows,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-17')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.720+00:00",
+      "sha256": "0af728298d2d64da29029b00fe26ab9ccbb0b9470be3859e11f5ecc14939d1a5",
+      "summary": "main.int_shipment_events_valid -> main.fct_shipment_events on 2026-12-17: 9960 in, 9960 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 9960,
+        "downstream_rows": 9960,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "main.int_shipment_events_valid -> main.fct_shipment_events"
+      },
+      "prev": "78f2b5782464dbd56abbbf7c2849aa47074ab500470a2bd4b4713d65553c3298"
+    },
+    {
+      "id": "ev-0013",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "ingest",
+        "batch_date": "2026-12-18"
+      },
+      "query": "with up as (select event_id, count(*) as n from landing.events where batch_date = DATE '2026-12-18' group by 1),\ndn as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-18' group by 1)\nselect\n  (select count(*) from landing.events where batch_date = DATE '2026-12-18')            as upstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-18')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.730+00:00",
+      "sha256": "0ab5492b51d6b77fd1d13be82fdc44db04ddcf04dcaa5a307d33b9cead6d9c44",
+      "summary": "landing.events -> raw.ingested_events on 2026-12-18: 10000 in, 10000 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 10000,
+        "downstream_rows": 10000,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "landing.events -> raw.ingested_events"
+      },
+      "prev": "0af728298d2d64da29029b00fe26ab9ccbb0b9470be3859e11f5ecc14939d1a5"
+    },
+    {
+      "id": "ev-0014",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "stg_shipment_events",
+        "batch_date": "2026-12-18"
+      },
+      "query": "with up as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-18' group by 1),\ndn as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-18' group by 1)\nselect\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-18')            as upstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-18')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.741+00:00",
+      "sha256": "cbfcbe04a30b6d2a16a52f85569cfc7c8f97a9c6381ec567e090fe57d16e2e79",
+      "summary": "raw.ingested_events -> main.stg_shipment_events on 2026-12-18: 10000 in, 10000 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 10000,
+        "downstream_rows": 10000,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "raw.ingested_events -> main.stg_shipment_events"
+      },
+      "prev": "0ab5492b51d6b77fd1d13be82fdc44db04ddcf04dcaa5a307d33b9cead6d9c44"
+    },
+    {
+      "id": "ev-0015",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "int_shipment_events_valid",
+        "batch_date": "2026-12-18"
+      },
+      "query": "with up as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-18' and not coalesce((status = 'TEST'), false) and event_id not in (select event_id from main.rej_shipment_events where batch_date = DATE '2026-12-18') group by 1),\ndn as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-18' group by 1)\nselect\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-18')            as upstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18')          as downstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-18' and (status = 'TEST'))                                                                  as declared_filtered,\n  (select count(*) from main.rej_shipment_events where batch_date = DATE '2026-12-18')                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.773+00:00",
+      "sha256": "ad20c0718458b7c04d8e4b5850d20bbd8a427348346bafd67845bfbda1204c00",
+      "summary": "main.stg_shipment_events -> main.int_shipment_events_valid on 2026-12-18: 10000 in, 9960 out, filtered 25, rejected 15, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 10000,
+        "downstream_rows": 9960,
+        "declared_filtered": 25,
+        "declared_rejected": 15,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "main.stg_shipment_events -> main.int_shipment_events_valid"
+      },
+      "prev": "cbfcbe04a30b6d2a16a52f85569cfc7c8f97a9c6381ec567e090fe57d16e2e79"
+    },
+    {
+      "id": "ev-0016",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "fct_cod_collections",
+        "batch_date": "2026-12-18"
+      },
+      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-18' and not coalesce((payment_mode <> 'COD'), false) group by 1),\ndn as (select event_id, count(*) as n from main.fct_cod_collections where batch_date = DATE '2026-12-18' group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18')            as upstream_rows,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-18')          as downstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18' and (payment_mode <> 'COD'))                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.791+00:00",
+      "sha256": "ae78d9db887fc6c12a55ccffa049544bbb77ce45b9d1bd2564974ef76e32225b",
+      "summary": "main.int_shipment_events_valid -> main.fct_cod_collections on 2026-12-18: 9960 in, 4978 out, filtered 4982, rejected 0, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 9960,
+        "downstream_rows": 4978,
+        "declared_filtered": 4982,
+        "declared_rejected": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "main.int_shipment_events_valid -> main.fct_cod_collections"
+      },
+      "prev": "ad20c0718458b7c04d8e4b5850d20bbd8a427348346bafd67845bfbda1204c00"
+    },
+    {
+      "id": "ev-0017",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "fct_shipment_events",
+        "batch_date": "2026-12-18"
+      },
+      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-18' group by 1),\ndn as (select event_id, count(*) as n from main.fct_shipment_events where batch_date = DATE '2026-12-18' group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18')            as upstream_rows,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-18')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.807+00:00",
+      "sha256": "14c24dd13d2f2c25d025460a6ce50d3dcabe45d6b85f877d22d9ba2b12346749",
+      "summary": "main.int_shipment_events_valid -> main.fct_shipment_events on 2026-12-18: 9960 in, 9960 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 9960,
+        "downstream_rows": 9960,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "main.int_shipment_events_valid -> main.fct_shipment_events"
+      },
+      "prev": "ae78d9db887fc6c12a55ccffa049544bbb77ce45b9d1bd2564974ef76e32225b"
+    },
+    {
+      "id": "ev-0018",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "ingest",
+        "batch_date": "2026-12-19"
+      },
+      "query": "with up as (select event_id, count(*) as n from landing.events where batch_date = DATE '2026-12-19' group by 1),\ndn as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-19' group by 1)\nselect\n  (select count(*) from landing.events where batch_date = DATE '2026-12-19')            as upstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-19')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.818+00:00",
+      "sha256": "509d478c9ad1483fbc579123427fa85e4933893dc4d0f4fa212a649fbb128151",
+      "summary": "landing.events -> raw.ingested_events on 2026-12-19: 10000 in, 10000 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 10000,
+        "downstream_rows": 10000,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "landing.events -> raw.ingested_events"
+      },
+      "prev": "14c24dd13d2f2c25d025460a6ce50d3dcabe45d6b85f877d22d9ba2b12346749"
+    },
+    {
+      "id": "ev-0019",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "stg_shipment_events",
+        "batch_date": "2026-12-19"
+      },
+      "query": "with up as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-19' group by 1),\ndn as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-19' group by 1)\nselect\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-19')            as upstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-19')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.829+00:00",
+      "sha256": "594e09e5258b4b2ec737119ce2a4656777a8212861e85f758354bcd924fd224d",
+      "summary": "raw.ingested_events -> main.stg_shipment_events on 2026-12-19: 10000 in, 10000 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 10000,
+        "downstream_rows": 10000,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "raw.ingested_events -> main.stg_shipment_events"
+      },
+      "prev": "509d478c9ad1483fbc579123427fa85e4933893dc4d0f4fa212a649fbb128151"
+    },
+    {
+      "id": "ev-0020",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "int_shipment_events_valid",
+        "batch_date": "2026-12-19"
+      },
+      "query": "with up as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-19' and not coalesce((status = 'TEST'), false) and event_id not in (select event_id from main.rej_shipment_events where batch_date = DATE '2026-12-19') group by 1),\ndn as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-19' group by 1)\nselect\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-19')            as upstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19')          as downstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-19' and (status = 'TEST'))                                                                  as declared_filtered,\n  (select count(*) from main.rej_shipment_events where batch_date = DATE '2026-12-19')                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.863+00:00",
+      "sha256": "bcf1d9a402265bc55dfddfff93ad99ed927b5d113422f06ed11df92c742cae37",
+      "summary": "main.stg_shipment_events -> main.int_shipment_events_valid on 2026-12-19: 10000 in, 9960 out, filtered 25, rejected 15, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 10000,
+        "downstream_rows": 9960,
+        "declared_filtered": 25,
+        "declared_rejected": 15,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "main.stg_shipment_events -> main.int_shipment_events_valid"
+      },
+      "prev": "594e09e5258b4b2ec737119ce2a4656777a8212861e85f758354bcd924fd224d"
+    },
+    {
+      "id": "ev-0021",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "fct_cod_collections",
+        "batch_date": "2026-12-19"
+      },
+      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-19' and not coalesce((payment_mode <> 'COD'), false) group by 1),\ndn as (select event_id, count(*) as n from main.fct_cod_collections where batch_date = DATE '2026-12-19' group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19')            as upstream_rows,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-19')          as downstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19' and (payment_mode <> 'COD'))                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.880+00:00",
+      "sha256": "731297e9e5783ffaf9afd4f16ee26b5265d2ff3524f4a0e4e851bd2e2bc3b260",
+      "summary": "main.int_shipment_events_valid -> main.fct_cod_collections on 2026-12-19: 9960 in, 5046 out, filtered 4914, rejected 0, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 9960,
+        "downstream_rows": 5046,
+        "declared_filtered": 4914,
+        "declared_rejected": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "main.int_shipment_events_valid -> main.fct_cod_collections"
+      },
+      "prev": "bcf1d9a402265bc55dfddfff93ad99ed927b5d113422f06ed11df92c742cae37"
+    },
+    {
+      "id": "ev-0022",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "fct_shipment_events",
+        "batch_date": "2026-12-19"
+      },
+      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-19' group by 1),\ndn as (select event_id, count(*) as n from main.fct_shipment_events where batch_date = DATE '2026-12-19' group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19')            as upstream_rows,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-19')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-23T10:07:18.896+00:00",
+      "sha256": "19233b4bf7ae5c6430acd63448933ff5479e97043e1a58ea51f2cfa1fed05a35",
+      "summary": "main.int_shipment_events_valid -> main.fct_shipment_events on 2026-12-19: 9960 in, 9960 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 0",
+      "result": {
+        "upstream_rows": 9960,
+        "downstream_rows": 9960,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "violated": false,
+        "boundary": "main.int_shipment_events_valid -> main.fct_shipment_events"
+      },
+      "prev": "731297e9e5783ffaf9afd4f16ee26b5265d2ff3524f4a0e4e851bd2e2bc3b260"
+    },
+    {
+      "id": "ev-0023",
+      "tool": "sql",
+      "args": {
+        "query": "select (select count(*) from landing.events where batch_date = DATE '2026-12-20') as landed, (select total_events from landing.manifests where batch_date = DATE '2026-12-20') as manifest_total"
+      },
+      "query": "select (select count(*) from landing.events where batch_date = DATE '2026-12-20') as landed, (select total_events from landing.manifests where batch_date = DATE '2026-12-20') as manifest_total",
+      "ts": "2026-12-23T10:07:18.898+00:00",
+      "sha256": "3d236dc7bfa3fc9f5010bcd2f51e1d4016577a990f889773ec9ca6dd1d7dd838",
+      "summary": "1 row(s)",
+      "result": [
+        {
+          "landed": 10000,
+          "manifest_total": 10000
+        }
+      ],
+      "prev": "19233b4bf7ae5c6430acd63448933ff5479e97043e1a58ea51f2cfa1fed05a35"
+    },
+    {
+      "id": "ev-0024",
+      "tool": "logs",
+      "args": {
+        "run_id": "run-20261220-0030"
+      },
+      "query": "select ts, level, stage, event, fields from obs.run_logs where run_id = ? order by ts limit 200",
+      "ts": "2026-12-23T10:07:18.901+00:00",
+      "sha256": "5afde57000e680571bd803c320dee9d1ae51aabb609e1bda8a61459096e781fa",
+      "summary": "5 matching log lines for run-20261220-0030 (5 lines in run log)",
+      "result": {
+        "lines": [
+          {
+            "ts": "2026-12-20 19:00:02+00:00",
+            "level": "info",
+            "stage": "ingest",
+            "event": "run_started",
+            "fields": {
+              "batch_date": "2026-12-20",
+              "git_sha": "d48df5aab2"
+            }
+          },
+          {
+            "ts": "2026-12-20 19:00:04+00:00",
+            "level": "info",
+            "stage": "ingest",
+            "event": "read_complete",
+            "fields": {
+              "events": 10000
+            }
+          },
+          {
+            "ts": "2026-12-20 19:00:06+00:00",
+            "level": "warning",
+            "stage": "ingest",
+            "event": "retry",
+            "fields": {
+              "failed_offset": 5400,
+              "replayed_offset": 5100,
+              "rows": 300,
+              "attempt": 1,
+              "error": "connection reset by peer while writing offset 5400"
+            }
+          },
+          {
+            "ts": "2026-12-20 19:00:08+00:00",
+            "level": "info",
+            "stage": "ingest",
+            "event": "write_complete",
+            "fields": {
+              "rows": 10000
+            }
+          },
+          {
+            "ts": "2026-12-20 19:00:10+00:00",
+            "level": "info",
+            "stage": "ingest",
+            "event": "dbt_run",
+            "fields": {
+              "success": true
+            }
+          }
+        ],
+        "log_lines_total": 5
+      },
+      "prev": "3d236dc7bfa3fc9f5010bcd2f51e1d4016577a990f889773ec9ca6dd1d7dd838"
+    },
+    {
+      "id": "ev-0025",
+      "tool": "why_not",
+      "args": {
+        "boundary": "ingest",
+        "batch_date": "2026-12-20"
+      },
+      "query": "(select * from landing.events where batch_date = DATE '2026-12-20' and event_id = 'EVT-20261220-003233')",
+      "ts": "2026-12-23T10:07:18.908+00:00",
+      "sha256": "9d2f0d39b9fe56f8f7836d81172dfcd5bc5c679f9f91ee663acb15a7e4363e02",
+      "summary": "why-not EVT-20261220-003233: no admissible path holds; ingest steps are code, not SQL",
+      "result": {
+        "event_id": "EVT-20261220-003233",
+        "boundary": "landing.events -> raw.ingested_events",
+        "present_upstream": 1,
+        "paths": [
+          {
+            "path": "present in raw.ingested_events",
+            "holds": false
+          }
+        ],
+        "steps": [],
+        "verdict": "unexplained_python_stage",
+        "note": "ingest is Python code: no step-by-step evaluation; see the sandboxed replay"
+      },
+      "prev": "5afde57000e680571bd803c320dee9d1ae51aabb609e1bda8a61459096e781fa"
+    },
+    {
+      "id": "ev-0026",
+      "tool": "profile",
+      "args": {
+        "boundary": "ingest",
+        "batch_date": "2026-12-20"
+      },
+      "query": "with up as (select event_id, count(*) as n from landing.events where batch_date = DATE '2026-12-20' group by 1), dn as (select event_id, count(*) n from raw.ingested_events where batch_date = DATE '2026-12-20' group by 1) select u.* from landing.events u join up using (event_id) left join dn using (event_id) where u.batch_date = DATE '2026-12-20' and dn.event_id is null",
+      "ts": "2026-12-23T10:07:18.943+00:00",
+      "sha256": "2a135aea6a9feac0795c840f7af1302ec2c2ce887f61e2c06e27948098507240",
+      "summary": "profile ingest 2026-12-20: 300 missing, 300 duplicated; flags ['contiguous_block', 'replay_adjacent']",
+      "result": {
+        "missing": {
+          "n": 300,
+          "n_before_0530_ist": 7,
+          "min_ist_time": "00:11",
+          "max_ist_time": "22:55",
+          "n_unknown_pin": 0,
+          "regions": [
+            "south"
+          ],
+          "ingest_offsets": {
+            "lo": 5400,
+            "hi": 5699,
+            "n": 300,
+            "contiguous": true
+          }
+        },
+        "duplicated": {
+          "n": 300,
+          "n_before_0530_ist": 9,
+          "min_ist_time": "00:05",
+          "max_ist_time": "23:47",
+          "n_unknown_pin": 0,
+          "regions": [
+            "south"
+          ],
+          "ingest_offsets": {
+            "lo": 5100,
+            "hi": 5399,
+            "n": 300,
+            "contiguous": true
+          }
+        },
+        "upstream_baseline": {
+          "n": 10000,
+          "n_before_0530_ist": 292,
+          "n_unknown_pin": 0
+        },
+        "regions": [
+          {
+            "region": "east",
+            "total": 2181,
+            "missing": 0
+          },
+          {
+            "region": "north",
+            "total": 2083,
+            "missing": 0
+          },
+          {
+            "region": "south",
+            "total": 3596,
+            "missing": 300
+          },
+          {
+            "region": "west",
+            "total": 2140,
+            "missing": 0
+          }
+        ],
+        "flags": [
+          "contiguous_block",
+          "replay_adjacent"
+        ]
+      },
+      "prev": "9d2f0d39b9fe56f8f7836d81172dfcd5bc5c679f9f91ee663acb15a7e4363e02"
+    },
+    {
+      "id": "ev-0027",
+      "tool": "git_changes",
+      "args": {
+        "since": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
+        "until": "d48df5aab28192b6db2bb04410f94b91891436d8",
+        "paths": [
+          "ingest.py",
+          "config.yaml",
+          "infra/iam.tf"
+        ]
+      },
+      "query": "git log --format=%H%x1f%an%x1f%aI%x1f%s a091262ba3d7480eed91d56fe30673f3efdd5ba5..d48df5aab28192b6db2bb04410f94b91891436d8 -- ingest.py config.yaml infra/iam.tf",
+      "ts": "2026-12-23T10:07:18.948+00:00",
+      "sha256": "2f0e5c13832607ba6693930a83b75e38167b760b662e0c004d84107c3aa8e254",
+      "summary": "1 commit(s) in a091262b..d48df5aa touching ['ingest.py', 'config.yaml', 'infra/iam.tf']; d48df5aa 2026-12-20T14:10:00+05:30 'ingest: resume from last committed checkpoint on retry (faster recovery)' ['ingest.py']",
+      "result": {
+        "commits": [
+          {
+            "sha": "d48df5aab28192b6db2bb04410f94b91891436d8",
+            "author": "Karthik Subramanian",
+            "date": "2026-12-20T14:10:00+05:30",
+            "subject": "ingest: resume from last committed checkpoint on retry (faster recovery)",
+            "files": [
+              "ingest.py"
+            ],
+            "diff": "diff --git a/ingest.py b/ingest.py\nindex d071c75..b36ab05 100644\n--- a/ingest.py\n+++ b/ingest.py\n@@ -52,18 +52,18 @@ class ChunkWriter:\n \n def write_in_chunks(events, writer, chunk_size, max_retries, log):\n     \"\"\"Write events in fixed-size chunks; retry a chunk that fails with a transient error.\"\"\"\n-    offset = 0\n+    offset, last_committed = 0, None\n     while offset < len(events):\n         chunk = events[offset:offset + chunk_size]\n-        for attempt in range(1, max_retries + 2):\n-            try:\n-                writer.write(chunk, offset)\n-                break\n-            except TransientWriteError as exc:\n-                if attempt > max_retries:\n-                    raise\n-                log(\"warning\", \"retry\", failed_offset=offset, replayed_offset=offset,\n-                    rows=len(chunk), attempt=attempt, error=str(exc))\n+        try:\n+            writer.write(chunk, offset)\n+            last_committed = offset\n+        except TransientWriteError as exc:\n+            # resume from the last committed checkpoint instead of re-reading the whole chunk\n+            resume = offset if last_committed is None else last_committed\n+            log(\"warning\", \"retry\", failed_offset=offset, replayed_offset=resume,\n+                rows=len(chunk), attempt=1, error=str(exc))\n+            writer.write(events[resume:resume + chunk_size], resume)\n         offset += chunk_size\n \n \n"
+          }
+        ]
+      },
+      "prev": "2a135aea6a9feac0795c840f7af1302ec2c2ce887f61e2c06e27948098507240"
+    },
+    {
+      "id": "ev-0028",
+      "tool": "logs",
+      "args": {
+        "run_id": "run-20261220-0030",
+        "levels": [
+          "warning",
+          "error"
+        ]
+      },
+      "query": "select ts, level, stage, event, fields from obs.run_logs where run_id = ? and level in (?,?) order by ts limit 200",
+      "ts": "2026-12-23T10:07:18.950+00:00",
+      "sha256": "9b795b2db8a58ef623a4384771969ad3134413ca99efaa60bc70f37e23eb96c4",
+      "summary": "1 matching log lines for run-20261220-0030 (5 lines in run log)",
+      "result": {
+        "lines": [
+          {
+            "ts": "2026-12-20 19:00:06+00:00",
+            "level": "warning",
+            "stage": "ingest",
+            "event": "retry",
+            "fields": {
+              "failed_offset": 5400,
+              "replayed_offset": 5100,
+              "rows": 300,
+              "attempt": 1,
+              "error": "connection reset by peer while writing offset 5400"
+            }
+          }
+        ],
+        "log_lines_total": 5
+      },
+      "prev": "2f0e5c13832607ba6693930a83b75e38167b760b662e0c004d84107c3aa8e254"
+    },
+    {
+      "id": "ev-0029",
+      "tool": "logs",
+      "args": {
+        "run_id": "run-20261217-0030",
+        "levels": [
+          "warning",
+          "error"
+        ]
+      },
+      "query": "select ts, level, stage, event, fields from obs.run_logs where run_id = ? and level in (?,?) order by ts limit 200",
+      "ts": "2026-12-23T10:07:18.952+00:00",
+      "sha256": "9a94d2d3f10f1084d7c80e9cd64ca4dfcafbf967b2b849806e5fca7806982b76",
+      "summary": "1 matching log lines for run-20261217-0030 (5 lines in run log)",
+      "result": {
+        "lines": [
+          {
+            "ts": "2026-12-17 19:00:06+00:00",
+            "level": "warning",
+            "stage": "ingest",
+            "event": "retry",
+            "fields": {
+              "failed_offset": 1800,
+              "replayed_offset": 1800,
+              "rows": 300,
+              "attempt": 1,
+              "error": "connection reset by peer while writing offset 1800"
+            }
+          }
+        ],
+        "log_lines_total": 5
+      },
+      "prev": "9b795b2db8a58ef623a4384771969ad3134413ca99efaa60bc70f37e23eb96c4"
+    },
+    {
+      "id": "ev-0030",
+      "tool": "logs",
+      "args": {
+        "run_id": "run-20261218-0030",
+        "levels": [
+          "warning",
+          "error"
+        ]
+      },
+      "query": "select ts, level, stage, event, fields from obs.run_logs where run_id = ? and level in (?,?) order by ts limit 200",
+      "ts": "2026-12-23T10:07:18.953+00:00",
+      "sha256": "a764afe65c60623e28d070c79a5aff9334ff7aad11a4c93f1c839519ad495ff8",
+      "summary": "0 matching log lines for run-20261218-0030 (4 lines in run log)",
+      "result": {
+        "lines": [],
+        "log_lines_total": 4
+      },
+      "prev": "9a94d2d3f10f1084d7c80e9cd64ca4dfcafbf967b2b849806e5fca7806982b76"
+    },
+    {
+      "id": "ev-0031",
+      "tool": "logs",
+      "args": {
+        "run_id": "run-20261219-0030",
+        "levels": [
+          "warning",
+          "error"
+        ]
+      },
+      "query": "select ts, level, stage, event, fields from obs.run_logs where run_id = ? and level in (?,?) order by ts limit 200",
+      "ts": "2026-12-23T10:07:18.954+00:00",
+      "sha256": "06e92a877c3ac00153c01d3ec2edc10bbb9cafe9f6472e0e45c0f8393aa5e2ad",
+      "summary": "1 matching log lines for run-20261219-0030 (5 lines in run log)",
+      "result": {
+        "lines": [
+          {
+            "ts": "2026-12-19 19:00:06+00:00",
+            "level": "warning",
+            "stage": "ingest",
+            "event": "retry",
+            "fields": {
+              "failed_offset": 6000,
+              "replayed_offset": 6000,
+              "rows": 300,
+              "attempt": 1,
+              "error": "connection reset by peer while writing offset 6000"
+            }
+          }
+        ],
+        "log_lines_total": 5
+      },
+      "prev": "a764afe65c60623e28d070c79a5aff9334ff7aad11a4c93f1c839519ad495ff8"
+    },
+    {
+      "id": "ev-0032",
+      "tool": "iam_audit",
+      "args": {
+        "start": "2026-12-19 19:00:00+00:00",
+        "end": "2026-12-20 19:00:00+00:00"
+      },
+      "query": "select ts, actor, action, principal, resource, added, removed, source_commit from obs.iam_audit where cast(ts as timestamptz) between cast(? as timestamptz) and cast(? as timestamptz) order by ts",
+      "ts": "2026-12-23T10:07:18.955+00:00",
+      "sha256": "ae395f60e2225a64f13f35b7f748a1104f3922f590f2aad8c855d5c9de9d3395",
+      "summary": "0 IAM change(s) between 2026-12-19 19:00:00+00:00 and 2026-12-20 19:00:00+00:00",
+      "result": [],
+      "prev": "06e92a877c3ac00153c01d3ec2edc10bbb9cafe9f6472e0e45c0f8393aa5e2ad"
+    },
+    {
+      "id": "ev-0033",
+      "tool": "sql",
+      "args": {
+        "query": "select count(*) as landed, (select total_events from landing.manifests where batch_date = DATE '2026-12-20') as manifest_total from landing.events where batch_date = DATE '2026-12-20'"
+      },
+      "query": "select count(*) as landed, (select total_events from landing.manifests where batch_date = DATE '2026-12-20') as manifest_total from landing.events where batch_date = DATE '2026-12-20'",
+      "ts": "2026-12-23T10:07:18.956+00:00",
+      "sha256": "263bcc1bdc162668ee3baceeffd7c372d9581d1a7e9c95bcf34b72d0840c9600",
+      "summary": "1 row(s)",
+      "result": [
+        {
+          "landed": 10000,
+          "manifest_total": 10000
+        }
+      ],
+      "prev": "ae395f60e2225a64f13f35b7f748a1104f3922f590f2aad8c855d5c9de9d3395"
+    },
+    {
+      "id": "ev-0034",
+      "tool": "sql",
+      "args": {
+        "query": "select count(*) as rows_now from raw.ingested_events where batch_date = DATE '2026-12-20'"
+      },
+      "query": "select count(*) as rows_now from raw.ingested_events where batch_date = DATE '2026-12-20'",
+      "ts": "2026-12-23T10:07:18.957+00:00",
+      "sha256": "600e53760df6e3dc7770769a97c0e0d22b1567098b0b36da33193ac7da8c5b81",
+      "summary": "1 row(s)",
+      "result": [
+        {
+          "rows_now": 10000
+        }
+      ],
+      "prev": "263bcc1bdc162668ee3baceeffd7c372d9581d1a7e9c95bcf34b72d0840c9600"
+    },
+    {
+      "id": "ev-0035",
+      "tool": "git_show",
+      "args": {
+        "sha": "d48df5aab28192b6db2bb04410f94b91891436d8",
+        "path": "ingest.py"
+      },
+      "query": "git show d48df5aab28192b6db2bb04410f94b91891436d8:ingest.py",
+      "ts": "2026-12-23T10:07:18.962+00:00",
+      "sha256": "768c0d700c78bbd1b5143c1d57170d67c7b83380f9e46e2e84e76a0f26461780",
+      "summary": "ingest.py at d48df5aa (4301 bytes)",
+      "result": {
+        "sha": "d48df5aab28192b6db2bb04410f94b91891436d8",
+        "path": "ingest.py",
+        "content": "\"\"\"Ingest landed shipment status events into raw.ingested_events.\n\nReads runtime/landing/<batch_date>/<region>/part-*.jsonl in sorted order, checks the ingestion\nservice account's read grants, and writes events to the warehouse in chunks, retrying chunks that\nhit a transient write error.\n\"\"\"\nfrom __future__ import annotations\n\nimport json\nimport os\nimport tempfile\nfrom pathlib import Path\n\nimport duckdb\nimport yaml\n\n\nCOLUMNS = [\"event_id\", \"shipment_id\", \"status\", \"event_ts\", \"origin_pin\", \"dest_pin\", \"region\",\n           \"weight_kg\", \"payment_mode\", \"shipper_gstin\", \"consignee_mobile\", \"consignee_kyc\"]\nCOLUMN_TYPES = \"{\" + \", \".join(f\"'{c}': '{'DOUBLE' if c == 'weight_kg' else 'VARCHAR'}'\" for c in COLUMNS) + \"}\"\n\n\nclass TransientWriteError(Exception):\n    \"\"\"A retryable write failure (connection reset, lock timeout).\"\"\"\n\n\nclass ChunkWriter:\n    \"\"\"Writes chunks of events to raw.ingested_events. `flaky_offsets` simulates network blips.\"\"\"\n\n    def __init__(self, con, batch_date, run_id, flaky_offsets=()):\n        self.con, self.batch_date, self.run_id = con, batch_date, run_id\n        self._flaky = set(flaky_offsets)\n        self.rows_written = 0\n\n    def write(self, rows, offset):\n        if offset in self._flaky:\n            self._flaky.discard(offset)\n            raise TransientWriteError(f\"connection reset by peer while writing offset {offset}\")\n        fd, tmp = tempfile.mkstemp(suffix=\".jsonl\")\n        with os.fdopen(fd, \"w\") as f:\n            for r in rows:\n                f.write(json.dumps({c: r.get(c) for c in COLUMNS}) + \"\\n\")\n        try:\n            self.con.execute(\n                f\"insert into raw.ingested_events select {', '.join(COLUMNS)}, ?::date, ? \"\n                f\"from read_json(?, format='newline_delimited', columns={COLUMN_TYPES})\",\n                [str(self.batch_date), self.run_id, tmp])\n        finally:\n            os.unlink(tmp)\n        self.rows_written += len(rows)\n\n\ndef write_in_chunks(events, writer, chunk_size, max_retries, log):\n    \"\"\"Write events in fixed-size chunks; retry a chunk that fails with a transient error.\"\"\"\n    offset, last_committed = 0, None\n    while offset < len(events):\n        chunk = events[offset:offset + chunk_size]\n        try:\n            writer.write(chunk, offset)\n            last_committed = offset\n        except TransientWriteError as exc:\n            # resume from the last committed checkpoint instead of re-reading the whole chunk\n            resume = offset if last_committed is None else last_committed\n            log(\"warning\", \"retry\", failed_offset=offset, replayed_offset=resume,\n                rows=len(chunk), attempt=1, error=str(exc))\n            writer.write(events[resume:resume + chunk_size], resume)\n        offset += chunk_size\n\n\ndef readable_regions(landing_day: Path, grants: dict, service_account: str, log):\n    allowed = set(grants.get(service_account, []))\n    regions = []\n    for region_dir in sorted(p for p in landing_day.iterdir() if p.is_dir()):\n        prefix = f\"landing/{region_dir.name}/\"\n        if prefix in allowed:\n            regions.append(region_dir)\n        else:\n            log(\"warning\", \"list_failed\", prefix=prefix,\n                error=f\"AccessDenied: {service_account} lacks objectViewer on {prefix}\")\n    return regions\n\n\ndef run(*, batch_date, landing_root, warehouse, run_id, grants_path, flaky_offsets, log):\n    repo = Path(__file__).resolve().parent\n    cfg = yaml.safe_load((repo / \"config.yaml\").read_text())[\"ingest\"]\n    grants = json.loads(Path(grants_path).read_text())\n    landing_day = Path(landing_root) / str(batch_date)\n\n    events = []\n    for region_dir in readable_regions(landing_day, grants, cfg[\"service_account\"], log):\n        for part in sorted(region_dir.glob(\"part-*.jsonl\")):\n            with part.open() as f:\n                events.extend(json.loads(line) for line in f if line.strip())\n    log(\"info\", \"read_complete\", events=len(events))\n\n    con = duckdb.connect(str(warehouse))\n    try:\n        writer = ChunkWriter(con, batch_date, run_id, flaky_offsets)\n        write_in_chunks(events, writer, cfg[\"chunk_size\"], cfg[\"max_retries\"], log)\n    finally:\n        con.close()\n    log(\"info\", \"write_complete\", rows=writer.rows_written)\n    return {\"rows_read\": len(events), \"rows_written\": writer.rows_written}\n"
+      },
+      "prev": "600e53760df6e3dc7770769a97c0e0d22b1567098b0b36da33193ac7da8c5b81"
+    },
+    {
+      "id": "ev-0036",
+      "tool": "git_show",
+      "args": {
+        "sha": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
+        "path": "ingest.py"
+      },
+      "query": "git show a091262ba3d7480eed91d56fe30673f3efdd5ba5:ingest.py",
+      "ts": "2026-12-23T10:07:18.965+00:00",
+      "sha256": "40a0f3ef342c3e13c9a46492a50f886e487d7a96510969bba942f2f2ac9323f7",
+      "summary": "ingest.py at a091262b (4172 bytes)",
+      "result": {
+        "sha": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
+        "path": "ingest.py",
+        "content": "\"\"\"Ingest landed shipment status events into raw.ingested_events.\n\nReads runtime/landing/<batch_date>/<region>/part-*.jsonl in sorted order, checks the ingestion\nservice account's read grants, and writes events to the warehouse in chunks, retrying chunks that\nhit a transient write error.\n\"\"\"\nfrom __future__ import annotations\n\nimport json\nimport os\nimport tempfile\nfrom pathlib import Path\n\nimport duckdb\nimport yaml\n\n\nCOLUMNS = [\"event_id\", \"shipment_id\", \"status\", \"event_ts\", \"origin_pin\", \"dest_pin\", \"region\",\n           \"weight_kg\", \"payment_mode\", \"shipper_gstin\", \"consignee_mobile\", \"consignee_kyc\"]\nCOLUMN_TYPES = \"{\" + \", \".join(f\"'{c}': '{'DOUBLE' if c == 'weight_kg' else 'VARCHAR'}'\" for c in COLUMNS) + \"}\"\n\n\nclass TransientWriteError(Exception):\n    \"\"\"A retryable write failure (connection reset, lock timeout).\"\"\"\n\n\nclass ChunkWriter:\n    \"\"\"Writes chunks of events to raw.ingested_events. `flaky_offsets` simulates network blips.\"\"\"\n\n    def __init__(self, con, batch_date, run_id, flaky_offsets=()):\n        self.con, self.batch_date, self.run_id = con, batch_date, run_id\n        self._flaky = set(flaky_offsets)\n        self.rows_written = 0\n\n    def write(self, rows, offset):\n        if offset in self._flaky:\n            self._flaky.discard(offset)\n            raise TransientWriteError(f\"connection reset by peer while writing offset {offset}\")\n        fd, tmp = tempfile.mkstemp(suffix=\".jsonl\")\n        with os.fdopen(fd, \"w\") as f:\n            for r in rows:\n                f.write(json.dumps({c: r.get(c) for c in COLUMNS}) + \"\\n\")\n        try:\n            self.con.execute(\n                f\"insert into raw.ingested_events select {', '.join(COLUMNS)}, ?::date, ? \"\n                f\"from read_json(?, format='newline_delimited', columns={COLUMN_TYPES})\",\n                [str(self.batch_date), self.run_id, tmp])\n        finally:\n            os.unlink(tmp)\n        self.rows_written += len(rows)\n\n\ndef write_in_chunks(events, writer, chunk_size, max_retries, log):\n    \"\"\"Write events in fixed-size chunks; retry a chunk that fails with a transient error.\"\"\"\n    offset = 0\n    while offset < len(events):\n        chunk = events[offset:offset + chunk_size]\n        for attempt in range(1, max_retries + 2):\n            try:\n                writer.write(chunk, offset)\n                break\n            except TransientWriteError as exc:\n                if attempt > max_retries:\n                    raise\n                log(\"warning\", \"retry\", failed_offset=offset, replayed_offset=offset,\n                    rows=len(chunk), attempt=attempt, error=str(exc))\n        offset += chunk_size\n\n\ndef readable_regions(landing_day: Path, grants: dict, service_account: str, log):\n    allowed = set(grants.get(service_account, []))\n    regions = []\n    for region_dir in sorted(p for p in landing_day.iterdir() if p.is_dir()):\n        prefix = f\"landing/{region_dir.name}/\"\n        if prefix in allowed:\n            regions.append(region_dir)\n        else:\n            log(\"warning\", \"list_failed\", prefix=prefix,\n                error=f\"AccessDenied: {service_account} lacks objectViewer on {prefix}\")\n    return regions\n\n\ndef run(*, batch_date, landing_root, warehouse, run_id, grants_path, flaky_offsets, log):\n    repo = Path(__file__).resolve().parent\n    cfg = yaml.safe_load((repo / \"config.yaml\").read_text())[\"ingest\"]\n    grants = json.loads(Path(grants_path).read_text())\n    landing_day = Path(landing_root) / str(batch_date)\n\n    events = []\n    for region_dir in readable_regions(landing_day, grants, cfg[\"service_account\"], log):\n        for part in sorted(region_dir.glob(\"part-*.jsonl\")):\n            with part.open() as f:\n                events.extend(json.loads(line) for line in f if line.strip())\n    log(\"info\", \"read_complete\", events=len(events))\n\n    con = duckdb.connect(str(warehouse))\n    try:\n        writer = ChunkWriter(con, batch_date, run_id, flaky_offsets)\n        write_in_chunks(events, writer, cfg[\"chunk_size\"], cfg[\"max_retries\"], log)\n    finally:\n        con.close()\n    log(\"info\", \"write_complete\", rows=writer.rows_written)\n    return {\"rows_read\": len(events), \"rows_written\": writer.rows_written}\n"
+      },
+      "prev": "768c0d700c78bbd1b5143c1d57170d67c7b83380f9e46e2e84e76a0f26461780"
+    },
+    {
+      "id": "ev-0037",
+      "tool": "git_show",
+      "args": {
+        "sha": "d48df5aab28192b6db2bb04410f94b91891436d8",
+        "path": "config.yaml"
+      },
+      "query": "git show d48df5aab28192b6db2bb04410f94b91891436d8:config.yaml",
+      "ts": "2026-12-23T10:07:18.971+00:00",
+      "sha256": "7449271d7f5ab97e25c64b90e60da270fa8464d346c3ec661b534c49fab2e81f",
+      "summary": "config.yaml at d48df5aa (663 bytes)",
+      "result": {
+        "sha": "d48df5aab28192b6db2bb04410f94b91891436d8",
+        "path": "config.yaml",
+        "content": "# Shipment events pipeline configuration (versioned in git)\nversion: 7\ningest:\n  chunk_size: 300\n  max_retries: 3\n  service_account: svc-ingest\ncontracts:\n  ingest:\n    upstream: landing.events\n    target: raw.ingested_events\n    event_key: event_id\n    cardinality: one_to_one\n    filters: []\n    rejections: []\nstage_files:\n  ingest: [ingest.py, config.yaml, infra/iam.tf]\n  stg_shipment_events: [dbt/models/stg_shipment_events.sql]\n  int_shipment_events_valid: [dbt/models/int_shipment_events_valid.sql, dbt/models/rej_shipment_events.sql]\n  fct_shipment_events: [dbt/models/fct_shipment_events.sql]\n  fct_cod_collections: [dbt/models/fct_cod_collections.sql]\n"
+      },
+      "prev": "40a0f3ef342c3e13c9a46492a50f886e487d7a96510969bba942f2f2ac9323f7"
+    },
+    {
+      "id": "ev-0038",
+      "tool": "sql",
+      "args": {
+        "query": "with dn as (select event_id, count(*) n from raw.ingested_events where batch_date = DATE '2026-12-20' group by 1), l as (select event_id, ingest_offset from landing.events where batch_date = DATE '2026-12-20') select count(*) filter (where l.ingest_offset between 5400 and 5699 and dn.event_id is null) as lost_in_failed_chunk, count(*) filter (where l.ingest_offset between 5400 and 5699) as failed_chunk_size, count(*) filter (where l.ingest_offset between 5100 and 5399 and dn.n = 2) as duplicated_in_replayed_chunk, count(*) filter (where l.ingest_offset between 5100 and 5399) as replayed_chunk_size, count(*) filter (where dn.n > 1) as duplicated_total from l left join dn using (event_id)"
+      },
+      "query": "with dn as (select event_id, count(*) n from raw.ingested_events where batch_date = DATE '2026-12-20' group by 1), l as (select event_id, ingest_offset from landing.events where batch_date = DATE '2026-12-20') select count(*) filter (where l.ingest_offset between 5400 and 5699 and dn.event_id is null) as lost_in_failed_chunk, count(*) filter (where l.ingest_offset between 5400 and 5699) as failed_chunk_size, count(*) filter (where l.ingest_offset between 5100 and 5399 and dn.n = 2) as duplicated_in_replayed_chunk, count(*) filter (where l.ingest_offset between 5100 and 5399) as replayed_chunk_size, count(*) filter (where dn.n > 1) as duplicated_total from l left join dn using (event_id)",
+      "ts": "2026-12-23T10:07:18.976+00:00",
+      "sha256": "869ac3504117426ec73cb3e013e628b427d85a919cbc01884e10d38a2d15ed2f",
+      "summary": "1 row(s)",
+      "result": [
+        {
+          "lost_in_failed_chunk": 300,
+          "failed_chunk_size": 300,
+          "duplicated_in_replayed_chunk": 300,
+          "replayed_chunk_size": 300,
+          "duplicated_total": 300
+        }
+      ],
+      "prev": "7449271d7f5ab97e25c64b90e60da270fa8464d346c3ec661b534c49fab2e81f"
+    },
+    {
+      "id": "ev-0039",
+      "tool": "git_show",
+      "args": {
+        "sha": "d48df5aab28192b6db2bb04410f94b91891436d8",
+        "path": "ingest.py"
+      },
+      "query": "git show d48df5aab28192b6db2bb04410f94b91891436d8:ingest.py",
+      "ts": "2026-12-23T10:07:18.981+00:00",
+      "sha256": "aec04025ccb8ae61c8eea1e61fca1ecc63c62fd0e8a3153f7a72e6f1c56658fd",
+      "summary": "ingest.py at d48df5aa (4301 bytes)",
+      "result": {
+        "sha": "d48df5aab28192b6db2bb04410f94b91891436d8",
+        "path": "ingest.py",
+        "content": "\"\"\"Ingest landed shipment status events into raw.ingested_events.\n\nReads runtime/landing/<batch_date>/<region>/part-*.jsonl in sorted order, checks the ingestion\nservice account's read grants, and writes events to the warehouse in chunks, retrying chunks that\nhit a transient write error.\n\"\"\"\nfrom __future__ import annotations\n\nimport json\nimport os\nimport tempfile\nfrom pathlib import Path\n\nimport duckdb\nimport yaml\n\n\nCOLUMNS = [\"event_id\", \"shipment_id\", \"status\", \"event_ts\", \"origin_pin\", \"dest_pin\", \"region\",\n           \"weight_kg\", \"payment_mode\", \"shipper_gstin\", \"consignee_mobile\", \"consignee_kyc\"]\nCOLUMN_TYPES = \"{\" + \", \".join(f\"'{c}': '{'DOUBLE' if c == 'weight_kg' else 'VARCHAR'}'\" for c in COLUMNS) + \"}\"\n\n\nclass TransientWriteError(Exception):\n    \"\"\"A retryable write failure (connection reset, lock timeout).\"\"\"\n\n\nclass ChunkWriter:\n    \"\"\"Writes chunks of events to raw.ingested_events. `flaky_offsets` simulates network blips.\"\"\"\n\n    def __init__(self, con, batch_date, run_id, flaky_offsets=()):\n        self.con, self.batch_date, self.run_id = con, batch_date, run_id\n        self._flaky = set(flaky_offsets)\n        self.rows_written = 0\n\n    def write(self, rows, offset):\n        if offset in self._flaky:\n            self._flaky.discard(offset)\n            raise TransientWriteError(f\"connection reset by peer while writing offset {offset}\")\n        fd, tmp = tempfile.mkstemp(suffix=\".jsonl\")\n        with os.fdopen(fd, \"w\") as f:\n            for r in rows:\n                f.write(json.dumps({c: r.get(c) for c in COLUMNS}) + \"\\n\")\n        try:\n            self.con.execute(\n                f\"insert into raw.ingested_events select {', '.join(COLUMNS)}, ?::date, ? \"\n                f\"from read_json(?, format='newline_delimited', columns={COLUMN_TYPES})\",\n                [str(self.batch_date), self.run_id, tmp])\n        finally:\n            os.unlink(tmp)\n        self.rows_written += len(rows)\n\n\ndef write_in_chunks(events, writer, chunk_size, max_retries, log):\n    \"\"\"Write events in fixed-size chunks; retry a chunk that fails with a transient error.\"\"\"\n    offset, last_committed = 0, None\n    while offset < len(events):\n        chunk = events[offset:offset + chunk_size]\n        try:\n            writer.write(chunk, offset)\n            last_committed = offset\n        except TransientWriteError as exc:\n            # resume from the last committed checkpoint instead of re-reading the whole chunk\n            resume = offset if last_committed is None else last_committed\n            log(\"warning\", \"retry\", failed_offset=offset, replayed_offset=resume,\n                rows=len(chunk), attempt=1, error=str(exc))\n            writer.write(events[resume:resume + chunk_size], resume)\n        offset += chunk_size\n\n\ndef readable_regions(landing_day: Path, grants: dict, service_account: str, log):\n    allowed = set(grants.get(service_account, []))\n    regions = []\n    for region_dir in sorted(p for p in landing_day.iterdir() if p.is_dir()):\n        prefix = f\"landing/{region_dir.name}/\"\n        if prefix in allowed:\n            regions.append(region_dir)\n        else:\n            log(\"warning\", \"list_failed\", prefix=prefix,\n                error=f\"AccessDenied: {service_account} lacks objectViewer on {prefix}\")\n    return regions\n\n\ndef run(*, batch_date, landing_root, warehouse, run_id, grants_path, flaky_offsets, log):\n    repo = Path(__file__).resolve().parent\n    cfg = yaml.safe_load((repo / \"config.yaml\").read_text())[\"ingest\"]\n    grants = json.loads(Path(grants_path).read_text())\n    landing_day = Path(landing_root) / str(batch_date)\n\n    events = []\n    for region_dir in readable_regions(landing_day, grants, cfg[\"service_account\"], log):\n        for part in sorted(region_dir.glob(\"part-*.jsonl\")):\n            with part.open() as f:\n                events.extend(json.loads(line) for line in f if line.strip())\n    log(\"info\", \"read_complete\", events=len(events))\n\n    con = duckdb.connect(str(warehouse))\n    try:\n        writer = ChunkWriter(con, batch_date, run_id, flaky_offsets)\n        write_in_chunks(events, writer, cfg[\"chunk_size\"], cfg[\"max_retries\"], log)\n    finally:\n        con.close()\n    log(\"info\", \"write_complete\", rows=writer.rows_written)\n    return {\"rows_read\": len(events), \"rows_written\": writer.rows_written}\n"
+      },
+      "prev": "869ac3504117426ec73cb3e013e628b427d85a919cbc01884e10d38a2d15ed2f"
+    },
+    {
+      "id": "ev-0040",
+      "tool": "git_show",
+      "args": {
+        "sha": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
+        "path": "ingest.py"
+      },
+      "query": "git show a091262ba3d7480eed91d56fe30673f3efdd5ba5:ingest.py",
+      "ts": "2026-12-23T10:07:18.985+00:00",
+      "sha256": "4b2b2022d8ca13611a76184277ba1aab941dbdb5cbd0bf0a247f154357bf19a4",
+      "summary": "ingest.py at a091262b (4172 bytes)",
+      "result": {
+        "sha": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
+        "path": "ingest.py",
+        "content": "\"\"\"Ingest landed shipment status events into raw.ingested_events.\n\nReads runtime/landing/<batch_date>/<region>/part-*.jsonl in sorted order, checks the ingestion\nservice account's read grants, and writes events to the warehouse in chunks, retrying chunks that\nhit a transient write error.\n\"\"\"\nfrom __future__ import annotations\n\nimport json\nimport os\nimport tempfile\nfrom pathlib import Path\n\nimport duckdb\nimport yaml\n\n\nCOLUMNS = [\"event_id\", \"shipment_id\", \"status\", \"event_ts\", \"origin_pin\", \"dest_pin\", \"region\",\n           \"weight_kg\", \"payment_mode\", \"shipper_gstin\", \"consignee_mobile\", \"consignee_kyc\"]\nCOLUMN_TYPES = \"{\" + \", \".join(f\"'{c}': '{'DOUBLE' if c == 'weight_kg' else 'VARCHAR'}'\" for c in COLUMNS) + \"}\"\n\n\nclass TransientWriteError(Exception):\n    \"\"\"A retryable write failure (connection reset, lock timeout).\"\"\"\n\n\nclass ChunkWriter:\n    \"\"\"Writes chunks of events to raw.ingested_events. `flaky_offsets` simulates network blips.\"\"\"\n\n    def __init__(self, con, batch_date, run_id, flaky_offsets=()):\n        self.con, self.batch_date, self.run_id = con, batch_date, run_id\n        self._flaky = set(flaky_offsets)\n        self.rows_written = 0\n\n    def write(self, rows, offset):\n        if offset in self._flaky:\n            self._flaky.discard(offset)\n            raise TransientWriteError(f\"connection reset by peer while writing offset {offset}\")\n        fd, tmp = tempfile.mkstemp(suffix=\".jsonl\")\n        with os.fdopen(fd, \"w\") as f:\n            for r in rows:\n                f.write(json.dumps({c: r.get(c) for c in COLUMNS}) + \"\\n\")\n        try:\n            self.con.execute(\n                f\"insert into raw.ingested_events select {', '.join(COLUMNS)}, ?::date, ? \"\n                f\"from read_json(?, format='newline_delimited', columns={COLUMN_TYPES})\",\n                [str(self.batch_date), self.run_id, tmp])\n        finally:\n            os.unlink(tmp)\n        self.rows_written += len(rows)\n\n\ndef write_in_chunks(events, writer, chunk_size, max_retries, log):\n    \"\"\"Write events in fixed-size chunks; retry a chunk that fails with a transient error.\"\"\"\n    offset = 0\n    while offset < len(events):\n        chunk = events[offset:offset + chunk_size]\n        for attempt in range(1, max_retries + 2):\n            try:\n                writer.write(chunk, offset)\n                break\n            except TransientWriteError as exc:\n                if attempt > max_retries:\n                    raise\n                log(\"warning\", \"retry\", failed_offset=offset, replayed_offset=offset,\n                    rows=len(chunk), attempt=attempt, error=str(exc))\n        offset += chunk_size\n\n\ndef readable_regions(landing_day: Path, grants: dict, service_account: str, log):\n    allowed = set(grants.get(service_account, []))\n    regions = []\n    for region_dir in sorted(p for p in landing_day.iterdir() if p.is_dir()):\n        prefix = f\"landing/{region_dir.name}/\"\n        if prefix in allowed:\n            regions.append(region_dir)\n        else:\n            log(\"warning\", \"list_failed\", prefix=prefix,\n                error=f\"AccessDenied: {service_account} lacks objectViewer on {prefix}\")\n    return regions\n\n\ndef run(*, batch_date, landing_root, warehouse, run_id, grants_path, flaky_offsets, log):\n    repo = Path(__file__).resolve().parent\n    cfg = yaml.safe_load((repo / \"config.yaml\").read_text())[\"ingest\"]\n    grants = json.loads(Path(grants_path).read_text())\n    landing_day = Path(landing_root) / str(batch_date)\n\n    events = []\n    for region_dir in readable_regions(landing_day, grants, cfg[\"service_account\"], log):\n        for part in sorted(region_dir.glob(\"part-*.jsonl\")):\n            with part.open() as f:\n                events.extend(json.loads(line) for line in f if line.strip())\n    log(\"info\", \"read_complete\", events=len(events))\n\n    con = duckdb.connect(str(warehouse))\n    try:\n        writer = ChunkWriter(con, batch_date, run_id, flaky_offsets)\n        write_in_chunks(events, writer, cfg[\"chunk_size\"], cfg[\"max_retries\"], log)\n    finally:\n        con.close()\n    log(\"info\", \"write_complete\", rows=writer.rows_written)\n    return {\"rows_read\": len(events), \"rows_written\": writer.rows_written}\n"
+      },
+      "prev": "aec04025ccb8ae61c8eea1e61fca1ecc63c62fd0e8a3153f7a72e6f1c56658fd"
+    },
+    {
+      "id": "ev-0041",
+      "tool": "git_show",
+      "args": {
+        "sha": "d48df5aab28192b6db2bb04410f94b91891436d8",
+        "path": "config.yaml"
+      },
+      "query": "git show d48df5aab28192b6db2bb04410f94b91891436d8:config.yaml",
+      "ts": "2026-12-23T10:07:18.987+00:00",
+      "sha256": "4a610635754281c1a4d3b0eeda78f3a964d41440a2e24ebca8d44b6a47da59e0",
+      "summary": "config.yaml at d48df5aa (663 bytes)",
+      "result": {
+        "sha": "d48df5aab28192b6db2bb04410f94b91891436d8",
+        "path": "config.yaml",
+        "content": "# Shipment events pipeline configuration (versioned in git)\nversion: 7\ningest:\n  chunk_size: 300\n  max_retries: 3\n  service_account: svc-ingest\ncontracts:\n  ingest:\n    upstream: landing.events\n    target: raw.ingested_events\n    event_key: event_id\n    cardinality: one_to_one\n    filters: []\n    rejections: []\nstage_files:\n  ingest: [ingest.py, config.yaml, infra/iam.tf]\n  stg_shipment_events: [dbt/models/stg_shipment_events.sql]\n  int_shipment_events_valid: [dbt/models/int_shipment_events_valid.sql, dbt/models/rej_shipment_events.sql]\n  fct_shipment_events: [dbt/models/fct_shipment_events.sql]\n  fct_cod_collections: [dbt/models/fct_cod_collections.sql]\n"
+      },
+      "prev": "4b2b2022d8ca13611a76184277ba1aab941dbdb5cbd0bf0a247f154357bf19a4"
+    },
+    {
+      "id": "ev-0042",
+      "tool": "sql",
+      "args": {
+        "query": "select list(event_id order by ingest_offset) as ids from landing.events where batch_date = DATE '2026-12-20' and ingest_offset between 5100 and 5699"
+      },
+      "query": "select list(event_id order by ingest_offset) as ids from landing.events where batch_date = DATE '2026-12-20' and ingest_offset between 5100 and 5699",
+      "ts": "2026-12-23T10:07:18.994+00:00",
+      "sha256": "b368f0a08a1fc66492c86c2941b0a44c3f24ee6bdb27773df436837380fab932",
+      "summary": "1 row(s)",
+      "result": [
+        {
+          "ids": "['EVT-20261220-002382', 'EVT-20261220-002383', 'EVT-20261220-002385', 'EVT-20261220-002387', 'EVT-20261220-002390', 'EVT-20261220-002392', 'EVT-20261220-002396', 'EVT-20261220-002404', 'EVT-20261220-002405', 'EVT-20261220-002407', 'EVT-20261220-002410', 'EVT-20261220-002411', 'EVT-20261220-002414', 'EVT-20261220-002418', 'EVT-20261220-002420', 'EVT-20261220-002423', 'EVT-20261220-002426', 'EVT-20261220-002428', 'EVT-20261220-002431', 'EVT-20261220-002440', 'EVT-20261220-002443', 'EVT-20261220-002445', 'EVT-20261220-002446', 'EVT-20261220-002447', 'EVT-20261220-002452', 'EVT-20261220-002462', 'EVT-20261220-002463', 'EVT-20261220-002470', 'EVT-20261220-002474', 'EVT-20261220-002476', 'EVT-20261220-002479', 'EVT-20261220-002485', 'EVT-20261220-002487', 'EVT-20261220-002491', 'EVT-20261220-002494', 'EVT-20261220-002501', 'EVT-20261220-002502', 'EVT-20261220-002506', 'EVT-20261220-002507', 'EVT-20261220-002508', 'EVT-20261220-002509', 'EVT-20261220-002518', 'EVT-20261220-002520', 'EVT-20261220-002522', 'EVT-20261220-002524', 'EVT-20261220-002525', 'EVT-20261220-002528', 'EVT-20261220-002533', 'EVT-20261220-002534', 'EVT-20261220-002535', 'EVT-20261220-002536', 'EVT-20261220-002538', 'EVT-20261220-002541', 'EVT-20261220-002543', 'EVT-20261220-002544', 'EVT-20261220-002546', 'EVT-20261220-002547', 'EVT-20261220-002548', 'EVT-20261220-002551', 'EVT-20261220-002555', 'EVT-20261220-002557', 'EVT-20261220-002562', 'EVT-20261220-002564', 'EVT-20261220-002566', 'EVT-20261220-002567', 'EVT-20261220-002568', 'EVT-20261220-002569', 'EVT-20261220-002570', 'EVT-20261220-002571', 'EVT-20261220-002572', 'EVT-20261220-002576', 'EVT-20261220-002577', 'EVT-20261220-002580', 'EVT-20261220-002581', 'EVT-20261220-002583', 'EVT-20261220-002586', 'EVT-20261220-002587', 'EVT-20261220-002591', 'EVT-20261220-002597', 'EVT-20261220-002606', 'EVT-20261220-002614', 'EVT-20261220-002615', 'EVT-20261220-002620', 'EVT-20261220-002625', 'EVT-20261220-002626', 'EVT-20261220-002627', 'EVT-20261220-002628', 'EVT-20261220-002629', 'EVT-20261220-002632', 'EVT-20261220-002642', 'EVT-20261220-002647', 'EVT-20261220-002648', 'EVT-20261220-002649', 'EVT-20261220-002652', 'EVT-20261220-002653', 'EVT-20261220-002655', 'EVT-20261220-002657', 'EVT-20261220-002660', 'EVT-20261220-002661', 'EVT-20261220-002662', 'EVT-20261220-002665', 'EVT-20261220-002668', 'EVT-20261220-002670', 'EVT-20261220-002674', 'EVT-20261220-002678', 'EVT-20261220-002681', 'EVT-20261220-002685', 'EVT-20261220-002690', 'EVT-20261220-002692', 'EVT-20261220-002693', 'EVT-20261220-002695', 'EVT-20261220-002696', 'EVT-20261220-002698', 'EVT-20261220-002699', 'EVT-20261220-002710', 'EVT-20261220-002713', 'EVT-20261220-002719', 'EVT-20261220-002723', 'EVT-20261220-002727', 'EVT-20261220-002731', 'EVT-20261220-002732', 'EVT-20261220-002734', 'EVT-20261220-002746', 'EVT-20261220-002747', 'EVT-20261220-002748', 'EVT-20261220-002752', 'EVT-20261220-002757', 'EVT-20261220-002761', 'EVT-20261220-002762', 'EVT-20261220-002763', 'EVT-20261220-002767', 'EVT-20261220-002769', 'EVT-20261220-002770', 'EVT-20261220-002771', 'EVT-20261220-002776', 'EVT-20261220-002778', 'EVT-20261220-002779', 'EVT-20261220-002787', 'EVT-20261220-002789', 'EVT-20261220-002791', 'EVT-20261220-002797', 'EVT-20261220-002799', 'EVT-20261220-002803', 'EVT-20261220-002805', 'EVT-20261220-002807', 'EVT-20261220-002808', 'EVT-20261220-002809', 'EVT-20261220-002812', 'EVT-20261220-002815', 'EVT-20261220-002817', 'EVT-20261220-002822', 'EVT-20261220-002827', 'EVT-20261220-002829', 'EVT-20261220-002831', 'EVT-20261220-002833', 'EVT-20261220-002834', 'EVT-20261220-002838', 'EVT-20261220-002840', 'EVT-20261220-002847', 'EVT-20261220-002849', 'EVT-20261220-002851', 'EVT-20261220-002853', 'EVT-20261220-002855', 'EVT-20261220-002858', 'EVT-20261220-002859', 'EVT-20261220-002860', 'EVT-20261220-002861', 'EVT-20261220-002864', 'EVT-20261220-002875', 'EVT-20261220-002880', 'EVT-20261220-002881', 'EVT-20261220-002882', 'EVT-20261220-002890', 'EVT-20261220-002891', 'EVT-20261220-002892', 'EVT-20261220-002893', 'EVT-20261220-002898', 'EVT-20261220-002899', 'EVT-20261220-002904', 'EVT-20261220-002907', 'EVT-20261220-002912', 'EVT-20261220-002913', 'EVT-20261220-002915', 'EVT-20261220-002917', 'EVT-20261220-002918', 'EVT-20261220-002923', 'EVT-20261220-002926', 'EVT-20261220-002927', 'EVT-20261220-002933', 'EVT-20261220-002935', 'EVT-20261220-002939', 'EVT-20261220-002940', 'EVT-20261220-002946', 'EVT-20261220-002948', 'EVT-20261220-002949', 'EVT-20261220-002950', 'EVT-20261220-002952', 'EVT-20261220-002954', 'EVT-20261220-002956', 'EVT-20261220-002960', 'EVT-20261220-002964', 'EVT-20261220-002965', 'EVT-20261220-002966', 'EVT-20261220-002970', 'EVT-20261220-002974', 'EVT-20261220-002977', 'EVT-20261220-002979', 'EVT-20261220-002980', 'EVT-20261220-002985', 'EVT-20261220-002986', 'EVT-20261220-002989', 'EVT-20261220-002995', 'EVT-20261220-002998', 'EVT-20261220-003000', 'EVT-20261220-003002', 'EVT-20261220-003003', 'EVT-20261220-003004', 'EVT-20261220-003005', 'EVT-20261220-003006', 'EVT-20261220-003007', 'EVT-20261220-003008', 'EVT-20261220-003013', 'EVT-20261220-003022', 'EVT-20261220-003026', 'EVT-20261220-003027', 'EVT-20261220-003028', 'EVT-20261220-003029', 'EVT-20261220-003030', 'EVT-20261220-003031', 'EVT-20261220-003032', 'EVT-20261220-003036', 'EVT-20261220-003037', 'EVT-20261220-003040', 'EVT-20261220-003043', 'EVT-20261220-003045', 'EVT-20261220-003048', 'EVT-20261220-003056', 'EVT-20261220-003061', 'EVT-20261220-003062', 'EVT-20261220-003065', 'EVT-20261220-003067', 'EVT-20261220-003069', 'EVT-20261220-003074', 'EVT-20261220-003075', 'EVT-20261220-003076', 'EVT-20261220-003077', 'EVT-20261220-003078', 'EVT-20261220-003080', 'EVT-20261220-003081', 'EVT-20261220-003085', 'EVT-20261220-003086', 'EVT-20261220-003090', 'EVT-20261220-003095', 'EVT-20261220-003096', 'EVT-20261220-003100', 'EVT-20261220-003101', 'EVT-20261220-003103', 'EVT-20261220-003105', 'EVT-20261220-003110', 'EVT-20261220-003113', 'EVT-20261220-003117', 'EVT-20261220-003120', 'EVT-20261220-003121', 'EVT-20261220-003126', 'EVT-20261220-003129', 'EVT-20261220-003133', 'EVT-20261220-003136', 'EVT-20261220-003139', 'EVT-20261220-003143', 'EVT-20261220-003144', 'EVT-20261220-003145', 'EVT-20261220-003147', 'EVT-20261220-003149', 'EVT-20261220-003151', 'EVT-20261220-003153', 'EVT-20261220-003154', 'EVT-20261220-003155', 'EVT-20261220-003158', 'EVT-20261220-003165', 'EVT-20261220-003171', 'EVT-20261220-003172', 'EVT-20261220-003175', 'EVT-20261220-003187', 'EVT-20261220-003190', 'EVT-20261220-003192', 'EVT-20261220-003197', 'EVT-20261220-003199', 'EVT-20261220-003202', 'EVT-20261220-003204', 'EVT-20261220-003205', 'EVT-20261220-003206', 'EVT-20261220-003207', 'EVT-20261220-003214', 'EVT-20261220-003215', 'EVT-20261220-003217', 'EVT-20261220-003220', 'EVT-20261220-003223', 'EVT-20261220-003226', 'EVT-20261220-003227', 'EVT-20261220-003232', 'EVT-20261220-003233', 'EVT-20261220-003234', 'EVT-20261220-003237', 'EVT-20261220-003238', 'EVT-20261220-003243', 'EVT-20261220-003246', 'EVT-20261220-003247', 'EVT-20261220-003249', 'EVT-20261220-003251', 'EVT-20261220-003255', 'EVT-20261220-003261', 'EVT-20261220-003262', 'EVT-20261220-003266', 'EVT-20261220-003267', 'EVT-20261220-003270', 'EVT-20261220-003271', 'EVT-20261220-003272', 'EVT-20261220-003273', 'EVT-20261220-003274', 'EVT-20261220-003275', 'EVT-20261220-003278', 'EVT-20261220-003282', 'EVT-20261220-003285', 'EVT-20261220-003287', 'EVT-20261220-003290', 'EVT-20261220-003295', 'EVT-20261220-003297', 'EVT-20261220-003298', 'EVT-20261220-003303', 'EVT-20261220-003306', 'EVT-20261220-003310', 'EVT-20261220-003312', 'EVT-20261220-003318', 'EVT-20261220-003319', 'EVT-20261220-003320', 'EVT-20261220-003322', 'EVT-20261220-003324', 'EVT-20261220-003325', 'EVT-20261220-003331', 'EVT-20261220-003332', 'EVT-20261220-003337', 'EVT-20261220-003339', 'EVT-20261220-003340', 'EVT-20261220-003341', 'EVT-20261220-003344', 'EVT-20261220-003345', 'EVT-20261220-003353', 'EVT-20261220-003355', 'EVT-20261220-003356', 'EVT-20261220-003359', 'EVT-20261220-003374', 'EVT-20261220-003375', 'EVT-20261220-003376', 'EVT-20261220-003386', 'EVT-20261220-003391', 'EVT-20261220-003393', 'EVT-20261220-003396', 'EVT-20261220-003397', 'EVT-20261220-003404', 'EVT-20261220-003408', 'EVT-20261220-003409', 'EVT-20261220-003410', 'EVT-20261220-003413', 'EVT-20261220-003414', 'EVT-20261220-003418', 'EVT-20261220-003420', 'EVT-20261220-003421', 'EVT-20261220-003424', 'EVT-20261220-003425', 'EVT-20261220-003430', 'EVT-20261220-003439', 'EVT-20261220-003446', 'EVT-20261220-003450', 'EVT-20261220-003451', 'EVT-20261220-003453', 'EVT-20261220-003454', 'EVT-20261220-003456', 'EVT-20261220-003457', 'EVT-20261220-003461', 'EVT-20261220-003467', 'EVT-20261220-003476', 'EVT-20261220-003481', 'EVT-20261220-003483', 'EVT-20261220-003486', 'EVT-20261220-003492', 'EVT-20261220-003494', 'EVT-20261220-003498', 'EVT-20261220-003499', 'EVT-20261220-003501', 'EVT-20261220-003502', 'EVT-20261220-003503', 'EVT-20261220-003509', 'EVT-20261220-003510', 'EVT-20261220-003513', 'EVT-20261220-003518', 'EVT-20261220-003523', 'EVT-20261220-003525', 'EVT-20261220-003526', 'EVT-20261220-003530', 'EVT-20261220-003535', 'EVT-20261220-003538', 'EVT-20261220-003541', 'EVT-20261220-003543', 'EVT-20261220-003546', 'EVT-20261220-003554', 'EVT-20261220-003559', 'EVT-20261220-003561', 'EVT-20261220-003566', 'EVT-20261220-003569', 'EVT-20261220-003571', 'EVT-20261220-003572', 'EVT-20261220-003574', 'EVT-20261220-003577', 'EVT-20261220-003579', 'EVT-20261220-003581', 'EVT-20261220-003583', 'EVT-20261220-003585', 'EVT-20261220-003587', 'EVT-20261220-003588', 'EVT-20261220-003592', 'EVT-20261220-003598', 'EVT-20261220-003601', 'EVT-20261220-003604', 'EVT-20261220-003605', 'EVT-20261220-003606', 'EVT-20261220-003608', 'EVT-20261220-003610', 'EVT-20261220-003615', 'EVT-20261220-003616', 'EVT-20261220-003620', 'EVT-20261220-003621', 'EVT-20261220-003625', 'EVT-20261220-003628', 'EVT-20261220-003630', 'EVT-20261220-003635', 'EVT-20261220-003636', 'EVT-20261220-003637', 'EVT-20261220-003640', 'EVT-20261220-003642', 'EVT-20261220-003646', 'EVT-20261220-003655', 'EVT-20261220-003658', 'EVT-20261220-003660', 'EVT-20261220-003661', 'EVT-20261220-003662', 'EVT-20261220-003663', 'EVT-20261220-003673', 'EVT-20261220-003675', 'EVT-20261220-003676', 'EVT-20261220-003677', 'EVT-20261220-003681', 'EVT-20261220-003683', 'EVT-20261220-003686', 'EVT-20261220-003691', 'EVT-20261220-003702', 'EVT-20261220-003706', 'EVT-20261220-003708', 'EVT-20261220-003712', 'EVT-20261220-003716', 'EVT-20261220-003717', 'EVT-20261220-003719', 'EVT-20261220-003723', 'EVT-20261220-003724', 'EVT-20261220-003725', 'EVT-20261220-003727', 'EVT-20261220-003728', 'EVT-20261220-003729', 'EVT-20261220-003734', 'EVT-20261220-003736', 'EVT-20261220-003738', 'EVT-20261220-003741', 'EVT-20261220-003743', 'EVT-20261220-003746', 'EVT-20261220-003747', 'EVT-20261220-003748', 'EVT-20261220-003752', 'EVT-20261220-003753', 'EVT-20261220-003756', 'EVT-20261220-003757', 'EVT-20261220-003758', 'EVT-20261220-003759', 'EVT-20261220-003761', 'EVT-20261220-003763', 'EVT-20261220-003765', 'EVT-20261220-003766', 'EVT-20261220-003768', 'EVT-20261220-003769', 'EVT-20261220-003773', 'EVT-20261220-003775', 'EVT-20261220-003787', 'EVT-20261220-003788', 'EVT-20261220-003791', 'EVT-20261220-003792', 'EVT-20261220-003794', 'EVT-20261220-003807', 'EVT-20261220-003808', 'EVT-20261220-003809', 'EVT-20261220-003813', 'EVT-20261220-003820', 'EVT-20261220-003822', 'EVT-20261220-003825', 'EVT-20261220-003826', 'EVT-20261220-003830', 'EVT-20261220-003835', 'EVT-20261220-003837', 'EVT-20261220-003839', 'EVT-20261220-003842', 'EVT-20261220-003847', 'EVT-20261220-003848', 'EVT-20261220-003849', 'EVT-20261220-003857', 'EVT-20261220-003863', 'EVT-20261220-003864', 'EVT-20261220-003865', 'EVT-20261220-003867', 'EVT-20261220-003868', 'EVT-20261220-003869', 'EVT-20261220-003874', 'EVT-20261220-003876', 'EVT-20261220-003877', 'EVT-20261220-003878', 'EVT-20261220-003879', 'EVT-20261220-003883', 'EVT-20261220-003890', 'EVT-20261220-003893', 'EVT-20261220-003895', 'EVT-20261220-003897', 'EVT-20261220-003909', 'EVT-20261220-003912', 'EVT-20261220-003917', 'EVT-20261220-003919', 'EVT-20261220-003920', 'EVT-20261220-003921', 'EVT-20261220-003926', 'EVT-20261220-003935', 'EVT-20261220-003936', 'EVT-20261220-003946', 'EVT-20261220-003948', 'EVT-20261220-003953', 'EVT-20261220-003956', 'EVT-20261220-003958', 'EVT-20261220-003960', 'EVT-20261220-003967', 'EVT-20261220-003968', 'EVT-20261220-003969', 'EVT-20261220-003978', 'EVT-20261220-003979', 'EVT-20261220-003981', 'EVT-20261220-003986', 'EVT-20261220-003990', 'EVT-20261220-003991', 'EVT-20261220-003993', 'EVT-20261220-003995', 'EVT-20261220-003997', 'EVT-20261220-003999', 'EVT-20261220-004000', 'EVT-20261220-004003', 'EVT-20261220-004004', 'EVT-20261220-004005', 'EVT-20261220-004007', 'EVT-20261220-004012', 'EVT-20261220-004016', 'EVT-20261220-004017', 'EVT-20261220-004019', 'EVT-20261220-004020', 'EVT-20261220-004021', 'EVT-20261220-004035', 'EVT-20261220-004036', 'EVT-20261220-004037', 'EVT-20261220-004043', 'EVT-20261220-004046', 'EVT-20261220-004047', 'EVT-20261220-004059', 'EVT-20261220-004061', 'EVT-20261220-004064', 'EVT-20261220-004065', 'EVT-20261220-004069', 'EVT-20261220-004072', 'EVT-20261220-004075', 'EVT-20261220-004085', 'EVT-20261220-004090', 'EVT-20261220-004091', 'EVT-20261220-004097', 'EVT-20261220-004100', 'EVT-20261220-004101', 'EVT-20261220-004102', 'EVT-20261220-004103', 'EVT-20261220-004107', 'EVT-20261220-004109', 'EVT-20261220-004110', 'EVT-20261220-004112', 'EVT-20261220-004114', 'EVT-20261220-004117', 'EVT-20261220-004118', 'EVT-20261220-004120', 'EVT-20261220-004122', 'EVT-20261220-004126', 'EVT-20261220-004127', 'EVT-20261220-004133', 'EVT-20261220-004134']"
+        }
+      ],
+      "prev": "4a610635754281c1a4d3b0eeda78f3a964d41440a2e24ebca8d44b6a47da59e0"
+    },
+    {
+      "id": "ev-0043",
+      "tool": "sql",
+      "args": {
+        "query": "select len(per_id) as ids_compared from (with s as (select event_id, count(*) as want from (select event_id, batch_date from landing.events where batch_date = DATE '2026-12-20' and ingest_offset between 5100 and 5699) group by 1), dn as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-20' group by 1), k as (select event_id from s) select list(k.event_id || '=' || coalesce(s.want, 0) || '=' || (coalesce(dn.n, 0) + 0) order by k.event_id) as per_id from k left join s using (event_id) left join dn using (event_id))"
+      },
+      "query": "select len(per_id) as ids_compared from (with s as (select event_id, count(*) as want from (select event_id, batch_date from landing.events where batch_date = DATE '2026-12-20' and ingest_offset between 5100 and 5699) group by 1), dn as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-20' group by 1), k as (select event_id from s) select list(k.event_id || '=' || coalesce(s.want, 0) || '=' || (coalesce(dn.n, 0) + 0) order by k.event_id) as per_id from k left join s using (event_id) left join dn using (event_id))",
+      "ts": "2026-12-23T10:07:19.007+00:00",
+      "sha256": "7a6dcfaf0df4a1b1e9428ca3198821306c633c49f7ee079da272e486f05dff07",
+      "summary": "1 row(s)",
+      "result": [
+        {
+          "ids_compared": 600
+        }
+      ],
+      "prev": "b368f0a08a1fc66492c86c2941b0a44c3f24ee6bdb27773df436837380fab932"
+    },
+    {
+      "id": "ev-0044",
+      "tool": "artifact_hashes",
+      "args": {
+        "incident": "INC-20261220-hero",
+        "hashes": {
+          "proofs/INC-20261220-hero/ING-H1_test_proof.py": "2a0cc5ee42ef9615c909352824b3589517e538143eb9d6b84fa720ad1b3e4160",
+          "proofs/INC-20261220-hero/ING-H1_bundle.json": "5adffd36657d09ca8411d1e97a23aba7468017d654d90f9f66441fda5946acba",
+          "proofs/INC-20261220-hero/ING-H1_discrepancy.sql": "40e94b5ba4a848a4693598eabfddf66b7ec3ca1b5b66633c2efd2a924eee1e33"
+        }
+      },
+      "query": "sha256 of proof artifacts",
+      "ts": "2026-12-23T10:07:19.010+00:00",
+      "sha256": "00da27bae4fc758a388cc2b4e56c8de0716ff3b6346780021c3787e1f3049071",
+      "summary": "3 proof artifact(s) hashed for INC-20261220-hero",
+      "result": {
+        "proofs/INC-20261220-hero/ING-H1_test_proof.py": "2a0cc5ee42ef9615c909352824b3589517e538143eb9d6b84fa720ad1b3e4160",
+        "proofs/INC-20261220-hero/ING-H1_bundle.json": "5adffd36657d09ca8411d1e97a23aba7468017d654d90f9f66441fda5946acba",
+        "proofs/INC-20261220-hero/ING-H1_discrepancy.sql": "40e94b5ba4a848a4693598eabfddf66b7ec3ca1b5b66633c2efd2a924eee1e33"
+      },
+      "prev": "7a6dcfaf0df4a1b1e9428ca3198821306c633c49f7ee079da272e486f05dff07"
+    }
+  ],
+  "envelope": {
+    "algorithm": "sha256",
+    "evidence_head": "00da27bae4fc758a388cc2b4e56c8de0716ff3b6346780021c3787e1f3049071",
+    "sha256": "a23e87d460367f12b931d4d2b8ea488a590526360f672c913a7e3492eabae3d4"
+  }
+}

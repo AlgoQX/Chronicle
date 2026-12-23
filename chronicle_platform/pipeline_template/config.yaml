@@ -1,0 +1,20 @@
+# Shipment events pipeline configuration (versioned in git)
+version: 7
+ingest:
+  chunk_size: 300
+  max_retries: 3
+  service_account: svc-ingest
+contracts:
+  ingest:
+    upstream: landing.events
+    target: raw.ingested_events
+    event_key: event_id
+    cardinality: one_to_one
+    filters: []
+    rejections: []
+stage_files:
+  ingest: [ingest.py, config.yaml, infra/iam.tf]
+  stg_shipment_events: [dbt/models/stg_shipment_events.sql]
+  int_shipment_events_valid: [dbt/models/int_shipment_events_valid.sql, dbt/models/rej_shipment_events.sql]
+  fct_shipment_events: [dbt/models/fct_shipment_events.sql]
+  fct_cod_collections: [dbt/models/fct_cod_collections.sql]

@@ -1,0 +1,166 @@
+name: llm-eval
+
+# Runs the six demo scenarios and the 20-run holdout benchmark with a real model behind
+# Chronicle's planner. Configure in Settings > Secrets and variables > Actions:
+#   CHRONICLE_LLM_BASE_URL  (secret or variable) OpenAI-compatible endpoint, e.g. https://host/v1
+#   CHRONICLE_LLM_MODEL     (secret or variable) model name
+#   CHRONICLE_LLM_API_KEY   (secret) API key, if the endpoint needs one
+# Secret values are never printed; the first step only reports whether each one is set.
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Exact model id to use (blank: the configured one, or a served one if that isn't loaded)"
+        required: false
+        default: ""
+      runs:
+        description: "Benchmark runs"
+        default: "20"
+      first_seed:
+        description: "First benchmark seed"
+        default: "5000"
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    # The model secret is only exposed to manual runs (workflow_dispatch), never to pushes or pull requests.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CHRONICLE_LLM_BASE_URL: ${{ secrets.CHRONICLE_LLM_BASE_URL || vars.CHRONICLE_LLM_BASE_URL }}
+      CHRONICLE_LLM_MODEL: ${{ secrets.CHRONICLE_LLM_MODEL || vars.CHRONICLE_LLM_MODEL }}
+      CHRONICLE_LLM_API_KEY: ${{ secrets.CHRONICLE_LLM_API_KEY }}
+      DO_NOT_TRACK: "1"
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check model settings (names only, never values)
+        run: |
+          for v in CHRONICLE_LLM_BASE_URL CHRONICLE_LLM_MODEL CHRONICLE_LLM_API_KEY; do
+            if [ -n "${!v}" ]; then echo "::notice title=config::$v is set"; else echo "::warning title=config::$v is NOT set"; fi
+          done
+          if [ -z "$CHRONICLE_LLM_BASE_URL" ]; then
+            echo "::error title=config::CHRONICLE_LLM_BASE_URL is not set, so Chronicle would fall back to the deterministic planner. Add it as a secret or variable."
+            exit 1
+          fi
+
+      - name: Allow unprivileged user namespaces (for Chronicle's replay sandbox)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: pip install -q -r requirements.lock
+
+      - name: Model endpoint smoke test (pick the model actually being served)
+        env:
+          MODEL_INPUT: ${{ github.event.inputs.model || '' }}
+        run: |
+          python - <<'PY'
+          import os, httpx
+          base = os.environ["CHRONICLE_LLM_BASE_URL"].rstrip("/")
+          key = os.environ.get("CHRONICLE_LLM_API_KEY") or "none"
+          hdr = {"Authorization": "Bearer " + key}
+          def red(t):
+              return t[:300].replace(key, "***").replace(base, "<endpoint>")
+          def tiny(model):
+              try:
+                  r = httpx.post(base + "/chat/completions", timeout=120, headers=hdr,
+                                 json={"model": model, "max_tokens": 5, "messages": [{"role": "user", "content": "Reply with OK."}]})
+                  return r.status_code, red(r.text)
+              except Exception as e:  # noqa: BLE001
+                  return None, type(e).__name__
+          explicit = os.environ.get("MODEL_INPUT", "").strip()
+          configured = explicit or os.environ.get("CHRONICLE_LLM_MODEL") or "local-model"
+          code, body = tiny(configured)
+          print(f"::notice title=endpoint::configured model HTTP {code}")
+          chosen = configured if code == 200 else None
+          if chosen is None and not explicit:
+              # the configured model isn't being served: use one the server lists and actually answers with,
+              # without asking it to load or switch anything
+              try:
+                  ids = [m["id"] for m in httpx.get(base + "/models", headers=hdr, timeout=30).json().get("data", [])]
+              except Exception as e:  # noqa: BLE001
+                  ids = []
+                  print(f"::warning title=endpoint::listing models failed: {type(e).__name__}")
+              print(f"::notice title=models-listed::{len(ids)} model id(s) listed: {', '.join(ids)[:400]}")
+              for mid in ids:
+                  c, _ = tiny(mid)
+                  if c == 200:
+                      chosen = mid
+                      break
+          if chosen is None:
+              print(f"::error title=endpoint::no served model answered (configured model: HTTP {code}: {body})")
+              raise SystemExit(1)
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "model_id"), "w") as f:
+              f.write(chosen)
+          note = "configured model" if chosen == configured else f"configured model unavailable, using served model {chosen}"
+          print(f"::notice title=model-used::{note}")
+          PY
+
+      - name: "Tests (deterministic, model settings unset)"
+        shell: bash
+        run: |
+          unset CHRONICLE_LLM_BASE_URL CHRONICLE_LLM_MODEL CHRONICLE_LLM_API_KEY
+          set +e +o pipefail  # GitHub runs bash with -e -o pipefail; keep going to report the failures
+          python -m pytest -q -rf -p no:cacheprovider 2>&1 | tee pytest.txt; rc=${PIPESTATUS[0]}
+          sed 's/\x1b\[[0-9;]*m//g' pytest.txt > pytest_plain.txt
+          grep -oE '(FAILED|ERROR) tests/[^ ]+( - .{0,150})?' pytest_plain.txt | head -7 | sed 's/^/::error title=pytest::/'
+          tail -3 pytest_plain.txt | sed 's/^/::notice title=pytest-tail::/'
+          exit $rc
+
+      - name: Model ablation (same incidents, model off vs on)
+        run: |
+          export CHRONICLE_LLM_MODEL="$(cat "$RUNNER_TEMP/model_id")"
+          mkdir -p eval
+          CHRONICLE_ABLATION_RUNTIME=$PWD/rt_ablation python bench/model_ablation.py | tee eval/ablation.txt
+          cp bench/ABLATION_latest.md bench/ablation_latest.json eval/
+          # GitHub keeps at most 10 annotations per step: totals and the action breakdown first
+          grep '^Totals:' bench/ABLATION_latest.md | sed 's/^/::notice title=ablation-total::/'
+          grep -E '^Model (off|on):' bench/ABLATION_latest.md | sed 's/^/::notice title=ablation-oracle::/' || true
+          grep '^What the model did' bench/ABLATION_latest.md | sed 's/^/::notice title=ablation-actions::/'
+          grep '^Invalid replies' bench/ABLATION_latest.md | sed 's/^/::notice title=ablation-invalid::/' || true
+          grep '^| ' bench/ABLATION_latest.md | sed -n '3,9p' | sed 's/^/::notice title=ablation::/'
+          cat bench/ABLATION_latest.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Probe-choice experiment, three independent seeds (withheld observations; fixed vs greedy vs model)
+        run: |
+          export CHRONICLE_LLM_MODEL="$(cat "$RUNNER_TEMP/model_id")"
+          for i in 1 2 3; do
+            S=$(python -c "import os; print(int.from_bytes(os.urandom(6), 'big'))")
+            CHRONICLE_PROBE_RUNTIME=$PWD/rt_probe_$i python bench/probe_choice.py --n 12 --seed $S | tee eval/probe_choice_$S.txt
+            cp bench/PROBE_CHOICE_seed$S.md bench/probe_choice_seed$S.json eval/
+            H=$(sha256sum bench/probe_choice_seed$S.json | cut -c1-64)
+            R=$(grep -E '^\| (fixed|greedy|model) ' bench/PROBE_CHOICE_seed$S.md | awk -F'|' '{gsub(/ /,"",$2); gsub(/ /,"",$3); printf "%s %s; ", $2, $3}')
+            echo "::notice title=probe-seed-$i::seed $S results sha256 $H :: $R"
+            grep '^Model failures:' bench/PROBE_CHOICE_seed$S.md | cut -c1-600 | sed "s/^/::notice title=probe-failures-$i::/" || true
+          done
+
+      - name: Blind decoy benchmark with the model (fresh random seed)
+        run: |
+          export CHRONICLE_LLM_MODEL="$(cat "$RUNNER_TEMP/model_id")"
+          CHRONICLE_BENCH_RUNTIME=$PWD/runtime_bench python bench/blind_benchmark.py --n ${{ github.event.inputs.runs || '20' }} | tee eval/blind.txt
+          cp bench/BLIND_RESULTS_latest.md bench/blind_results_latest.json eval/
+          grep -m1 -i 'seed' bench/BLIND_RESULTS_latest.md | sed 's/^/::notice title=blind-seed::/'
+          grep -E '^\| (Exact-cause|Safe|Real incidents|Wrong causes|Decoy|Contradictory|Localisation|Platform inputs|Investigation latency)' bench/BLIND_RESULTS_latest.md | sed 's/^/::notice title=blind::/'
+          cat bench/BLIND_RESULTS_latest.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Collect reports and model call log
+        if: always()
+        run: |
+          mkdir -p eval/reports
+          cp rt_*/*/reports/*.json eval/reports/ 2>/dev/null || true
+          cp runtime_bench/reports/*.json eval/reports/ 2>/dev/null || true
+          cat rt_*/*/llm_calls.jsonl runtime_bench/llm_calls.jsonl > eval/llm_calls.jsonl 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chronicle-llm-eval
+          path: eval/
