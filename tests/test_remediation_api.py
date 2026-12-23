@@ -61,9 +61,24 @@ def test_no_writes_or_unverified_packages(tmp_path, monkeypatch):
     assert client.get(route).status_code == 422
     assert client.get(route, params={"run": "../../escape"}).status_code == 422
     assert client.get(route.replace("incident-example", "missing")).status_code == 404
-    link = path.with_name("alias.json")
-    link.symlink_to(path)
-    assert client.get(route.replace("incident-example", "alias")).status_code == 422
     assert client.post(route).status_code == 405
     assert client.post(route + "/apply").status_code == 404
     assert client.post(route + "/approve").status_code == 404
+
+
+
+def test_rejects_symlink_to_intact_matching_report(tmp_path, monkeypatch):
+    path = _write(tmp_path, "false_alarm", incident="alias")
+    monkeypatch.setenv("CHRONICLE_RUNTIME", str(tmp_path))
+    route = "/api/incidents/alias/remediation"
+    assert client.get(route).status_code == 200
+
+    # Move the same sealed bytes within reports, with the original incident
+    # identity and original evidence log intact. Only the lookup is now a link.
+    target = path.with_name("target.json")
+    path.rename(target)
+    target.with_suffix(".evidence.jsonl").write_bytes(
+        path.with_suffix(".evidence.jsonl").read_bytes()
+    )
+    path.symlink_to(target)
+    assert client.get(route).status_code == 422

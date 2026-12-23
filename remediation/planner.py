@@ -66,14 +66,14 @@ def _positive_replay(cause, known):
 
 
 def _permission_evidence(cause, known):
-    """A read-only IAM correlation is a distinct, non-replayed evidence path."""
+    """Return only the prefixes corroborated by all three independent evidence types."""
     evs = [known[i] for i in _ids(_list(cause.get("supporting")), known)]
     by_tool = {e["tool"]: e.get("result") for e in evs if isinstance(e.get("tool"), str)}
     audit = _list(by_tool.get("iam_audit"))
     logs = by_tool.get("logs")
     profile = by_tool.get("profile")
     if not (isinstance(logs, dict) and isinstance(profile, dict) and _check_pass(cause, "viruddha")):
-        return False
+        return ()
     # Require the same removed prefix to appear in AccessDenied telemetry and the
     # independently reconciled region to be entirely missing.
     removed = {p for a in audit if isinstance(a, dict) for p in _list(a.get("removed"))
@@ -84,8 +84,9 @@ def _permission_evidence(cause, known):
               and "AccessDenied" in str(l["fields"].get("error", ""))}
     missing = {"landing/" + r["region"] + "/" for r in _list(profile.get("regions"))
                if isinstance(r, dict) and isinstance(r.get("region"), str)
-               and type(r.get("total")) is int and r["total"] > 0 and r.get("missing") == r["total"]}
-    return bool(removed and removed <= denied and removed <= missing)
+               and type(r.get("total")) is int and r["total"] > 0
+               and type(r.get("missing")) is int and r["missing"] == r["total"]}
+    return tuple(sorted(removed & denied & missing))
 
 
 def _proposal(cause, known):
@@ -165,8 +166,10 @@ def _proposal(cause, known):
                            "Discard the candidate and isolated copy if validation fails; no production rollback is needed.",
                            "If a separately validated and approved future rollout regresses, the operator must restore the retained revision and affected snapshot using the approved rollback process."],
             limitations=limitations + ["The executable retry proof is unavailable or discrepancy-only; no Python replay was established."])
-    elif category == "permission_revoked" and cause.get("source") == "engine" and _permission_evidence(cause, known):
-        rec.update(proposed_action="Ask the access owner to review restoration of the narrowly scoped prior read grant for the independently corroborated denied prefix; never broaden privileges.",
+    elif category == "permission_revoked" and cause.get("source") == "engine" and (prefixes := _permission_evidence(cause, known)):
+        scope = ", ".join(prefixes)
+        rec.update(proposed_action=f"Ask the access owner to review restoration of the narrowly scoped prior read grant for the independently corroborated denied prefix(es): {scope}; never broaden privileges.",
+                   affected_scope=f"Reported stage {stage}, confirmed incident batch and only the corroborated prefix(es): {scope}.",
                    change_type="access_policy",
                    risk={"level": "high", "reason": "Changing IAM affects access boundaries and requires the data owner and security reviewer."},
                    impact="May restore access to the evidenced missing region; other regions or stages are not guaranteed to recover.",

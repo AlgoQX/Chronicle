@@ -363,7 +363,7 @@ python scripts/remediation.py --root examples/novel_stg verify /tmp/chronicle-re
 python scripts/remediation.py --root examples/novel_stg decide /tmp/chronicle-review/package.json approve --actor 'Reviewer' --reason 'Reviewed the verified SQL witness' --sha256 REVIEWED_HASH --output /tmp/chronicle-decision
 ```
 
-Output directories must be new and outside the source proof root. Use `reject` or `request_changes` instead of approval if validation is insufficient. The read-only API `GET /api/incidents/{incident_id}/remediation?format=json|markdown` builds a package for the selected runtime (`run` query parameter when needed); there is no API execution or approval endpoint. Files and API responses are advisory artifacts, not authorisation to edit production infrastructure.
+Output directories must be new and outside the source proof root. Use `reject` or `request_changes` instead of approval if validation is insufficient. The read-only API `GET /api/incidents/{incident_id}/remediation?format=json` (or `?format=markdown`) builds a package for the selected runtime (`run` query parameter when needed); there is no API execution or approval endpoint. Files and API responses are advisory artifacts, not authorisation to edit production infrastructure.
 
 Level 2 verification: **95 focused tests and 4 subtests passed; all four example packages verified**. The novel SQL witness validated, the retry proposal required review, the uncertain incident abstained, and the healthy case required no change. Synthetic approval of the SQL witness succeeded; the retry approval was blocked. See [Level 2 verification](docs/Chronicle-Level2-Verification.md).
 

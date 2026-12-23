@@ -111,6 +111,26 @@ class PlannerTests(unittest.TestCase):
         report["root_causes"][0]["supporting"].remove("ev-0003")
         self.assertEqual(recommend(reseal(report))["recommendations"][0]["change_type"], "investigation_only")
 
+    def test_permission_unrelated_removed_prefix_does_not_suppress_or_expand_scope(self):
+        report = permission_report()
+        report["evidence"][2]["result"].append({"removed": ["landing/north/"]})
+        rec = recommend(reseal(report))["recommendations"][0]
+        self.assertEqual(rec["change_type"], "access_policy")
+        self.assertIn("landing/west/", rec["affected_scope"])
+        self.assertNotIn("landing/north/", rec["affected_scope"])
+        self.assertNotIn("landing/north/", rec["proposed_action"])
+
+    def test_permission_requires_integer_missing_count(self):
+        for missing in (True, 1.0, "1"):
+            with self.subTest(missing=missing):
+                report = permission_report()
+                report["evidence"][1]["result"]["regions"][0].update(total=1, missing=missing)
+                rec = recommend(reseal(report))["recommendations"][0]
+                self.assertEqual(rec["change_type"], "investigation_only")
+        report = permission_report()
+        report["evidence"][1]["result"]["regions"][0].update(total=1, missing=1)
+        self.assertEqual(recommend(reseal(report))["recommendations"][0]["change_type"], "access_policy")
+
     def test_counterfactual_only_reference_data_review(self):
         report = sample("novel_stg")
         c = report["root_causes"][0]

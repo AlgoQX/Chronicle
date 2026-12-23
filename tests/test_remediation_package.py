@@ -79,3 +79,21 @@ class PackageTest(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             package.write_new(output, b"replacement")
         self.assertEqual(output.read_bytes(), b"first")
+
+    def test_malformed_sealed_proof_is_rejected(self):
+        self.report.write_text(json.dumps(seal({
+            "incident_id": "sample", "verdict": "incident",
+            "root_causes": [{"id": "cause", "proof": ["invalid"]}],
+        }, self.store)))
+        with self.assertRaisesRegex(ValueError, "proof shape"):
+            package.load_report(self.report, self.root)
+
+    def test_secure_read_refuses_symlink_component(self):
+        original = self.root / "original"
+        original.mkdir()
+        (original / "report.json").write_bytes(b"synthetic")
+        alternate = self.root / "alias"
+        alternate.symlink_to(original, target_is_directory=True)
+        self.assertEqual(package.read_file(original / "report.json"), b"synthetic")
+        with self.assertRaises(ValueError):
+            package.read_file(alternate / "report.json")

@@ -1,6 +1,7 @@
 """Evidence-bound human review packages. Hashes are integrity checks, not signatures."""
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -33,8 +34,21 @@ def checked_path(path):
 
 
 def read_file(path):
-    path = checked_path(path)
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    path = Path(os.path.abspath(path))
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    parent = os.open(path.anchor, directory_flags)
+    try:
+        for component in path.parts[1:-1]:
+            child = os.open(component, directory_flags, dir_fd=parent)
+            os.close(parent)
+            parent = child
+        fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+    except OSError as error:
+        if error.errno in (errno.ELOOP, errno.ENOTDIR):
+            raise ValueError("File path contains an unsafe component") from error
+        raise
+    finally:
+        os.close(parent)
     with os.fdopen(fd, "rb") as stream:
         if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
             raise ValueError("Expected a regular file")
@@ -66,7 +80,15 @@ def load_report(report_path, root):
     report = parse(raw)
     if not isinstance(report, dict):
         raise ValueError("Expected a report object")
-    if verify_report(report, log) or verify_artifacts(report, root) or read_file(log) != before:
+    causes = report.get("root_causes", [])
+    if not isinstance(causes, list) or any(
+        not isinstance(cause, dict)
+        or (cause.get("proof") is not None and not isinstance(cause["proof"], dict))
+        for cause in causes
+    ):
+        raise ValueError("Invalid sealed report cause or proof shape")
+    records = [parse(line) for line in before.decode("utf-8").splitlines() if line.strip()]
+    if verify_report(report) or canonical(records) != canonical(report["evidence"]) or verify_artifacts(report, root):
         raise ValueError("Source report, evidence log, or proof artifacts failed verification")
     return report, {
         "report": report_path.relative_to(root).as_posix(),
