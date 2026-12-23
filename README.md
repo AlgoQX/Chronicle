@@ -1,13 +1,13 @@
 # Chronicle
 
-> Chronicle is Team Maattraan’s Shaastra FedEx hackathon submission. This source snapshot derives from the team’s pre-rebrand development revision `1f5bde662c98c30f96655062c6bc05636dcb9d4e` (GitHub repository ID `1507471676`). Historical measurements are documented separately with their original workflow run IDs and source revisions; current sealed examples and benchmark reports are generated from this renamed implementation. See [AI usage and provenance](docs/AI_USAGE.md).
+> Chronicle is Team Maattraan’s evidence-driven incident investigator and advisory remediation system for the Shaastra FedEx Hackathon 2027. See [AI usage declaration](docs/AI_USAGE.md).
 
 **Every failure leaves a trace. Chronicle finds it, follows it and proves the cause.**
 
 The alert says something is off; Chronicle says which stage, why, and proves it.
 
 Chronicle is a read-only incident investigator for data platforms, built for the
-Shaastra FedEx Hackathon 2027 (IIT Madras), track "Self-Healing Platform", Level 1. It takes an
+Shaastra FedEx Hackathon 2027 (IIT Madras), track "Self-Healing Platform". It takes an
 abnormal signal from a live data platform and works out what went wrong, where and why, with a
 confidence level and evidence that an engineer can check without trusting the tool.
 
@@ -169,7 +169,7 @@ All of reconcile, localise, correlate, hypotheses, the critic and confidence liv
 
 ### Evidence validation: five checks
 
-Each check cites the evidence record it ran on. The historical report schema retains the original internal check identifiers for compatibility.
+Each check cites the evidence record it ran on. Machine-readable check identifiers are stable within the report schema.
 
 | Check | Meaning | Example from the hero run |
 |---|---|---|
@@ -329,61 +329,9 @@ Two benchmarks, both scored against ground truth the investigator never sees:
   keywords. See [current benchmark reports](bench/server_validation/README.md).
 - `bench/run_benchmark.py` is the scenario generator, kept as a regression check.
 
-### Historical pre-rebrand measured results
+The current deterministic investigator evaluation covers 80 blind cases across four 20-case seeds: **80/80 exact and safe, 80/80 unchanged inputs, 62/62 applicable first-stage localisations**, and median investigation latencies of 1.25–1.34 seconds. The suite passed 449 tests with 17 intentional sandbox-dependent skips. Judge seed 4242 scored EXACT/safe. Four verified examples contain 141 evidence records and six referenced proof artifacts. These metrics apply to the verified Level 1 runtime revision, with model calls disabled. See [verification report and hashes](bench/server_validation/README.md).
 
-The following table documents the development evaluations, not results rerun on the present snapshot. Source details, exact model runs and scope are in [AI usage and provenance](docs/AI_USAGE.md).
-
-| Blind run | Exact cause | Safe | Decoys blamed | Lying logs blamed | Wrong causes |
-|---|---|---|---|---|---|
-| Seed 146263564876713, before the DAG fixes | 14/20 | 17/20 | 0/11 | 0/7 | 0 |
-| Same seed after the fixes (now a tuning seed) | 20/20 | 20/20 | 0/11 | 0/7 | 0 |
-| Fresh seed 193788916328330 | 20/20 | 20/20 | 0/7 | 0/6 | 0 |
-| Fresh seed 60280390583355, real model on (Actions) | 20/20 | 20/20 | 0/8 | 0/7 | 0 |
-| Fresh seed 12075896065657, real model on (Actions), before the retry-line fix | 19/20 | 20/20 | 0/16 | 0/9 | 0 |
-| Same seed after the fix (now a tuning seed) | 20/20 | 20/20 | | | 0 |
-| Fresh seed 91991621985652, after the fix | 20/20 | 20/20 | 0/14 | 0/11 | 0 |
-
-| Fresh seed 93616409571708, real model on (Actions, before the retry-line fix) | 19/20 | 20/20 | 0/13 | 0/9 | 0 |
-| Fresh seed 273504873536714, real model on, thinking off (Actions) | 20/20 | 20/20 | 0/9 | 0/5 | 0 |
-| Fresh seed 218654075746906, real model on, thinking off (Actions) | 20/20 | 20/20 | 0/14 | 0/9 | 0 |
-| Fresh seed 182708259456688, model `unsloth/Muse-Glimmer-1.5-30B-GGUF` (Actions, before the proposal gate) | 19/20 | 19/20 | 0/14 | 0/6 | 1 |
-| Fresh seed 40216718656275, deterministic, retrieved Python off (Shreesh's server, run by the reviewer) | 20/20 | 20/20 | 0/17 | 0/6 | 0 |
-
-The one wrong cause (seed 182708259456688) was the model proposing "rows changed after ingest" as the
-cause of an incident with no trail, where the right answer is to abstain. Since then, a model
-proposal can't turn an observation into a cause, and any model-proposed cause needs a reproduced
-replay to be accepted. That gate has unit tests but has not yet been rerun with the model
-(historical workflow run 51277465696).
-
-Model ablation. The first real-model run looked like "no contribution", but a later per-round
-breakdown showed every model reply had failed to parse. After the parsing fix
-(historical workflow run 51160082721) the model ran
-5 probes the fixed plan hadn't, proposed 2 causes that passed the checks, and stopped on its own in
-6 investigations. Verdicts were unchanged in 10/10, and no accepted cause cited a model probe. With
-thinking off (historical workflow run 51187430381),
-every reply parses and an investigation takes about 11 s, but the model judges the fixed plan's
-evidence sufficient and stops at once. These historical runs do not establish a live-demo reliability guarantee; the
-deterministic engine makes every diagnosis.
-
-Probe choice (historical workflow run 51192119903).
-`bench/probe_choice.py` withholds the discriminating observations. Each case is an ingest loss with
-four live rivals, a five-probe menu with each rival's predicted outcome, and a budget of 2 probes.
-With the real model, the cause was left as the only live rival in 11/12 cases, against 8/12 for
-greedy rival splitting (the meaningful baseline) and 0/12 for a deliberately weak fixed cheapest-first plan. The model used fewer probes and
-never eliminated the true cause. The menu is hand-built, n is small and every case is a single fault from three classes, so this shows the model can
-choose a discriminating observation when one is left to choose, not that it improves the main
-investigation. A second model (`unsloth/Muse-Glimmer-1.5-30B-GGUF`, run 51277465696) scored 26/36
-over three fresh seeds against 29/36 for greedy, with 22 replies cut off at the length limit. That
-run also shows that model probes changed no verdict and no accepted cause cited them. **So far, the
-model's contribution to diagnoses is not demonstrated: the deterministic engine makes every diagnosis,
-and the model is an optional, advisory probe planner.**
-
-What these numbers do not show: the named causes come from a fixed list of fault types, and the
-fault generator was written by the same team that wrote the investigator, so a fresh seed is not a
-new platform. Mechanisms outside the list are handled by the generic code-change path, which only
-gets accepted when the dbt SQL replay reproduces it; a generic Python change without a matching
-prediction stays a lead (capped at 0.40), and permission changes can't be replayed at all. The
-honest test is an outside holdout, which is why `scripts/judge.py` exists.
+These are synthetic tests, not a production accuracy or latency guarantee. Three seeds are regression cases and one is fresh; a generator written by the team does not establish cross-platform generalisation. Model contribution to end-to-end diagnosis is not demonstrated; the deterministic engine makes decisions and the optional model is advisory. The measured model experiments and limitations are in [AI usage](docs/AI_USAGE.md). Permission changes cannot be replayed read-only; unsupported mechanisms remain leads or abstentions, not fabricated conclusions.
 
 ## Repository layout
 
@@ -394,6 +342,7 @@ monitor/alert.py   independent business-integrity monitor that raises the alert
 investigator/      Chronicle: graph.py (workflow), engine.py (reconcile, localise, correlate, hypotheses,
                    critic, confidence), proof.py, llm.py, snapshot.py, readonly.py, evidence.py,
                    masking.py, tools/
+remediation/       evidence-bound planner, validation, sealed package and human decision
 api/               FastAPI app and the one-page UI
 scripts/           run_scenario.py
 bench/             benchmark runner and results
@@ -401,13 +350,22 @@ tests/             read-only, isolation, evidence, masking, hero and API tests
 docs/              DESIGN.md, SLIDES.md, AI_USAGE.md
 ```
 
-## Level 2 roadmap (not built)
+## Level 2: evidence-bound remediation review
 
-- Remediation recommendations tied to the proven cause (for the hero: revert or fix the retry path,
-  then replay the affected chunk).
-- Validation of each remediation in a sandbox, using the same proof test as the acceptance check.
-- A rollback plan for every remediation.
-- A mandatory human approval gate at which Chronicle stops; the agent never applies changes.
+Recommendations are built from a verified Level 1 report. The deterministic planner ties each proposal to evidence IDs and includes affected scope, risk, impact, validation criteria, rollback and limitations. The reviewer verifies the package seal, the report/evidence log, and artifact hashes before a decision. For supported identical-input, row-local SQL witnesses, the validator replays the faulty and control SQL against masked data in an isolated in-memory DuckDB, without executing retrieved Python. This checks the captured witness only, not a production patch.
+
+Code or access changes without executable validation, counterfactual reference-data proposals, discrepancy-only retry evidence, unsupported SQL and uncertain diagnoses require further review; they cannot pass the approval gate. False alarms require no change. Approval is permitted only when all recommendations have validated status and unchanged source inputs. Decisions bind the exact package SHA-256, require an explicit actor and reason, and are written separately; actor identity is self-declared, not authenticated. **Nothing is executed, even after approval.**
+
+```bash
+python scripts/remediation.py --root examples/novel_stg build examples/novel_stg/reports/INC-20261220-novel_stg.json --output /tmp/chronicle-review
+python scripts/remediation.py --root examples/novel_stg verify /tmp/chronicle-review/package.json
+# The operator independently reviews the package and supplies its exact printed hash.
+python scripts/remediation.py --root examples/novel_stg decide /tmp/chronicle-review/package.json approve --actor 'Reviewer' --reason 'Reviewed the verified SQL witness' --sha256 REVIEWED_HASH --output /tmp/chronicle-decision
+```
+
+Output directories must be new and outside the source proof root. Use `reject` or `request_changes` instead of approval if validation is insufficient. The read-only API `GET /api/incidents/{incident_id}/remediation?format=json|markdown` builds a package for the selected runtime (`run` query parameter when needed); there is no API execution or approval endpoint. Files and API responses are advisory artifacts, not authorisation to edit production infrastructure.
+
+Level 2 verification: **95 focused tests and 4 subtests passed; all four example packages verified**. The novel SQL witness validated, the retry proposal required review, the uncertain incident abstained, and the healthy case required no change. Synthetic approval of the SQL witness succeeded; the retry approval was blocked. See [Level 2 verification](docs/Chronicle-Level2-Verification.md).
 
 ## Team
 
@@ -421,16 +379,12 @@ docs/              DESIGN.md, SLIDES.md, AI_USAGE.md
 Team Maattraan owns the project direction, design choices, acceptance criteria and submission decisions. AI-assisted implementation and evaluation are transparently documented in [docs/AI_USAGE.md](docs/AI_USAGE.md), separate from the project’s main technical narrative.
 
 
-## Final Chronicle runtime validation
-
-Four deterministic, synthetic 20-case runs after the final positive-evidence gate correction produced **80/80 exact and safe** outcomes, **80/80 unchanged inputs**, and **62/62 applicable localisations**, with zero wrong accepted causes or false clearances. One randomly drawn fresh seed, three regression seeds. The earlier 59/60 run is retained as a pre-correction result, including the misleading telemetry failure. The server suite passed 449 tests (17 sandbox-dependent skips), judge seed 4242 was EXACT/safe, and all four updated example reports passed verification. These are scoped synthetic results, not a production accuracy guarantee. See [the full report set and checksums](bench/server_validation/README.md).
-
 ## Submission materials
 
-- [Technical design (PDF, 3 pages)](docs/Chronicle-Technical-Design.pdf) and [editable Markdown](docs/Chronicle-Technical-Design.md).
+- [Technical design (PDF, 4 pages)](docs/Chronicle-Technical-Design.pdf) and [editable Markdown](docs/Chronicle-Technical-Design.md).
 - [Submission checklist and scope](docs/Chronicle-Submission-Manifest.md).
 - [AI usage declaration with measured runtime tokens](docs/AI_USAGE.md).
 - [Independent server benchmark reports with hashes](bench/server_validation/README.md).
 - [Sealed Level 1 evidence examples](examples/README.md).
 
-Level 1 supplies diagnosis, reproducible evidence and a human-review handoff. Level 2 remediation recommendation/approval packages are not implemented. No changes are automatically applied. The final presentation is being prepared separately.
+Level 1 supplies diagnosis and reproducible evidence. Level 2 supplies scoped remediation recommendations, validation and an explicit human decision record. No changes are applied by Chronicle. The presentation is prepared separately.
