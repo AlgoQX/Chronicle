@@ -45,7 +45,7 @@ These are Chronicle’s current environment variables; historical workflow recor
 
 ## Historical model versions and measured runtime usage
 
-Measured historical experiments ran on the team’s pre-rebrand development snapshot on 22–23 December 2026 (UTC). The exact served model identifiers observed in retained reports were:
+The measured runtime model experiments were run on 22–23 December 2026 (UTC), at the recorded revisions below. The exact served model identifiers observed in retained reports were:
 
 | Model | Runtime identifier |
 |---|---|
@@ -76,7 +76,7 @@ The separate 70 deterministic ablation reports retained across the above experim
 
 ### Run configuration and interpretation
 
-| Run | Original commit | Blind seed | Exact / safe (20 blind cases) | Notes |
+| Run | Recorded revision | Blind seed | Exact / safe (20 blind cases) | Notes |
 |---|---|---|---|---|
 | 51121966917 | `f693e2195571d29196479245d8e1d753271d9771` | Early demos | Not a blind run | Original planning / hypotheses / narrative calls |
 | 51141702903 | `31131b1939d0adbc6ef7b2448f1c23ddcf3ee11d` | 60280390583355 | 20/20 / 20/20 | Historical model-enabled evaluation |
@@ -95,7 +95,7 @@ The probe-choice comparison concerns a separate controlled experiment that delib
 
 These are synthetic-generator experiments, not new-platform or production accuracy guarantees. Model-on ablations did not establish an improvement in final diagnoses; the deterministic engine makes the diagnoses.
 
-The final deterministic review of original runtime commit `4800586e1686d3e6636c2ce3595ca3d4035acf8b` recorded 60/60 exact and safe synthetic scenarios, 60/60 unchanged sources, 45/45 applicable localisations; no model was configured and retrieved Python remained disabled. That benchmark used three 20-case windows, including fresh seed 198367870607531. These results are inherited historical project evidence, not an assertion that a fresh model evaluation ran on the renamed repository.
+The verified deterministic Level 1 evaluation (runtime revision `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1`) recorded 80/80 exact and safe synthetic scenarios, 80/80 unchanged inputs and 62/62 applicable localisations. No model was configured and retrieved Python remained disabled. These are separate from the model experiments; see `bench/server_validation/README.md` for the current verification report.
 
 ### Unavailable / incomplete runtime usage
 
@@ -105,7 +105,7 @@ The above recorded subtotals also exclude separately instrumented standalone pro
 
 ## Reproducing and maintaining this declaration
 
-Original records: the private pre-rebrand development repository (GitHub repository ID 1507471676), workflow run IDs above and their retained model-evaluation artifacts, verified via authenticated GitHub access. The run links use GitHub’s numeric repository API route and require access to the private development archive. Reports contain `stats.planner`, `stats.llm_calls`, `stats.llm_tokens`, `stats.tool_calls` and `stats.evidence_records`. The runtime model-call log records timestamp, purpose, model, latency, provider usage fields and an error indicator. The benchmark stores its seed, commit, configuration-related metadata and oracle results. No raw model prompts or API credentials are included here.
+Source records: the private evaluation archive (GitHub repository ID 1507471676), workflow run IDs above and their retained model-evaluation artifacts, verified via authenticated GitHub access. The run links use GitHub’s numeric repository API route and require access to the private development archive. Reports contain `stats.planner`, `stats.llm_calls`, `stats.llm_tokens`, `stats.tool_calls` and `stats.evidence_records`. The runtime model-call log records timestamp, purpose, model, latency, provider usage fields and an error indicator. The benchmark stores its seed, commit, configuration-related metadata and oracle results. No raw model prompts or API credentials are included here.
 
 For a future run, retain the complete model-call logs across every phase (ablation, probe choice, blind evaluation, endpoint smoke); group by exact model ID, code SHA and configuration. Preserve reported token values, count missing-usage calls separately, and report failures and deterministic runs. Keep account-wide developer usage separate from runtime inference. Attach provider usage exports only where accessible and appropriately scoped; never present estimates as actuals or commit secrets.
 

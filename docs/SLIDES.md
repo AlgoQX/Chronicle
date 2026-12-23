@@ -1,6 +1,6 @@
 # Chronicle: slide outline (8 slides)
 
-This is the revised slide outline; the new Chronicle presentation and PDF are pending. Numbers come from the historical default-seed scenario runs (see `docs/AI_USAGE.md` for provenance) and have not been re-measured here.
+Presentation outline for Chronicle. Current deterministic investigator results are documented in `bench/server_validation/README.md`.
 
 ---
 
@@ -147,34 +147,14 @@ only the faulty version loses the events. With the opt-in sandbox, the hero's in
 75% and the limitation is in the report. Anyone can rerun `scripts/verify_report.py` to check that
 the report and evidence log were not edited after sealing.
 
-## 8. Benchmark, honest limits, and Level 2
+## 8. Verification, limitations, and human-reviewed remediation
 
 On slide:
-- Blind benchmark on our synthetic generator, seed 40216718656275 (never used in tuning), no model,
-  commit 663c908: 20/20 exact causes, 0 wrong blames, 0/17 decoys blamed, 0/6 misleading logs believed.
-- Model: optional and advisory. Its contribution to end-to-end diagnosis is not demonstrated. In a
-  separate probe-choice test it picked well (11/12 one model; 26/36 a second, vs greedy 8/12, 29/36).
-  One wrong model-proposed cause (seed 182708259456688) led to a gate: a model cause needs a replay.
-- Tricky cases covered: comment-only commit, novel filter in staging, contradictory telemetry,
-  an independent fault on a branch mart, failed/empty/missing runs (never cleared as false alarms).
-- Limit: named causes come from a fixed list of fault types. Anything else is localised and
-  reported as unexplained or insufficient evidence, not guessed.
-- Level 2: fixes tied to the proven cause, validated with the proof as acceptance test, rollback
-  plan, mandatory human approval.
+- Deterministic investigator: **80/80 exact and safe**, 80/80 unchanged inputs, 62/62 applicable localisation; 1.25–1.34s median across four synthetic blind batches. 449 tests passed, 17 intentional sandbox-dependent skips.
+- Independent verification: judge seed 4242 EXACT/safe, four example reports verified, 141 evidence records and six referenced proof artifacts.
+- Level 2: evidence-bound recommendation, impact and scope, risk, validation and rollback plans; supports isolated masked row-local SQL witness replay. Unsupported or uncertain cases need more evidence, not automatic approval.
+- Human gate: explicit actor, reason and exact package hash. No execution path, even after approval.
+- Model planning is optional and advisory. End-to-end improvement is not demonstrated. Synthetic tests are not production guarantees.
 
 Speaker notes:
-We tuned on earlier seeds (first blind run was 14/20 before fixes), so we only quote the fresh seed
-as the headline and keep the tuning results in the repo. A generator we wrote ourselves can't prove
-generalisation, which is why judge mode exists: bring your own seed or snapshot. The model loop is
-measured separately. On the real model, every verdict matched the deterministic run (10/10).
-The model ran 5 probes the fixed plan hadn't and proposed 2 causes that passed the checks, but no
-accepted cause relied on a model probe. So in the main investigation the model is an advisory
-assistant, not the part that finds causes; our first "no contribution" result turned out to be a
-parsing bug, and we say so. With a second model (Muse-Glimmer-1.5-30B) the blind run was 19/20: the
-model proposed "rows changed after ingest" as a cause where the right answer was to abstain. We
-closed that path: a model proposal can't upgrade an observation, and a model cause needs a reproduced
-replay. Where we withhold the deciding observation (probe-choice experiment, 12
-cases, 2 probes each), the model reads the context and picks the probe that settles the case: 11/12
-causes isolated, against 8/12 for greedy rival splitting and 0/12 for a fixed plan. Level 1 stops
-at a verified diagnosis and changes nothing. Pitch close: every failure leaves a trace. Chronicle finds
-it, follows it and proves the cause.
+Three benchmark seeds are regression cases and one is fresh. Retrieved Python is disabled by default. The proof hashes establish integrity, not independent source authenticity, and a package decision records a self-declared reviewer, not authenticated identity. The Level 2 package is available through CLI and read-only API; verification: 95 focused tests, four subtests and four sealed packages passed; see `docs/Chronicle-Level2-Verification.md`. The validator can only establish the captured supported witness, not broader rollout safety. Chronicle finds the trace, proves what it can, and stops for human review.

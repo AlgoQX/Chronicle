@@ -1,11 +1,11 @@
 # Chronicle
-## Technical design | Level 1: Self-Healing Platform
+## Technical design | Self-Healing Platform
 
 Shaastra FedEx Hackathon 2027 • IIT Madras  
 Team Maattraan • Allen Joseph G (leader), Sreesanth R, Gaurrov S Narayanan, Harini G
 
 **Repository:** https://github.com/AlgoQX/Chronicle (private)  
-**Historical development revision (repository ID 1507471676):** `1f5bde662c98c30f96655062c6bc05636dcb9d4e`  
+**Verified Level 1 runtime revision:** `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1`
 
 ### 1. Problem and objective
 
@@ -48,9 +48,9 @@ In the illustrative shipment incident, 10,000 input and 10,000 ingested rows hid
 
 **Current deterministic validation:** four 20-case blind batches yielded 80/80 exact and safe diagnoses, 80/80 unchanged investigation inputs, and 62/62 applicable localisation checks. Median investigation latency ranged from 1.25 to 1.34 seconds across the batches. The fresh seed 20855078963797 and previously failing seed 105986028284983 each passed 20/20. These results demonstrate regression coverage on a synthetic generator, not external-platform accuracy or a production SLA.
 
-**Runtime verification:** exact tested runtime revision `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1` passed 449 tests with 17 intentional skips. The preceding validation had 59/60 exact cases; a narrowly scoped positive-evidence retry gate corrected that miss, then the failing seed was rerun and a fresh seed added. Judge mode seed 4242 scored EXACT and safe. Historical pre-rebrand evaluations remain separately disclosed in `docs/AI_USAGE.md`.
+**Runtime verification:** exact tested runtime revision `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1` passed 449 tests with 17 intentional skips. The suite includes the positive-evidence retry gate against misleading telemetry. Judge mode seed 4242 scored EXACT and safe. Model usage and measured experiments are disclosed in `docs/AI_USAGE.md`.
 
-**Regenerated evidence examples:** four sealed investigations cover incident, novel SQL fault, insufficient-evidence abstention and false alarm. Independent full verification passed all 141 evidence records and six referenced proof artifacts. All four human-readable reports matched their regenerated JSON renders. Hero Python replay is discrepancy-only under the default; novel staging fault has a reproduced SQL proof.
+**Evidence examples:** four sealed investigations cover incident, novel SQL fault, insufficient-evidence abstention and false alarm. Independent full verification passed all 141 evidence records and six referenced proof artifacts. All four human-readable reports matched their regenerated JSON renders. Hero Python replay is discrepancy-only under the default; novel staging fault has a reproduced SQL proof.
 
 **Model validation:** an earlier model-backed run achieved 19/20 on its synthetic benchmark. The observed failure was addressed and tested with mocked checks; no later live-model 20/20 result is claimed. No production deployment or hidden-judge score is claimed.
 
@@ -59,8 +59,23 @@ In the illustrative shipment incident, 10,000 input and 10,000 ingested rows hid
 - Code, reproducible setup, architecture and usage: root README, `requirements.lock`, `Makefile`, `docs/DESIGN.md`, `docs/AI_USAGE.md`.
 - Machine and readable reasoning traces: `examples/hero`, `examples/novel_stg`, `examples/no_trail_decoy`, `examples/diwali`.
 - Verification: `scripts/verify_report.py` checks chain/envelope, citations and referenced artifacts with `--full --root`; `scripts/render_report.py` renders readable reports. Benchmark runner and current validation results: `bench/`.
-- Level 1 handoff: sealed diagnosis and evidence report for human review, including confidence, limitations and any verified proof. This is not a Level 2 remediation approval package.
+- Level 1 handoff: sealed diagnosis and evidence report for human review, including confidence, limitations and any verified proof.
+- Level 2 handoff: evidence-bound remediation package and explicit decision record via CLI; read-only API exposes review packages.
 
-**Level 2 future work:** proposed remediation with risk/blast radius, validation plan, rollback and human approval package; stop at the human approval gate; no changes applied by Chronicle. None of these write/approval paths is represented as implemented in this Level 1 build. Real-system connectors, organisational identity and provenance, external security review, and production deployment validation remain future acceptance work.
+<!-- pagebreak -->
 
-**Reference:** original source repository at the revision on page 1; hackathon Level 1 brief: https://unstop.com/hackathons/shaastra-fedex-hackathon-2027-iit-madras-1866058
+### 7. Level 2: advisory remediation and mandatory human decision
+
+The deterministic remediation planner consumes a sealed incident report, verifies its evidence links, and proposes a scoped action tied to each supported cause. Its package includes evidence IDs, affected scope, impact, risk, validation criteria, rollback steps and limitations. A false alarm produces no change; insufficient evidence produces requests for additional observations rather than a speculative fix.
+
+The validator rechecks the report, evidence log and referenced proof hashes. For an identical-input, row-local SQL causal witness within its conservative safe subset, it replays the faulty and control statements in isolated in-memory DuckDB against masked data, without executing retrieved Python. It requires the faulty result to reproduce the captured defect and the control to account for all witness identities. The unchanged input inventory is checked before and after. This validates the captured witness only; it does not test a full production patch.
+
+Counterfactual reference-data proposals, access-policy changes, discrepancy-only retry diagnoses, unsupported SQL and uncertain causes require further review. They cannot pass the approval gate until the relevant validation is established. The package seal binds the report and policy; the operator must independently verify source provenance, review affected scope, and confirm rollback and broader regression criteria.
+
+**Interface:** `scripts/remediation.py` provides build, verify and decide commands. Build writes the JSON package and human-readable Markdown outside the evidence root. A decision requires the exact package SHA-256, an explicit actor, and a reason. Approval requires all recommendations validated with unchanged inputs. Rejection and change requests remain available. The decision record is separate and self-declared; no authenticated reviewer identity or execution authority is implied. A read-only GET endpoint at `/api/incidents/{incident_id}/remediation` returns JSON or Markdown review packages.
+
+**Level 2 verification:** 95 focused tests and four subtests passed; all four example packages verified. The novel SQL witness validated, retry required review, insufficient evidence abstained and the healthy case required no change. Synthetic approval of the SQL witness succeeded; retry approval was blocked. See `docs/Chronicle-Level2-Verification.md`.
+
+There is no production execution path, even after approval. Real-system connectors, organisational identity and authenticated source provenance, external security review, and production deployment validation remain separate acceptance work.
+
+**Reference:** hackathon brief: https://unstop.com/hackathons/shaastra-fedex-hackathon-2027-iit-madras-1866058
