@@ -291,9 +291,12 @@
     state.selectedRun = run || "main";
     state.lastListKey = "";
     refreshList();
-    getJSON(incidentUrl(id, state.selectedRun)).then(function (r) {
-      state.report = r; renderReport(r, state.selectedRun);
+    var selectedRun = state.selectedRun;
+    getJSON(incidentUrl(id, selectedRun)).then(function (r) {
+      if (state.selected !== id || state.selectedRun !== selectedRun) return;
+      state.report = r; renderReport(r, selectedRun);
     }).catch(function (e) {
+      if (state.selected !== id || state.selectedRun !== selectedRun) return;
       var m = document.getElementById("main"); clear(m);
       m.appendChild(el("div", { class: "empty", text: "Could not load " + id + ": " + e.message }));
     });
@@ -445,6 +448,70 @@
     return t;
   }
 
+  function remediationPanel(r, run) {
+    var path = incidentUrl(r.incident_id, run, "/remediation");
+    var markdown = incidentUrl(r.incident_id, run, "/remediation?format=markdown");
+    var content = el("div", { "aria-live": "polite" });
+    var button = el("button", { type: "button", text: "Preview review package" });
+    button.addEventListener("click", function () {
+      button.disabled = true;
+      clear(content);
+      content.appendChild(el("p", { class: "muted", text: "Verifying the incident evidence and proof…" }));
+      fetch(path, { cache: "no-store" }).then(function (response) {
+        if (!response.ok) throw new Error(response.status === 422 ?
+          "An evidence or proof artifact could not be verified. No package is available." :
+          "The review package is unavailable.");
+        return response.json();
+      }).then(function (review) {
+        clear(content);
+        content.appendChild(el("p", {}, [
+          el("a", { href: path, download: "chronicle-remediation.json", text: "Download JSON" }),
+          " · ",
+          el("a", { href: markdown, download: "chronicle-remediation.md", text: "Download Markdown" })
+        ]));
+        var status = {
+          awaiting_human_review: "AWAITING HUMAN REVIEW",
+          no_change: "NO CHANGE PROPOSED",
+          insufficient_evidence: "INSUFFICIENT EVIDENCE"
+        };
+        content.appendChild(el("p", { class: "badge big insufficient_evidence", text: status[review.status] || "NOT READY" }));
+        var entries = {
+          proposed_action: "Proposed action", affected_scope: "Affected scope",
+          evidence_ids: "Exact evidence", risk: "Risk", impact: "Impact",
+          validation: "Validation status and checks", validation_plan: "Validation plan",
+          rollback_plan: "Rollback plan", limitations: "Limitations"
+        };
+        (review.recommendations || []).forEach(function (item) {
+          var block = el("article", { class: "card" }, [el("h4", { text: [item.id, item.category, item.stage].filter(Boolean).join(" · ") })]);
+          Object.keys(entries).forEach(function (key) {
+            var value = item[key];
+            if (value === undefined) return;
+            block.appendChild(el("div", { class: "label", text: entries[key] }));
+            if (key === "evidence_ids") block.appendChild(evChips(value, false));
+            else block.appendChild(el("pre", {
+              style: "white-space:pre-wrap;overflow-wrap:anywhere",
+              text: typeof value === "string" ? value : JSON.stringify(value, null, 2)
+            }));
+          });
+          content.appendChild(block);
+        });
+        (review.limitations || []).forEach(function (line) {
+          content.appendChild(el("p", { class: "small muted", text: line }));
+        });
+        content.appendChild(el("p", { class: "small mono", style: "overflow-wrap:anywhere",
+          text: "Package SHA-256: " + txt(review.sha256) }));
+      }).catch(function (error) {
+        clear(content);
+        content.appendChild(el("p", { class: "muted", text: error.message }));
+      }).finally(function () { button.disabled = false; });
+    });
+    return el("section", { class: "card", "aria-label": "Remediation approval package" }, [
+      el("h3", { text: "Level 2 · Remediation review" }),
+      el("p", { class: "muted", text: "Read-only proposal. Any proposed change requires human review. This page cannot approve or apply fixes." }),
+      button, content
+    ]);
+  }
+
   function renderReport(r, run) {
     var m = document.getElementById("main");
     clear(m);
@@ -496,6 +563,7 @@
 
     m.appendChild(el("h2", { text: "Evidence chain" }));
     m.appendChild(evidenceTable(r.evidence));
+    m.appendChild(remediationPanel(r, run));
 
     var s = r.stats || {};
     m.appendChild(el("div", { class: "stats", text:

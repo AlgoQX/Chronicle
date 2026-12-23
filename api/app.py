@@ -27,10 +27,10 @@ import traceback
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -244,6 +244,32 @@ def get_incident(
 ) -> dict[str, Any]:
     report, _, _ = _load_report(incident_id, run)
     return report
+
+
+@app.get("/api/incidents/{incident_id}/remediation", response_model=None)
+def get_remediation(
+    incident_id: str,
+    run: Optional[str] = Query(None, pattern=RUN_PARAM_PATTERN),
+    format: Literal["json", "markdown"] = "json",
+) -> JSONResponse | PlainTextResponse:
+    """Build a read-only review package for one incident in its selected runtime."""
+    from remediation.package import build, markdown
+
+    report, root, _ = _load_report(incident_id, run)
+    path = root / "reports" / f"{incident_id}.json"
+    if not isinstance(report, dict) or report.get("incident_id") != incident_id:
+        raise HTTPException(status_code=422, detail="incident evidence could not be verified")
+    if path.is_symlink() or path.parent.resolve() != path.parent:
+        raise HTTPException(status_code=422, detail="incident evidence could not be verified")
+    try:
+        package = build(path, root)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail="incident evidence could not be verified") from exc
+
+    headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+    if format == "markdown":
+        return PlainTextResponse(markdown(package), headers=headers)
+    return JSONResponse(package, headers=headers)
 
 
 @app.get("/api/incidents/{incident_id}/proof", response_class=PlainTextResponse)
