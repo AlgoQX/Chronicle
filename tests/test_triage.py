@@ -66,6 +66,29 @@ def test_t1_3_empty_batch_is_not_a_false_alarm(empty_batch):
     assert any(i["kind"] == "empty_batch" for i in r["operational"])
 
 
+@pytest.mark.parametrize("name", ["warehouse_query_latency", "volume_drop", "duplicate_events"])
+def test_unsupported_or_unverified_alert_not_cleared(diwali, name):
+    rt, original = diwali
+    alert = {**original["alert"], "name": name}
+    report = investigate(alert, runtime_root=rt.root, label=f"audit-{name}")
+    assert report["verdict"] == "insufficient_evidence"
+    assert any("independently verified" in g["gap"] for g in report["evidence_gaps"])
+
+def test_spoofed_high_volume_alert_not_cleared_on_normal_batch(diwali):
+    rt, original = diwali
+    from datetime import date, timedelta
+    normal = str(date.fromisoformat(original["alert"]["batch_date"]) - timedelta(days=1))
+    alert = {**original["alert"], "batch_date": normal, "name":"volume_anomaly"}
+    report = investigate(alert, runtime_root=rt.root, label="spoofed-volume")
+    assert report["verdict"] != "false_alarm"
+
+def test_invalid_alert_path_like_fields_rejected_before_filesystem(tmp_path):
+    alert = {"batch_date":"2026-12-20", "name":"volume_anomaly", "dataset":"fct_shipment_events"}
+    for malformed, label in [({**alert,"batch_date":"../../outside"}, "x"), (alert,"../../outside")]:
+        with pytest.raises(ValueError):
+            investigate(malformed, runtime_root=tmp_path, label=label)
+    assert not list(tmp_path.iterdir())
+
 def test_t1_4_missing_telemetry_blocks_a_false_alarm(diwali):
     rt, r = diwali
     run_log = rt.logs / "run-20261108-0030.jsonl"

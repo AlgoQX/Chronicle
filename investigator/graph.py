@@ -30,6 +30,7 @@ class State(TypedDict, total=False):
     lineage: list
     contracts_ev: str
     operational: list
+    volume: dict
     gaps: list
     domain: str
     severity: str
@@ -96,7 +97,17 @@ def operational(s: State) -> State:
     if ds and not s.get("lineage"):
         ops["gaps"].append({"gap": f"the alerting dataset {ds} is not covered by any event-id contract, so the alert "
                                    f"can't be checked or cleared", "evidence": s.get("contracts_ev")})
-    return {"operational": ops["issues"], "gaps": ops["gaps"]}
+    # Absence of a contract violation is not proof of arbitrary alert health.
+    if not s.get("findings") and not ops["issues"]:
+        valid_volume = (s["alert"].get("name") == "volume_anomaly" and
+                        ds in ("fct_shipment_events", "main.fct_shipment_events") and
+                        ops["volume"]["spike_verified"])
+        if not valid_volume:
+            ops["gaps"].append({
+                "gap": "No independently verified observation supports clearing this alert type or its threshold.",
+                "evidence": ops["volume"]["evidence"][0],
+            })
+    return {"operational": ops["issues"], "gaps": ops["gaps"], "volume": ops["volume"]}
 
 
 def route_after_localise(s: State) -> str:
@@ -144,12 +155,16 @@ def assess_false_alarm(s: State) -> State:
     evs = [s["recon"][c["name"]]["evidence"] for c in s["contracts"]]
     total = s["recon"][s["contracts"][0]["name"]]["upstream_rows"]
     hint = f" around {', '.join(h['name'] for h in hol)}" if hol else ""
+    vol = s["volume"]
+    volume_cites = " ".join(f"[{e}]" for e in vol["evidence"])
     summary = (f"False alarm. Every one of the {total} events in the {d} batch is accounted for at all "
                f"{len(evs)} stage boundaries {', '.join('[' + e + ']' for e in evs)}. "
-               f"The {a['name'].replace('_', ' ')} reflects real traffic{hint} [{hol_ev}], not data loss.")
+               f"The independently verified volume spike ({vol['landed']} versus trailing average "
+               f"{vol['trailing_average']:.0f}) {volume_cites}{hint} [{hol_ev}] does not show data loss. "
+               "The calendar is context, not proof of demand causality.")
     h = {"id": "FA-H1", "category": "festive_volume" if hol else "other", "stage": None,
-         "statement": f"The signal is genuine demand{hint}; no event-id contract is violated.",
-         "cites": evs + [hol_ev], "critic": [], "proof": {"reproduced": False, "sql": s["store"].get(evs[0]).query,
+         "statement": f"The observed volume spike{hint} exceeds its threshold; no event-id contract is violated.",
+         "cites": evs + [hol_ev] + vol["evidence"], "critic": [], "proof": {"reproduced": False, "sql": s["store"].get(evs[0]).query,
          "sql_result": s["store"].get(evs[0]).summary, "test_path": None, "command": None, "detail": "", "limitations": []}}
     ok, bad = s["store"].validate_citations(h["cites"])
     h["critic"] = [engine._check("asiddha", "pass" if not bad else "fail", f"{len(ok)} cited records verified", ok[0]),
@@ -220,14 +235,14 @@ def adaptive(s: State) -> State:
     llm, tb, store = s["llm"], s["tb"], s["store"]
     if not llm.enabled or not s["findings"]:
         return {"model_trace": [], "model_assessment": None}
-    rounds = int(os.environ.get("CHRONICLE_LLM_ROUNDS", "4"))
+    rounds = max(0, min(8, int(os.environ.get("CHRONICLE_LLM_ROUNDS", "4"))))
     baseline = {_sig(e.tool, e.args) for e in store.items.values()}
     trace, gaps, hyps = [], list(s.get("gaps") or []), s["hypotheses"]
     assessment = "no decision"
-    budget_s = float(os.environ.get("CHRONICLE_LLM_BUDGET_S", "120"))
-    t_start = time.time()
+    budget_s = llm._bounded_seconds("CHRONICLE_LLM_BUDGET_S", 120, 180)
+    llm.deadline = time.monotonic() + budget_s
     for r in range(rounds):
-        if time.time() - t_start > budget_s:
+        if time.monotonic() >= llm.deadline:
             assessment = "time budget reached"
             store.record("model_budget", {"budget_s": budget_s}, "", {"rounds_done": r},
                          f"model loop stopped after {r} round(s): {budget_s:.0f} s budget reached")
@@ -463,6 +478,7 @@ def report(s: State) -> State:
                                  "reason": h["reject_reason"], "critic": h["critic"], "source": h.get("source", "engine"),
                                  "confidence": h.get("confidence")} for h in rejected],
         "stats": {"tool_calls": s["tb"].calls, "llm_calls": llm.calls, "llm_tokens": llm.tokens,
+                  "llm_logical_calls": llm.logical_calls, "llm_transport_calls": llm.transport_calls, "llm_usage_missing_attempts": llm.usage_missing_attempts,
                   "latency_s": round(time.time() - s["t0"], 2), "planner": llm.name,
                   "evidence_records": len(store.items), "structured_output": llm.format_used,
                   "model_thinking_off": llm.thinking_off,
@@ -501,6 +517,23 @@ def build_graph():
 
 
 def investigate(alert: dict, runtime_root: Path, label: str = "adhoc") -> dict:
+    if not isinstance(alert, dict):
+        raise ValueError("invalid alert")
+    day = alert.get("batch_date")
+    if not isinstance(day, str) or re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) is None:
+        raise ValueError("invalid alert batch date")
+    dt.date.fromisoformat(day)
+    if not isinstance(label, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", label):
+        raise ValueError("invalid incident label")
+    name = alert.get("name")
+    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", name):
+        raise ValueError("invalid alert name")
+    dataset = alert.get("dataset")
+    if dataset is not None and (not isinstance(dataset, str) or not re.fullmatch(
+            r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?", dataset)):
+        raise ValueError("invalid alert dataset")
+    if len(json.dumps(alert, default=str)) > 65_536:
+        raise ValueError("alert exceeds size limit")
     graph = build_graph()
     # pseudonyms are consistent within this investigation only; set in the caller's context so every
     # node (LangGraph copies the context into its workers) uses the same scope

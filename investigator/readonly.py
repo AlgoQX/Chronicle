@@ -16,6 +16,9 @@ import duckdb
 def connect(snapshot_db: Path) -> duckdb.DuckDBPyConnection:
     return duckdb.connect(str(snapshot_db), read_only=True, config={
         "enable_external_access": "false",
+        "memory_limit": "512MB",
+        "threads": "2",
+        "max_temp_directory_size": "0B",
         "lock_configuration": "true",
         "autoinstall_known_extensions": "false",
         "autoload_known_extensions": "false",

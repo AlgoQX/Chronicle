@@ -113,3 +113,16 @@ For a future run, retain the complete model-call logs across every phase (ablati
 ## Final Chronicle evaluation after external-name and evidence-gate updates
 
 The final deterministic runtime snapshot `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1` produced 80/80 exact and safe synthetic cases across four seeds, including a new fresh seed and the previously failing misleading-retry case. All source snapshots remained unchanged and 62/62 applicable localisations were correct. These runs used **zero model calls and zero runtime model tokens**; the pre-correction 59/60 result is retained, not discarded. See [recorded server validation](../bench/server_validation/README.md) for exact seeds, report hashes and timing.
+
+## Level 2 runtime accounting change (candidate)
+
+The historical counters above remain historical: older builds counted logical chat calls
+and could omit compatibility HTTP fallbacks. The Level 2 transport now counts each HTTP
+attempt reservation in `stats.llm_calls` (with actual local transport starts separately counted in `stats.llm_transport_calls`) and logs independent status, reported tokens, format, temperature,
+max-token configuration, thinking mode and a hash of the exact masked request. It also
+records logical calls and attempts with incomplete usage. A separate durable
+pre-send attempt journal permits reconciliation of unresolved attempts after a process crash; these remain unknown. Missing usage is not zero
+and the request hash is not the raw prompt; prompt templates remain versioned in
+`investigator/llm.py`. A monotonic shared time budget bounds all compatibility attempts,
+including the narrative, and the transport enforces an overall per-attempt deadline.
+No live model calls were made for this offline hardening test.

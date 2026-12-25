@@ -194,13 +194,20 @@ def operational_checks(tb: Toolbox, batch_date: str, runs: list[dict], runs_ev: 
     if run is not None and not landed:
         issues.append({"kind": "empty_batch", "evidence": [land_ev],
                        "statement": f"The {batch_date} batch landed 0 events (manifest total: {manifest_total}) [{land_ev}]."})
-    if run is not None and landed and (alert or {}).get("name") == "volume_drop":
-        trailing = [r["rows_landed"] for r in runs if r["batch_date"] < batch_date]
-        avg = sum(trailing) / len(trailing) if trailing else 0
+    # Alert labels/observations are claims; independently verify the volume
+    # threshold from the source records copied into the snapshot.
+    alert_name = (alert or {}).get("name")
+    trailing = [r["rows_landed"] for r in runs if r["batch_date"] < batch_date
+                and type(r.get("rows_landed")) is int and r["rows_landed"] >= 0]
+    avg = sum(trailing) / len(trailing) if trailing else 0
+    volume = {"landed": landed, "trailing_average": avg, "evidence": [land_ev, runs_ev],
+              "spike_verified": bool(run and avg > 0 and manifest_total == landed and landed > 2.0 * avg),
+              "drop_verified": bool(run and avg > 0 and manifest_total == landed and landed < 0.2 * avg)}
+    if alert_name == "volume_drop" and volume["drop_verified"]:
         issues.append({"kind": "volume_drop", "evidence": [land_ev, runs_ev],
                        "statement": (f"The source delivered {landed} events for {batch_date} against a recent average of "
-                                     f"{avg:.0f} [{land_ev}] [{runs_ev}]. Every delivered event is accounted for, so the "
-                                     f"shortfall is upstream of the pipeline, not a false alarm.")})
+                                     f"{avg:.0f} [{land_ev}] [{runs_ev}]. The independently verified shortfall "
+                                     f"is upstream of the pipeline, not a false alarm.")})
     # the source's own control total must agree with what actually landed, and with what the run recorded
     if manifest_total is not None and landed is not None and landed and manifest_total != landed:
         issues.append({"kind": "source_count_mismatch", "evidence": [land_ev],
@@ -233,7 +240,7 @@ def operational_checks(tb: Toolbox, batch_date: str, runs: list[dict], runs_ev: 
         gaps.append({"gap": "no fully reconciled run in the previous 7 days to compare against", "evidence": runs_ev})
     if manifest_total is None:
         gaps.append({"gap": f"no landing manifest for {batch_date}", "evidence": land_ev})
-    return {"issues": issues, "gaps": gaps}
+    return {"issues": issues, "gaps": gaps, "volume": volume}
 
 
 # --------------------------------------------------------------------------- correlate

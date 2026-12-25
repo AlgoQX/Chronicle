@@ -176,3 +176,29 @@ def test_sql_tool_select_recorded(toolbox):
 def test_git_show_rejects_bad_paths(toolbox, path):
     with pytest.raises(ToolError):
         toolbox.call("git_show", sha="HEAD", path=path)
+
+def test_git_revision_arguments_cannot_write_or_act_as_options(toolbox, tmp_path):
+    target = tmp_path / "must-not-exist"
+    for tool, args in [
+        ("git_changes", {"since": f"--output={target}", "until": "0"*40, "paths": None}),
+        ("git_show", {"sha": f"--output={target}", "path": "ingest.py"}),
+        ("contracts", {"sha": f"--output={target}"})
+    ]:
+        with pytest.raises(ToolError):
+            toolbox.call(tool, **args)
+    assert not list(tmp_path.iterdir())
+    # Canonical full revisions are still usable.
+    sha = toolbox._git("rev-parse", "HEAD").strip()
+    _, data = toolbox.call("git_show", sha=sha, path="config.yaml")
+    assert data["content"]
+    with pytest.raises(ToolError):
+        toolbox.call("git_changes", since=sha, until=sha, paths=[":(glob)*"])
+
+def test_sql_time_budget_interrupts_and_connection_reusable(toolbox, monkeypatch):
+    from investigator import tools
+    monkeypatch.setattr(tools, "SQL_TIMEOUT_S", 0.05)
+    with pytest.raises(ToolError, match="time budget"):
+        toolbox.call("sql", query="select sum(sin(i)) from range(1000000000) t(i)")
+    monkeypatch.setattr(tools, "SQL_TIMEOUT_S", 5.0)
+    _, rows = toolbox.call("sql", query="select 1 as n")
+    assert rows == [{"n":1}]

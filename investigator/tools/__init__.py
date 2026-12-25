@@ -9,6 +9,8 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import os
+import threading
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -19,7 +21,9 @@ from .. import readonly
 from ..evidence import EvidenceStore
 from .. import whynot
 
-GIT_ALLOWED = {"log", "show", "diff", "rev-parse", "rev-list"}
+GIT_ALLOWED = {"log", "show", "rev-parse", "cat-file"}
+SQL_TIMEOUT_S = 5.0
+MAX_GIT_BLOB_BYTES = 512_000
 TS_EXPR = "cast(replace(replace(cast({col} as varchar), 'T', ' '), 'Z', '') as timestamp)"
 
 # name -> description shown to the planner model
@@ -29,8 +33,8 @@ TOOLS = {
     "profile": "Characterise missing/duplicated events at a boundary (offsets, time, region, ref keys). args: {boundary, batch_date}",
     "runs": "Pipeline run metadata (git sha, config version, retries, rows) for recent batches. args: {batch_date, lookback_days}",
     "logs": "Search run logs. args: {run_id, events (optional list), levels (optional list)}",
-    "git_changes": "Commits and diffs between two shas, optionally limited to paths. args: {since, until, paths}",
-    "git_show": "A file at a given commit. args: {sha, path}",
+    "git_changes": "Commits and diffs between two full 40-character hexadecimal commit SHAs, optionally limited to paths. args: {since, until, paths}",
+    "git_show": "A literal file at a full 40-character hexadecimal commit SHA. args: {sha, path}",
     "iam_audit": "IAM policy changes in a time window. args: {start, end}",
     "refdata_versions": "Reference data load history. args: {}",
     "holidays": "Holiday calendar around a date. args: {batch_date}",
@@ -85,17 +89,47 @@ class Toolbox:
         cols = [d[0] for d in cur.description]
         return [dict(zip(cols, row)) for row in cur.fetchall()]
 
+    @staticmethod
+    def _sha(sha: str) -> str:
+        if not isinstance(sha, str) or re.fullmatch(r"[0-9a-f]{40}", sha) is None:
+            raise ToolError("expected a full hexadecimal commit SHA")
+        return sha
+
+    @staticmethod
+    def _path(path: str) -> str:
+        if not isinstance(path, str) or len(path) > 300 or not re.fullmatch(
+            r"[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*", path
+        ) or any(part in (".", "..", ".git") for part in path.split("/")):
+            raise ToolError("bad literal repository path")
+        return path
+
     def _git(self, *args: str) -> str:
         if not args or args[0] not in GIT_ALLOWED:
             raise ToolError(f"git {args[:1]} not allowed")
-        out = subprocess.run(["git", "-C", str(self.repo), "--no-pager", *args],
-                             capture_output=True, text=True, timeout=20)
+        # No inherited Git overrides or global config. Revisions and paths
+        # are validated before reaching the dispatcher; no pathspec magic.
+        env = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C",
+               "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+               "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0",
+               "GIT_NO_REPLACE_OBJECTS": "1"}
+        safe_args = list(args)
+        if args[0] in ("show", "log"):
+            safe_args[1:1] = ["--no-ext-diff", "--no-textconv"]
+        out = subprocess.run(["git", "-C", str(self.repo), "--no-pager", "--literal-pathspecs",
+                              "-c", "core.fsmonitor=false", "-c", f"core.hooksPath={os.devnull}", *safe_args],
+                             capture_output=True, text=True, timeout=20, env=env)
         if out.returncode != 0:
-            raise ToolError(out.stderr.strip())
+            raise ToolError("git evidence unavailable")
         return out.stdout
 
+    def _require_commit(self, sha: str) -> str:
+        sha = self._sha(sha)
+        if self._git("cat-file", "-t", sha).strip() != "commit":
+            raise ToolError("expected a retrieved Git commit")
+        return sha
+
     def git_parent(self, sha: str) -> str:
-        return self._git("rev-parse", f"{sha}^").strip()
+        return self._sha(self._git("rev-parse", f"{self._require_commit(sha)}^").strip())
 
     # ---------------- contracts ----------------
     @staticmethod
@@ -105,7 +139,7 @@ class Toolbox:
     def contracts(self, sha: str | None = None) -> list[dict]:
         """Event-id contracts as a DAG, read from the pipeline repo at `sha` (the failing run's commit),
         so lineage is pinned to the code that actually ran. Returned in topological order."""
-        sha = sha or self._contracts_sha or self._git("rev-parse", "HEAD").strip()
+        sha = self._require_commit(sha or self._contracts_sha or self._git("rev-parse", "HEAD").strip())
         if self._contracts is not None and self._contracts_sha == sha:
             return self._contracts
         cfg = yaml.safe_load(self._git("show", f"{sha}:config.yaml"))
@@ -442,14 +476,22 @@ from {self._src(b)} u where u.batch_date = $d group by 1 order by 1"""
         return sql, {"lines": rows, "log_lines_total": found}, s
 
     def _t_git_changes(self, since: str, until: str, paths: list[str] | None = None):
+        since, until = self._require_commit(since), self._require_commit(until)
+        if paths is not None:
+            if not isinstance(paths, list) or len(paths) > 32:
+                raise ToolError("invalid repository paths")
+            paths = [self._path(path) for path in paths]
         rng = f"{since}..{until}" if since != until else until + "^!"
         if since == until:
             return f"git log {since}..{until}", {"commits": []}, "no commits between the two runs"
-        args = ["log", "--format=%H%x1f%an%x1f%aI%x1f%s", rng]
+        args = ["log", "--max-count=201", "--format=%H%x1f%an%x1f%aI%x1f%s", rng]
         if paths:
             args += ["--", *paths]
         commits = []
-        for line in self._git(*args).splitlines():
+        lines = self._git(*args).splitlines()
+        if len(lines) > 200:
+            raise ToolError("commit window exceeds evidence limit")
+        for line in lines:
             sha, author, date, subject = line.split("\x1f")
             diff_args = ["show", "--format=", "--unified=3", sha] + (["--", *paths] if paths else [])
             diff = self._git(*diff_args)
@@ -461,9 +503,14 @@ from {self._src(b)} u where u.batch_date = $d group by 1 order by 1"""
         return "git " + " ".join(args), {"commits": commits}, s
 
     def _t_git_show(self, sha: str, path: str):
-        if ".." in path or path.startswith("/"):
-            raise ToolError("bad path")
-        text = self._git("show", f"{sha}:{path}")
+        sha, path = self._require_commit(sha), self._path(path)
+        spec = f"{sha}:{path}"
+        if self._git("cat-file", "-t", spec).strip() != "blob":
+            raise ToolError("expected a repository file")
+        size = int(self._git("cat-file", "-s", spec).strip())
+        if size > MAX_GIT_BLOB_BYTES:
+            raise ToolError("Git blob exceeds evidence limit")
+        text = self._git("show", spec)
         return f"git show {sha}:{path}", {"sha": sha, "path": path, "content": text}, f"{path} at {sha[:8]} ({len(text)} bytes)"
 
     def _t_iam_audit(self, start: str, end: str):
@@ -511,8 +558,31 @@ from {self._src(b)} u where u.batch_date = $d group by 1 order by 1"""
         return "sha256 of proof artifacts", hashes, f"{len(hashes)} proof artifact(s) hashed for {incident}"
 
     def _t_sql(self, query: str):
-        if not re.match(r"^\s*(select|with)\b", query, re.I):
-            raise ToolError("only SELECT/WITH queries are accepted (and the connection is read-only anyway)")
-        rows = self._q(f"select * from ({query}) limit 50")
+        if not isinstance(query, str) or len(query) > 20_000 or not re.match(r"^\s*(select|with)\b", query, re.I):
+            raise ToolError("only bounded SELECT/WITH queries are accepted")
+        # A result row limit alone cannot protect aggregate/cartesian/recursive
+        # queries. DuckDB interruption bounds execution; join before reuse.
+        expired = threading.Event()
+        def interrupt():
+            expired.set()
+            self.con.interrupt()
+        timer = threading.Timer(SQL_TIMEOUT_S, interrupt)
+        timer.daemon = True
+        timer.start()
+        try:
+            rows = self._q(f"select * from ({query}) limit 50")
+            if expired.is_set():
+                raise ToolError("SQL evidence query exceeded time budget")
+        except Exception:
+            if expired.is_set():
+                raise ToolError("SQL evidence query exceeded time budget") from None
+            raise
+        finally:
+            timer.cancel()
+            timer.join()
         rows = [{k: (v if isinstance(v, (int, float, str, type(None), bool)) else str(v)) for k, v in r.items()} for r in rows]
+        if any(len(row) > 64 or any(isinstance(v,str) and len(v)>8_000 for v in row.values()) for row in rows):
+            raise ToolError("SQL evidence result exceeds value limit")
+        if len(json.dumps(rows, default=str, ensure_ascii=False)) > 512_000:
+            raise ToolError("SQL evidence result exceeds size limit")
         return query, rows, f"{len(rows)} row(s)"
