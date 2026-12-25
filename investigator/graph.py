@@ -264,7 +264,7 @@ def adaptive(s: State) -> State:
                 sig = _sig(act["tool"], args)
                 if any(_sig(e.tool, e.args) == sig for e in store.items.values()):
                     raise ToolError("repeat of a call already made")
-                ev_id, _ = tb.call(act["tool"], **args)
+                ev_id, _ = tb.call(act["tool"], _model_probe=True, **args)
                 entry.update(tool=act["tool"], args=args, evidence=ev_id, tests=act.get("hypothesis", ""),
                              expect_if_true=act.get("expect_if_true", "")[:200], novel=sig not in baseline,
                              outcome=store.get(ev_id).summary[:160])

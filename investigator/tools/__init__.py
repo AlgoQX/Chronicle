@@ -67,12 +67,12 @@ class Toolbox:
         self.con.close()
 
     # ---------------- dispatch ----------------
-    def call(self, tool: str, **args) -> tuple[str, Any]:
+    def call(self, tool: str, *, _model_probe: bool = False, **args) -> tuple[str, Any]:
         if tool not in TOOLS and tool not in INTERNAL_TOOLS:
             raise ToolError(f"tool {tool!r} is not on the allowlist")
         self.calls += 1
         fn = getattr(self, f"_t_{tool}")
-        query, result, summary = fn(**args)
+        query, result, summary = (fn(_bound_values=True, **args) if _model_probe and tool == "sql" else fn(**args))
         ev = self.store.record(tool, args, query, result, summary)
         return ev.id, ev.result
 
@@ -581,7 +581,7 @@ from {self._src(b)} u where u.batch_date = $d group by 1 order by 1"""
     def _t_artifact_hashes(self, incident: str, hashes: dict):
         return "sha256 of proof artifacts", hashes, f"{len(hashes)} proof artifact(s) hashed for {incident}"
 
-    def _t_sql(self, query: str):
+    def _t_sql(self, query: str, *, _bound_values: bool = False):
         if not isinstance(query, str) or len(query) > 20_000 or not re.match(r"^\s*(select|with)\b", query, re.I):
             raise ToolError("only bounded SELECT/WITH queries are accepted")
         # A result row limit alone cannot protect aggregate/cartesian/recursive
@@ -605,8 +605,8 @@ from {self._src(b)} u where u.batch_date = $d group by 1 order by 1"""
             timer.cancel()
             timer.join()
         rows = [{k: (v if isinstance(v, (int, float, str, type(None), bool)) else str(v)) for k, v in r.items()} for r in rows]
-        if any(len(row) > 64 or any(isinstance(v,str) and len(v)>8_000 for v in row.values()) for row in rows):
+        if _bound_values and any(len(row) > 64 or any(isinstance(v,str) and len(v)>8_000 for v in row.values()) for row in rows):
             raise ToolError("SQL evidence result exceeds value limit")
-        if len(json.dumps(rows, default=str, ensure_ascii=False)) > 512_000:
+        if _bound_values and len(json.dumps(rows, default=str, ensure_ascii=False)) > 512_000:
             raise ToolError("SQL evidence result exceeds size limit")
         return query, rows, f"{len(rows)} row(s)"

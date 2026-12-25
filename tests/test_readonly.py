@@ -202,3 +202,10 @@ def test_sql_time_budget_interrupts_and_connection_reusable(toolbox, monkeypatch
     monkeypatch.setattr(tools, "SQL_TIMEOUT_S", 5.0)
     _, rows = toolbox.call("sql", query="select 1 as n")
     assert rows == [{"n":1}]
+
+def test_model_result_cap_does_not_break_internal_proof(toolbox):
+    query = "select repeat('a', 9000) as witness"
+    with pytest.raises(ToolError, match="value limit"):
+        toolbox.call("sql", _model_probe=True, query=query)
+    _, rows = toolbox.call("sql", query=query)
+    assert len(rows[0]["witness"]) == 9000
