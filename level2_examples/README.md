@@ -1,6 +1,6 @@
 # Chronicle remediation review examples
 
-These four packages were derived from the sealed Chronicle evidence bundles using the Level 2 package builder. No production change or actual human approval has occurred.
+These four retained example packages were derived from the sealed Chronicle evidence bundles using the Level 2 package builder. No production change or actual human approval has occurred. The final integrated release needs regenerated packages against its own report artifacts and policy; use `make demo` for a new reproducible review.
 
 | Scenario | Package status | Validation | Decision boundary |
 |---|---|---|---|

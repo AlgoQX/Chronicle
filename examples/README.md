@@ -1,6 +1,12 @@
 # Chronicle Level 1 example reports
 
-These are four newly generated sealed investigations of the synthetic platform, using the renamed runtime evaluation snapshot `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1`, seed 1, deterministic planner, and retrieved Python execution disabled. The temporary evaluation snapshot identifies the exact tested code before adding generated reports; the final release contains identical runtime code. No source platform was mutated by investigation.
+These are four retained sealed investigations from the earlier synthetic Level 1 evaluation,
+using the archived runtime evaluation snapshot `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1`, seed 1,
+deterministic planner, and retrieved Python execution disabled. That historical evaluation SHA belongs
+to the development archive and is not a checkout target in the published repository. The bundled
+reports can be verified offline against their own evidence and proof files. Re-generated scenarios
+on newer commits need not be byte-identical (pipeline commit IDs and timestamps can differ).
+No source platform was mutated in the retained investigations.
 
 Each scenario contains:
 - `reports/<incident>.json`: sealed verdict, findings, hypotheses, evidence references, proof information, and envelope.
@@ -20,8 +26,11 @@ Full offline verification passed all four reports, 141 evidence records and six 
 Reproduce on the synthetic platform (use a separate runtime directory per scenario):
 
 ```bash
-CHRONICLE_RUNTIME=/tmp/chronicle-hero python scripts/run_scenario.py hero 1
+make demo SCENARIO=hero SEED=1
 python scripts/verify_report.py examples/hero/reports/INC-20261220-hero.json --full --root examples/hero
 ```
 
-Level 1 supplies diagnosis and evidence for human review. Level 2 remediation recommendations and approval packages are future work; Chronicle never applies a fix. Fan-out and pending-state handling are not implemented in Level 1.
+Level 1 supplies diagnosis and evidence for human review. Level 2 now supplies verified
+remediation recommendations and advisory approval packages; see [the retained packages](../level2_examples/)
+and [the live reproduction commands](../docs/LEVEL2-DEMO.md). Chronicle stops at the
+human gate and never applies a fix. Fan-out and pending-state handling are not implemented in Level 1.

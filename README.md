@@ -46,8 +46,9 @@ does not use them and the reconciliation query does not yet handle them.
 ## Quick start
 
 ```bash
-make setup     # creates .venv and installs requirements.txt
-make demo      # builds the platform, injects the hero fault, investigates, prints the verdict
+make setup                         # creates .venv and installs requirements.lock
+make demo                          # hero: diagnosis, verified Level 2 package, human gate
+make demo SCENARIO=novel_stg       # reproducible SQL witness + human review
 ```
 
 Other targets:
@@ -62,13 +63,19 @@ make bench     # random unseen fault combinations, writes bench/RESULTS_latest.m
 Manual equivalent of `make setup && make demo`:
 
 ```bash
-python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
-python scripts/run_scenario.py hero
+python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.lock
+python scripts/level2_demo.py --scenario hero --seed 1
 ```
 
 `python scripts/run_scenario.py <scenario> [seed]` runs any scenario below. Runtime state (pipeline
 git repo, landing zone, warehouse, snapshots, reports, proofs) goes to `runtime/`, or to the
-directory in `CHRONICLE_RUNTIME`.
+directory in `CHRONICLE_RUNTIME`. That lower-level scenario runner remains useful for fixture generation and
+Level 1 debugging. The recommended `make demo` instead creates a fresh, private run directory under
+`runtime/level2-demos/`, with separate `platform/` and `review/` directories; reruns do not overwrite an earlier
+platform. It disables model calls and retrieved Python, checks the input inventory, and builds and re-verifies
+`review/package.json` and `review/review.md`. The `demo_summary.json` records the actual measured report
+and package hashes, evidence-use statistics and validation results. No decision is recorded or change applied.
+See [Level 2 live demonstration and reproduction](docs/LEVEL2-DEMO.md).
 
 ## Judge mode
 
@@ -88,9 +95,13 @@ repo's committed tree plus every uncommitted or untracked file's content) in a r
 `investigate` never opens `sealed/`, checks the inputs digest first and refuses to run twice. `reveal`
 rebuilds nothing and reads the truth only from `sealed/`: it exits 2 if the report file, its evidence
 log, chain and envelope, any proof artifact, the sealed oracle or the platform inputs differ from what
-was recorded, and exits 0 with the score otherwise, right or wrong. `snapshot` refuses a tree with
+was recorded, and exits 0 with the Level 1 oracle score otherwise, right or wrong. New investigate runs also
+verify a sealed Level 2 proposal in a sibling `review/` directory; `reveal` re-verifies its JSON,
+Markdown and recorded seal before scoring the Level 1 diagnosis. This does not establish the accuracy
+of remediation on hidden cases. `snapshot` refuses a tree with
 symlinks, investigates a private copy and checks that the judge's runtime is byte-identical
-afterwards. The sealed folder is protected by file mode and separate processes under the same OS
+afterwards, and produces the same Level 2 review when an alert is present. Without an alert,
+there is no incident or proposal. The sealed folder is protected by file mode and separate processes under the same OS
 user, which is not an OS-enforced boundary; a judge who needs one should run `investigate` as a
 different user. The output lists every boundary that broke (and which
 one broke first on the alert's lineage), each accepted explanation with its checks, evidence ids and
@@ -105,19 +116,19 @@ bounded read, sha256 equal to the one recorded in the cited evidence record).
 Each scenario builds a fresh platform, runs three healthy daily batches, injects its fault (or none)
 into the fourth batch, lets the independent monitor raise its alert, and hands Chronicle only the alert.
 Ground truth is written for the benchmark and never shown to the investigator. The numbers below come
-from the reports of the default seed.
+from historical synthetic reports of the default seed, not a new integrated-release run; check current sealed output for the exact commit and metrics.
 
 | Scenario | What is injected | What Chronicle concludes |
 |---|---|---|
 | `hero` | A refactor of the ingest retry path replays the last committed chunk instead of the failed one. 10,000 events in, 10,000 rows out. | Incident. First violated contract at ingest: 300 events lost, 300 duplicated. Cause `retry_replay_bug`, the retry refactor commit (its sha differs per build). By default 75% with the proof marked discrepancy-only, because retrieved Python is not executed; with `CHRONICLE_PYTHON_REPLAY=sandbox` it is reproduced by a sandboxed test and scores 88%. Rivals `transient_network` and `source_under_delivery` rejected. |
-| `timezone` | A dbt change partitions `fct_shipment_events` by the UTC date instead of the IST date. | Incident. 290 events lost at `fct_shipment_events`, all of them between 00:00 and 05:30 IST. Cause `tz_partition`, commit `8b67d570`, 88%, reproduced. |
+| `timezone` | A dbt change partitions `fct_shipment_events` by the UTC date instead of the IST date. | Incident. 290 events lost at `fct_shipment_events`, all of them between 00:00 and 05:30 IST. Cause `tz_partition`, evidenced commit (SHA varies per build), 88%, reproduced. |
 | `new_pins` | Newly allotted PIN codes that the reference table does not know yet. No code change. | Incident. 98 events lost at `int_shipment_events_valid`: the inner join on the PIN table drops them instead of rejecting them. Cause `unknown_pin_dropped`, 88%, reproduced. |
-| `permission` | A Terraform "least privilege" change removes the ingestion account's read grant on one landing region. | Incident. 2,181 events lost at ingest, exactly the east region. Cause `permission_revoked`, commit `382275e3`, 75%. Not reproducible: the report states that IAM state can't be replayed read-only in a sandbox, so the cause rests on change correlation. |
+| `permission` | A Terraform "least privilege" change removes the ingestion account's read grant on one landing region. | Incident. 2,181 events lost at ingest, exactly the east region. Cause `permission_revoked`, evidenced commit (SHA varies per build), 75%. Not reproducible: the report states that IAM state can't be replayed read-only in a sandbox, so the cause rests on change correlation. |
 | `diwali` | A Diwali traffic spike (26,000 events, 2.6x the trailing average) trips the volume alert. | False alarm. All 26,000 events are accounted for at all 4 boundaries; the holiday calendar shows Diwali on the batch date. |
 | `no_trail` | Rows deleted out of band after ingest, and the run log is lost. | Insufficient evidence. 366 events lost at ingest. `source_under_delivery` is contradicted by the landing totals, and the change in row count after the run can't establish a cause on its own (capped at 40%), so Chronicle reports that the cause could not be established instead of guessing. |
 | `novel_stg` | A commit filters COD events out of the staging model. No named cause covers this mechanism. | Incident at `stg_shipment_events`, generic `code_change` blamed on the exact commit, reproduced by replaying the faulty and previous model on the same rows. |
 | `cod_branch` | A commit to the second mart `fct_cod_collections` drops some COD events; `fct_shipment_events` is fine. | Incident on the branch, found by walking the contract DAG from the alerting dataset; exact commit, reproduced. |
-| `decoy_telemetry` | The hero retry bug plus a comment-only commit and a lying AccessDenied log line. | Retry bug found and reproduced; the comment-only commit is rejected as behaviour-neutral; no permission cause from the fake log line. |
+| `decoy_telemetry` | The hero retry bug plus a comment-only commit and a lying AccessDenied log line. | Retry bug located; discrepancy-only with retrieved Python disabled. The comment-only commit is rejected as behaviour-neutral; no permission cause from the fake log line. |
 | `no_trail_decoy` | The no-trail loss plus a comment-only commit to `ingest.py`. | Insufficient evidence; the comment-only commit is considered and rejected. |
 | `dbt_failure` / `missing_run` / `empty_batch` | A broken dbt run, a batch that never ran, a batch with no events. | Never cleared: operational incident with the dbt error and the commit that introduced it; insufficient evidence with the missing run as a gap; source incident. |
 | `random` | A seeded random draw: a false alarm, a no-trail loss, or one or two of the four cause faults together. | Scored against hidden ground truth by the benchmark. |
@@ -326,10 +337,10 @@ Two benchmarks, both scored against ground truth the investigator never sees:
   faults with mechanisms no named cause covers, comment-only decoy commits in the same and other
   files, lying log lines, an independent branch fault, operational failures and genuine false
   alarms. The oracle checks the exact cause identity (commit sha, region or stage), not category
-  keywords. See [current benchmark reports](bench/server_validation/README.md).
+  keywords. See [historical benchmark reports](bench/server_validation/README.md).
 - `bench/run_benchmark.py` is the scenario generator, kept as a regression check.
 
-The current deterministic investigator evaluation covers 80 blind cases across four 20-case seeds: **80/80 exact and safe, 80/80 unchanged inputs, 62/62 applicable first-stage localisations**, and median investigation latencies of 1.25–1.34 seconds. The suite passed 449 tests with 17 intentional sandbox-dependent skips. Judge seed 4242 scored EXACT/safe. Four verified examples contain 141 evidence records and six referenced proof artifacts. These metrics apply to the verified Level 1 runtime revision, with model calls disabled. See [verification report and hashes](bench/server_validation/README.md).
+A historical deterministic investigator evaluation covers 80 blind cases across four 20-case seeds: **80/80 exact and safe, 80/80 unchanged inputs, 62/62 applicable first-stage localisations**, and median investigation latencies of 1.25–1.34 seconds. The suite passed 449 tests with 17 intentional sandbox-dependent skips. Judge seed 4242 scored EXACT/safe. Four verified examples contain 141 evidence records and six referenced proof artifacts. These retained metrics apply only to that historical Level 1 runtime snapshot, with model calls disabled; they are not a new measurement of the Level 2 release. See [verification report and hashes](bench/server_validation/README.md).
 
 These are synthetic tests, not a production accuracy or latency guarantee. Three seeds are regression cases and one is fresh; a generator written by the team does not establish cross-platform generalisation. Model contribution to end-to-end diagnosis is not demonstrated; the deterministic engine makes decisions and the optional model is advisory. The measured model experiments and limitations are in [AI usage](docs/AI_USAGE.md). Permission changes cannot be replayed read-only; unsupported mechanisms remain leads or abstentions, not fabricated conclusions.
 
@@ -344,10 +355,12 @@ investigator/      Chronicle: graph.py (workflow), engine.py (reconcile, localis
                    masking.py, tools/
 remediation/       evidence-bound planner, validation, sealed package and human decision
 api/               FastAPI app and the one-page UI
-scripts/           run_scenario.py
+scripts/           level2_demo.py, level2_handoff.py, judge.py, remediation.py,
+                   run_scenario.py, investigate_latest.py, verify_report.py, render_report.py
 bench/             benchmark runner and results
 tests/             read-only, isolation, evidence, masking, hero and API tests
-docs/              DESIGN.md, SLIDES.md, AI_USAGE.md
+docs/              LEVEL2-DEMO.md, technical design PDF/Markdown, verification, manifest,
+                   DESIGN.md, SLIDES.md, AI_USAGE.md
 ```
 
 ## Level 2: evidence-bound remediation review
@@ -365,7 +378,7 @@ python scripts/remediation.py --root examples/novel_stg decide /tmp/chronicle-re
 
 Output directories must be new and outside the source proof root. Use `reject` or `request_changes` instead of approval if validation is insufficient. The read-only API `GET /api/incidents/{incident_id}/remediation?format=json` (or `?format=markdown`) builds a package for the selected runtime (`run` query parameter when needed); there is no API execution or approval endpoint. Files and API responses are advisory artifacts, not authorisation to edit production infrastructure.
 
-Level 2 verification: **95 focused tests and 4 subtests passed; all four example packages verified**. The novel SQL witness validated, the retry proposal required review, the uncertain incident abstained, and the healthy case required no change. Synthetic approval of the SQL witness succeeded; the retry approval was blocked. See [Level 2 verification](docs/Chronicle-Level2-Verification.md).
+Historical Level 2 verification: **95 focused tests and 4 subtests passed; all four example packages verified** at the documented implementation snapshot. Re-run the current tests and examples before claiming release-level verification. The novel SQL witness validated, the retry proposal required review, the uncertain incident abstained, and the healthy case required no change. Synthetic approval of the SQL witness succeeded; the retry approval was blocked. See [Level 2 verification](docs/Chronicle-Level2-Verification.md).
 
 ## Team
 
@@ -381,7 +394,8 @@ Team Maattraan owns the project direction, design choices, acceptance criteria a
 
 ## Submission materials
 
-- [Technical design (PDF, 4 pages)](docs/Chronicle-Technical-Design.pdf) and [editable Markdown](docs/Chronicle-Technical-Design.md).
+- [Technical design (previous PDF, 4 pages)](docs/Chronicle-Technical-Design.pdf) and [editable Markdown](docs/Chronicle-Technical-Design.md); regenerate the PDF against the final integrated release.
+- [Live demo, judge snapshot mode and reproducibility](docs/LEVEL2-DEMO.md).
 - [Submission checklist and scope](docs/Chronicle-Submission-Manifest.md).
 - [AI usage declaration with measured runtime tokens](docs/AI_USAGE.md).
 - [Independent server benchmark reports with hashes](bench/server_validation/README.md).

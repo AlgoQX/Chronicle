@@ -2,7 +2,7 @@
 
 ## Scope and development disclosure
 
-Chronicle is Team Maattraan’s Level 1 engineering project for the Shaastra FedEx Hackathon 2027. The team selected the problem, defined the identity-based accounting approach, established the technical scope and acceptance criteria, directed implementation, reviewed results, and made the release and submission decisions. AI tools supported implementation, documentation, test execution and review under the team’s direction; their use is disclosed here for transparency. The project’s ownership and engineering accountability remain with Team Maattraan.
+Chronicle is Team Maattraan’s Level 1/2 engineering project for the Shaastra FedEx Hackathon 2027. The team selected the problem, defined the identity-based accounting approach, established the technical scope and acceptance criteria, directed implementation, reviewed results, and made the release and submission decisions. AI tools supported implementation, documentation, test execution and review under the team’s direction; their use is disclosed here for transparency. The project’s ownership and engineering accountability remain with Team Maattraan.
 
 - **Claude (Anthropic):** planning, implementation, documentation and iteration under team direction. Original Git commit trailers identify Claude Opus 5.5 on certain commits; this does not establish that every development interaction used that model.
 - **ChatGPT (OpenAI), including the independent Dot reviewer:** independent review, research and evaluation suggestions, acceptance testing on synthetic fixtures, and preparation of presentation materials. The reviewer's exact underlying model identifier is not exposed in the review context.
@@ -42,6 +42,25 @@ CHRONICLE_LLM_API_KEY    Optional inference credential (secret)
 ```
 
 These are Chronicle’s current environment variables; historical workflow records use the configuration at their recorded commit. Refer to `investigator/llm.py` for supported configuration and defaults. Prompt construction, schemas, tool allowlist and bounds are defined in `investigator/llm.py`, `investigator/graph.py`, `investigator/engine.py`, and `investigator/tools/`; the probe-choice experiment is in `bench/probe_choice.py`. Before model prompts, the system masks supported Aadhaar, PAN, GSTIN, phone, email and credential patterns. Runtime evidence is retrieved by allowlisted local tools, not invented by the model. Masking is a documented defensive control, not a formal privacy/compliance certification.
+
+## Level 2 development and runtime disclosure
+
+The team directed extension of the read-only investigator into a sealed advisory recommendation,
+validation and human-decision workflow. ChatGPT/Dot and Claude/Duet assisted with implementation,
+independent review, test design, synthetic reproduction and preparation of submission materials.
+Exact Level 2 development conversation model IDs, per-call input/output/cache token counts and complete
+tool totals are **not available** in the returned development session metadata; report them as unknown,
+not zero. The historical Claude Level 1 session above is separately scoped.
+
+The default `make demo` explicitly disables the runtime model and retrieved-Python replay even if
+model credentials were previously exported. Its generated `demo_summary.json` records seed, exact
+report/package hashes, the reported planner, `stats.llm_calls`, `stats.llm_tokens`, local
+`stats.tool_calls`, evidence count, and the before/after source input inventory digests. Model calls
+and tokens must both be zero for a successful deterministic demo. Local tool counts come from each
+actual sealed report, not hard-coded figures. Setup may download pinned Python packages; once setup
+is complete, the synthetic default demo requires no inference service or external data source.
+Runtime model-on mode is separate and must be tested and disclosed only with explicit authorised
+configuration; no model contribution or new successful live inference is claimed here.
 
 ## Historical model versions and measured runtime usage
 
@@ -95,7 +114,7 @@ The probe-choice comparison concerns a separate controlled experiment that delib
 
 These are synthetic-generator experiments, not new-platform or production accuracy guarantees. Model-on ablations did not establish an improvement in final diagnoses; the deterministic engine makes the diagnoses.
 
-The verified deterministic Level 1 evaluation (runtime revision `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1`) recorded 80/80 exact and safe synthetic scenarios, 80/80 unchanged inputs and 62/62 applicable localisations. No model was configured and retrieved Python remained disabled. These are separate from the model experiments; see `bench/server_validation/README.md` for the current verification report.
+The historical deterministic Level 1 evaluation (archived runtime revision `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1`) recorded 80/80 exact and safe synthetic scenarios, 80/80 unchanged inputs and 62/62 applicable localisations. No model was configured and retrieved Python remained disabled. The old development archive revision is not a checkout target in the public repository, and these numbers are not contemporary Level 2 results. These are separate from the model experiments; see `bench/server_validation/README.md` for the historical verification report.
 
 ### Unavailable / incomplete runtime usage
 
@@ -105,14 +124,18 @@ The above recorded subtotals also exclude separately instrumented standalone pro
 
 ## Reproducing and maintaining this declaration
 
-Source records: the private evaluation archive (GitHub repository ID 1507471676), workflow run IDs above and their retained model-evaluation artifacts, verified via authenticated GitHub access. The run links use GitHub’s numeric repository API route and require access to the private development archive. Reports contain `stats.planner`, `stats.llm_calls`, `stats.llm_tokens`, `stats.tool_calls` and `stats.evidence_records`. The runtime model-call log records timestamp, purpose, model, latency, provider usage fields and an error indicator. The benchmark stores its seed, commit, configuration-related metadata and oracle results. No raw model prompts or API credentials are included here.
+Source records: the private evaluation archive (GitHub repository ID 1507471676), workflow run IDs above and their retained model-evaluation artifacts, verified via authenticated GitHub access. The run links use GitHub’s numeric repository API route and require access to the private development archive. Reports contain `stats.planner`, `stats.llm_calls`, `stats.llm_tokens`, `stats.tool_calls` and `stats.evidence_records`. The runtime model-call log records timestamp, purpose, model, latency, provider usage fields and an error indicator. The benchmark stores its seed, commit, configuration-related metadata and oracle results. The prompt templates are versioned in `investigator/llm.py` (system message and purpose-specific
+requests) and `investigator/graph.py` (adaptive controller); keep the exact code commit, lockfile,
+seed, model response format and configuration for a model-enabled reproduction. Do not share raw
+runtime prompts containing source information or API credentials. The historical private archive
+is cited for provenance, not as a publicly reproducible checkout.
 
 For a future run, retain the complete model-call logs across every phase (ablation, probe choice, blind evaluation, endpoint smoke); group by exact model ID, code SHA and configuration. Preserve reported token values, count missing-usage calls separately, and report failures and deterministic runs. Keep account-wide developer usage separate from runtime inference. Attach provider usage exports only where accessible and appropriately scoped; never present estimates as actuals or commit secrets.
 
 
-## Final Chronicle evaluation after external-name and evidence-gate updates
+## Historical Chronicle evaluation after evidence-gate updates
 
-The final deterministic runtime snapshot `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1` produced 80/80 exact and safe synthetic cases across four seeds, including a new fresh seed and the previously failing misleading-retry case. All source snapshots remained unchanged and 62/62 applicable localisations were correct. These runs used **zero model calls and zero runtime model tokens**; the pre-correction 59/60 result is retained, not discarded. See [recorded server validation](../bench/server_validation/README.md) for exact seeds, report hashes and timing.
+The archived deterministic runtime snapshot `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1` produced 80/80 exact and safe synthetic cases across four seeds, including a new fresh seed and the previously failing misleading-retry case. All source snapshots remained unchanged and 62/62 applicable localisations were correct. These runs used **zero model calls and zero runtime model tokens**; the pre-correction 59/60 result is retained, not discarded. See [recorded server validation](../bench/server_validation/README.md) for exact seeds, report hashes and timing.
 
 ## Level 2 runtime accounting change (candidate)
 

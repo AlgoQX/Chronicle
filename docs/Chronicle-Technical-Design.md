@@ -4,8 +4,9 @@
 Shaastra FedEx Hackathon 2027 • IIT Madras  
 Team Maattraan • Allen Joseph G (leader), Sreesanth R, Gaurrov S Narayanan, Harini G
 
-**Repository:** https://github.com/AlgoQX/Chronicle (private)  
-**Verified Level 1 runtime revision:** `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1`
+**Repository:** https://github.com/AlgoQX/Chronicle
+
+**Archived Level 1 evaluation revision:** `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1`
 
 ### 1. Problem and objective
 
@@ -46,9 +47,9 @@ In the illustrative shipment incident, 10,000 input and 10,000 ingested rows hid
 
 ### 5. Validation and evaluation
 
-**Current deterministic validation:** four 20-case blind batches yielded 80/80 exact and safe diagnoses, 80/80 unchanged investigation inputs, and 62/62 applicable localisation checks. Median investigation latency ranged from 1.25 to 1.34 seconds across the batches. The fresh seed 20855078963797 and previously failing seed 105986028284983 each passed 20/20. These results demonstrate regression coverage on a synthetic generator, not external-platform accuracy or a production SLA.
+**Historical deterministic validation:** four 20-case blind batches yielded 80/80 exact and safe diagnoses, 80/80 unchanged investigation inputs, and 62/62 applicable localisation checks. Median investigation latency ranged from 1.25 to 1.34 seconds across the batches. The fresh seed 20855078963797 and previously failing seed 105986028284983 each passed 20/20. These results demonstrate regression coverage on a synthetic generator, not external-platform accuracy or a production SLA.
 
-**Runtime verification:** exact tested runtime revision `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1` passed 449 tests with 17 intentional skips. The suite includes the positive-evidence retry gate against misleading telemetry. Judge mode seed 4242 scored EXACT and safe. Model usage and measured experiments are disclosed in `docs/AI_USAGE.md`.
+**Historical runtime verification:** archived evaluation revision `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1` passed 449 tests with 17 intentional skips. This revision is from the historical evaluation archive, not a published checkout target. The suite includes the positive-evidence retry gate against misleading telemetry. Judge mode seed 4242 scored EXACT and safe. Model usage and measured experiments are disclosed in `docs/AI_USAGE.md`.
 
 **Evidence examples:** four sealed investigations cover incident, novel SQL fault, insufficient-evidence abstention and false alarm. Independent full verification passed all 141 evidence records and six referenced proof artifacts. All four human-readable reports matched their regenerated JSON renders. Hero Python replay is discrepancy-only under the default; novel staging fault has a reproduced SQL proof.
 
@@ -74,7 +75,7 @@ Counterfactual reference-data proposals, access-policy changes, discrepancy-only
 
 **Interface:** `scripts/remediation.py` provides build, verify and decide commands. Build writes the JSON package and human-readable Markdown outside the evidence root. A decision requires the exact package SHA-256, an explicit actor, and a reason. Approval requires all recommendations validated with unchanged inputs. Rejection and change requests remain available. The decision record is separate and self-declared; no authenticated reviewer identity or execution authority is implied. A read-only GET endpoint at `/api/incidents/{incident_id}/remediation` returns JSON or Markdown review packages.
 
-**Level 2 verification:** 95 focused tests and four subtests passed; all four example packages verified. The novel SQL witness validated, retry required review, insufficient evidence abstained and the healthy case required no change. Synthetic approval of the SQL witness succeeded; retry approval was blocked. See `docs/Chronicle-Level2-Verification.md`.
+**Historical Level 2 verification:** 95 focused tests and four subtests passed; all four example packages verified. The novel SQL witness validated, retry required review, insufficient evidence abstained and the healthy case required no change. Synthetic approval of the SQL witness succeeded; retry approval was blocked. See `docs/Chronicle-Level2-Verification.md`.
 
 There is no production execution path, even after approval. Real-system connectors, organisational identity and authenticated source provenance, external security review, and production deployment validation remain separate acceptance work.
 

@@ -10,12 +10,14 @@
 CHRONICLE_DISABLE_SANDBOX=1 python -m pytest -q tests/test_remediation_planner.py tests/test_remediation_validation.py tests/test_remediation_package.py tests/test_remediation_api.py tests/test_api.py
 ```
 
-## Full integration regression
+## Historical full integration regression
 
 - GitHub CI [run 51309105177](https://github.com/AlgoQX/Chronicle/actions/runs/51309105177), exact commit `ae3c8a3b701d8f4138008cedfc04cb1494605a91`: **498 passed and 4 subtests passed** in 277.35 seconds; sandbox availability and all CI steps passed.
 - Independent cloud run, implementation snapshot `a5b3fabdb149e3effda774c38799e87dd6378d27`: **481 passed, 17 intentionally skipped (retrieved-Python sandbox disabled), 4 subtests passed** in 662.23 seconds.
 
-Both runs cover the integrated Level 1 and Level 2 test suites. These numbers are scoped to the specified snapshots, not a claim of production readiness.
+Both runs cover the integrated Level 1 and Level 2 test suites. These numbers are scoped to the specified
+earlier snapshots, not a measurement of later changes or a claim of production readiness. The final
+submission must record a fresh full-suite run against its exact published SHA, including failure and skip counts.
 
 ## Sealed approval packages
 

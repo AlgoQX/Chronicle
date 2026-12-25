@@ -1,6 +1,8 @@
 # Chronicle: slide outline (8 slides)
 
-Presentation outline for Chronicle. Current deterministic investigator results are documented in `bench/server_validation/README.md`.
+Working outline, not the final submitted presentation. Reconcile it with the integrated
+Level 2 revision and new measured results before release. Historical deterministic investigator
+results are documented in `bench/server_validation/README.md`.
 
 ---
 
@@ -15,8 +17,9 @@ Speaker notes:
 Observability tells you whether the platform is running, not whether the data it produced is
 correct. When a business check does fire, the on-call engineer still has to find the stage and the
 cause by hand. An LLM explanation can be right or wrong, and it gives no way to tell which.
-Chronicle is our Level 1 entry for the Self-Healing Platform track: from one abnormal
-signal to a located, explained and proven cause, read-only.
+Chronicle builds on the Level 1 entry for the Self-Healing Platform track: from one abnormal
+signal to a located, explained and proven cause when evidence allows, followed by an advisory,
+human-gated remediation review.
 
 ---
 
@@ -150,11 +153,11 @@ the report and evidence log were not edited after sealing.
 ## 8. Verification, limitations, and human-reviewed remediation
 
 On slide:
-- Deterministic investigator: **80/80 exact and safe**, 80/80 unchanged inputs, 62/62 applicable localisation; 1.25–1.34s median across four synthetic blind batches. 449 tests passed, 17 intentional sandbox-dependent skips.
+- Historical deterministic investigator: **80/80 exact and safe**, 80/80 unchanged inputs, 62/62 applicable localisation; 1.25–1.34s median across four synthetic blind batches. 449 tests passed, 17 intentional sandbox-dependent skips.
 - Independent verification: judge seed 4242 EXACT/safe, four example reports verified, 141 evidence records and six referenced proof artifacts.
 - Level 2: evidence-bound recommendation, impact and scope, risk, validation and rollback plans; supports isolated masked row-local SQL witness replay. Unsupported or uncertain cases need more evidence, not automatic approval.
 - Human gate: explicit actor, reason and exact package hash. No execution path, even after approval.
 - Model planning is optional and advisory. End-to-end improvement is not demonstrated. Synthetic tests are not production guarantees.
 
 Speaker notes:
-Three benchmark seeds are regression cases and one is fresh. Retrieved Python is disabled by default. The proof hashes establish integrity, not independent source authenticity, and a package decision records a self-declared reviewer, not authenticated identity. The Level 2 package is available through CLI and read-only API; verification: 95 focused tests, four subtests and four sealed packages passed; see `docs/Chronicle-Level2-Verification.md`. The validator can only establish the captured supported witness, not broader rollout safety. Chronicle finds the trace, proves what it can, and stops for human review.
+Three benchmark seeds are regression cases and one is fresh. Retrieved Python is disabled by default. The proof hashes establish integrity, not independent source authenticity, and a package decision records a self-declared reviewer, not authenticated identity. The Level 2 package is available through CLI and read-only API; earlier verification: 95 focused tests, four subtests and four sealed packages passed; see `docs/Chronicle-Level2-Verification.md`. The validator can only establish the captured supported witness, not broader rollout safety. Chronicle finds the trace, proves what it can, and stops for human review.
