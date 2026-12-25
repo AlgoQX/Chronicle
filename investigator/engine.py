@@ -252,6 +252,7 @@ def correlate(tb: Toolbox, finding: dict, batch_date: str, runs_ev: str, runs: l
     ctx["faulty_run"] = faulty
     lh = base["last_healthy"]
     ctx["last_healthy"] = lh
+    ctx["healthy_runs"] = base["healthy_runs"]
     ctx["runs_ev"] = runs_ev
     # No run reconciles when a view rewrites history; then diff against the previous run's recorded sha.
     ref = lh or base.get("previous_run")
@@ -441,7 +442,26 @@ def critic(tb: Toolbox, h: dict, finding: dict, ctx: dict, batch_date: str) -> l
     faulty_start = parse_ts(ctx["faulty_run"]["started_at"])
     lh = ctx.get("baseline_run") or ctx["last_healthy"]
     healthy_start = parse_ts(lh["started_at"]) if lh else None
-    if h.get("cause_time"):
+    if h.get("commit"):
+        # Author/committer timestamps can predate a merge or point into the
+        # future. Recorded deployed SHAs are stronger evidence of presence.
+        commit = h["commit"]
+        ev_f, present = tb.call("git_ancestor", ancestor=commit, deployed=ctx["faulty_run"]["git_sha"])
+        ev_b, before = (tb.call("git_ancestor", ancestor=commit, deployed=lh["git_sha"])
+                        if lh else (None, {"reachable": None}))
+        h["cites"] = list(dict.fromkeys(h["cites"] + [ev_f] + ([ev_b] if ev_b else [])))
+        if present["reachable"] is False or before["reachable"] is True:
+            res = "fail"
+            detail = "candidate commit was absent from the failing deployment or already reachable from the baseline deployment"
+        elif present["reachable"] is True and before["reachable"] is False:
+            res = "pass"
+            baseline = "last healthy run" if ctx.get("baseline_is_healthy", True) else "previous recorded run (not verified healthy)"
+            detail = (f"commit {commit[:8]} is reachable from failing run {ctx['faulty_run']['run_id']} and absent from "
+                      f"{baseline} {lh['run_id']}; deployment SHAs establish the observed window, not author timestamps")
+        else:
+            res, detail = "n/a", "no conclusive ancestry comparison for the recorded deployment window"
+        out.append(_check("kalatita", res, detail, ev_f))
+    elif h.get("cause_time"):
         t = parse_ts(h["cause_time"])
         if cat == "transient_network":
             fin = parse_ts(ctx["faulty_run"]["finished_at"])
@@ -505,10 +525,18 @@ def critic(tb: Toolbox, h: dict, finding: dict, ctx: dict, batch_date: str) -> l
         out.append(_check("savyabhicara", "n/a", "no specific change to compare against healthy runs"))
     elif cat in ("tz_partition", "code_change"):
         if h.get("commit"):
-            out.append(_check("savyabhicara", "pass", "the changed code was not deployed in any healthy run "
-                                                      "(healthy runs ran an earlier sha)" if ctx.get("baseline_is_healthy", True)
-                              else "no run reconciles (the stage rewrites history), but the previous run executed an "
-                                   "earlier sha without this change", ctx["runs_ev"]))
+            healthy = ctx.get("healthy_runs", [])
+            comparisons = [tb.call("git_ancestor", ancestor=h["commit"], deployed=r["git_sha"]) for r in healthy]
+            h["cites"] = list(dict.fromkeys(h["cites"] + [ev for ev, _ in comparisons]))
+            statuses = [v["reachable"] for _, v in comparisons]
+            if True in statuses:
+                result, detail = "fail", "candidate commit was reachable from at least one reconciled healthy deployment"
+            elif healthy and all(v is False for v in statuses):
+                result, detail = "pass", f"candidate commit absent from all {len(healthy)} reconciled healthy deployed SHAs"
+            else:
+                result, detail = "n/a", "no fully reconciled healthy deployment with conclusive ancestry to compare"
+            evidence = next((ev for ev, v in comparisons if v["reachable"] is True), comparisons[0][0] if comparisons else ctx["runs_ev"])
+            out.append(_check("savyabhicara", result, detail, evidence))
         else:
             ev, rows = tb.call("sql", query=(
                 f"select batch_date, count(*) filter (where hour(event_ts + interval 330 minute) * 60 + minute(event_ts + interval 330 minute) < 330) "

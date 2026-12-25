@@ -21,7 +21,7 @@ from .. import readonly
 from ..evidence import EvidenceStore
 from .. import whynot
 
-GIT_ALLOWED = {"log", "show", "rev-parse", "cat-file"}
+GIT_ALLOWED = {"log", "show", "rev-parse", "cat-file", "merge-base"}
 SQL_TIMEOUT_S = 5.0
 MAX_GIT_BLOB_BYTES = 512_000
 TS_EXPR = "cast(replace(replace(cast({col} as varchar), 'T', ' '), 'Z', '') as timestamp)"
@@ -43,7 +43,7 @@ TOOLS = {
                "step of the downstream model on that row. args: {boundary, batch_date, event_id (optional)}",
 }
 # internal tools the engine uses but the model may not call
-INTERNAL_TOOLS = {"artifact_hashes", "batch_rows"}
+INTERNAL_TOOLS = {"artifact_hashes", "batch_rows", "git_ancestor"}
 BATCH_ROWS_CAP = 50_000
 
 
@@ -475,6 +475,17 @@ from {self._src(b)} u where u.batch_date = $d group by 1 order by 1"""
             s = f"no log lines exist for {run_id}"
         return sql, {"lines": rows, "log_lines_total": found}, s
 
+    def _t_git_ancestor(self, ancestor: str, deployed: str):
+        ancestor, deployed = self._require_commit(ancestor), self._require_commit(deployed)
+        try:
+            common = self._git("merge-base", ancestor, deployed).strip()
+            reachable = common == ancestor
+        except ToolError:
+            # An unavailable ancestry proof is not proof of absence.
+            common, reachable = None, None
+        result = {"ancestor": ancestor, "deployed": deployed, "reachable": reachable, "merge_base": common}
+        return f"git merge-base {ancestor} {deployed}", result, f"commit {ancestor[:8]} reachable from deployed {deployed[:8]}: {reachable}"
+
     def _t_git_changes(self, since: str, until: str, paths: list[str] | None = None):
         since, until = self._require_commit(since), self._require_commit(until)
         if paths is not None:
@@ -484,7 +495,19 @@ from {self._src(b)} u where u.batch_date = $d group by 1 order by 1"""
         rng = f"{since}..{until}" if since != until else until + "^!"
         if since == until:
             return f"git log {since}..{until}", {"commits": []}, "no commits between the two runs"
-        args = ["log", "--max-count=201", "--format=%H%x1f%an%x1f%aI%x1f%s", rng]
+        forward = self._t_git_ancestor(since, until)[1]["reachable"]
+        reverse = self._t_git_ancestor(until, since)[1]["reachable"]
+        relation = "forward" if forward is True else "rollback" if reverse is True else "diverged_or_unknown"
+        if relation == "rollback":
+            # Previously deployed commits removed from the failing revision are
+            # not a forward code cause. Preserve the range as evidence for review.
+            removed = self._git("log", "--max-count=201", "--format=%H", f"{until}..{since}",
+                                *(["--", *paths] if paths else [])).splitlines()
+            if len(removed) > 200:
+                raise ToolError("rollback window exceeds evidence limit")
+            return (f"git log {until}..{since}", {"commits": [], "deployment_relation": "rollback",
+                    "removed_commits": removed}, f"recorded deployment rollback {since[:8]} -> {until[:8]}; {len(removed)} removed commit(s)")
+        args = ["log", "--max-count=201", "--format=%H%x1f%an%x1f%aI%x1f%cI%x1f%P%x1f%s", rng]
         if paths:
             args += ["--", *paths]
         commits = []
@@ -492,15 +515,16 @@ from {self._src(b)} u where u.batch_date = $d group by 1 order by 1"""
         if len(lines) > 200:
             raise ToolError("commit window exceeds evidence limit")
         for line in lines:
-            sha, author, date, subject = line.split("\x1f")
+            sha, author, date, committer_date, parent_line, subject = line.split("\x1f", 5)
+            parents = [self._sha(v) for v in parent_line.split()]
             diff_args = ["show", "--format=", "--unified=3", sha] + (["--", *paths] if paths else [])
             diff = self._git(*diff_args)
             files = [l[6:] for l in diff.splitlines() if l.startswith("+++ b/")]
-            commits.append({"sha": sha, "author": author, "date": date, "subject": subject,
+            commits.append({"sha": sha, "author": author, "date": date, "committer_date": committer_date, "parents": parents, "parent_sha": parents[0] if parents else None, "subject": subject,
                             "files": files, "diff": diff[:4000]})
         s = f"{len(commits)} commit(s) in {since[:8]}..{until[:8]}" + (f" touching {paths}" if paths else "") + \
             "".join(f"; {c['sha'][:8]} {c['date']} '{c['subject']}' {c['files']}" for c in commits)
-        return "git " + " ".join(args), {"commits": commits}, s
+        return "git " + " ".join(args), {"commits": commits, "deployment_relation": relation}, s
 
     def _t_git_show(self, sha: str, path: str):
         sha, path = self._require_commit(sha), self._path(path)
