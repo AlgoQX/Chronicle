@@ -251,15 +251,30 @@ def validate_recommendation(report: dict, recommendation: dict, root: Path) -> d
                 or not parent_desc or parent_desc.group(1) != model
                 or parent_desc.group(2) == commit[:10]):
             raise ValueError("missing source version binding")
+        # An approvable revision must be the *same* exact parent whose SQL
+        # was replayed. The older proof bundle stores a ten-character display
+        # prefix; keep old witness validation but never use that prefix alone
+        # to authorise a new reviewed revision.
+        candidate = recommendation.get("revision_candidate")
+        exact_candidate = isinstance(candidate, dict) and candidate.get("status") == "available"
+        parent_version = parent_desc.group(2)
+        if exact_candidate:
+            parent_version = candidate.get("parent_commit")
+            if (candidate.get("faulty_commit") != commit or not isinstance(parent_version, str)
+                    or not re.fullmatch(r"[0-9a-f]{40}", parent_version)
+                    or not parent_version.startswith(parent_desc.group(2))):
+                raise ValueError("review candidate and replay refer to different parent revisions")
         source_evidence = []
-        for key, version in (("FAULTY_SQL", commit), ("CONTROL_SQL", parent_desc.group(2))):
+        for key, version in (("FAULTY_SQL", commit), ("CONTROL_SQL", parent_version)):
             matches = []
             for e in report["evidence"]:
                 r = e.get("result")
                 if e.get("tool") != "git_show" or not isinstance(r, dict):
                     continue
                 sha, content = r.get("sha"), r.get("content")
-                if (isinstance(sha, str) and sha.startswith(version)
+                a = e.get("args") if isinstance(e.get("args"), dict) else {}
+                version_matches = isinstance(sha, str) and (sha == version if exact_candidate else sha.startswith(version))
+                if (version_matches and (not exact_candidate or (a.get("sha") == sha and a.get("path") == r.get("path")))
                         and r.get("path") == f"dbt/models/{model}.sql"
                         and isinstance(content, str) and render_model(content, batch) == spec[key]):
                     matches.append(e["id"])

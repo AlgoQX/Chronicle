@@ -1,7 +1,7 @@
 """A separate, explicitly attributed human review record, never an executor."""
 from datetime import datetime, timezone
 
-from .package import digest, verify
+from .package import approval_eligibility, digest, verify
 
 DECISIONS = ("approve", "reject", "request_changes")
 
@@ -18,9 +18,9 @@ def decide(package, root, expected_sha256, decision, actor, reason):
     if decision == "approve" and (
         package["status"] != "awaiting_human_review"
         or not package["recommendations"]
-        or any((item["validation"].get("status") != "validated" or item["validation"].get("source_unchanged") is not True) for item in package["recommendations"])
+        or any(approval_eligibility(item)["eligible"] is not True for item in package["recommendations"])
     ):
-        raise ValueError("Approval requires a validated actionable package")
+        raise ValueError("Approval requires a validated actionable package with unchanged source and exact sealed reviewed revision diff")
     record = {
         "schema": 1, "package_sha256": expected_sha256, "decision": decision,
         "actor": actor.strip(), "reason": reason.strip(),
