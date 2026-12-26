@@ -56,8 +56,14 @@ def _source(root, days=None):
                  finished_at timestamp, git_sha varchar, config_version int, rows_landed int, rows_ingested int,
                  retries int, warnings int, status varchar)""")
     (root / "dbt_target").mkdir(); (root / "dbt_target/manifest.json").write_text("{}")
-    for folder, name in (("iam", "audit.jsonl"), ("refdata", "versions.jsonl")):
-        (root / folder).mkdir(); (root / folder / name).write_text("")
+    for folder, name, record in (
+        ("iam", "audit.jsonl", {"ts": f"{PREV}T00:00:00Z", "actor": "fixture", "action": "SetIamPolicy",
+                                 "principal": "test", "resource": "landing", "added": ["landing/south/"],
+                                 "removed": [], "source_commit": sha}),
+        ("refdata", "versions.jsonl", {"dataset": "ref.pincodes", "version": "fixture", "loaded_at": f"{PREV}T00:00:00Z",
+                                         "rows": 1, "source": "synthetic fixture"}),
+    ):
+        (root / folder).mkdir(); (root / folder / name).write_text(json.dumps(record) + "\n")
     (root / "logs").mkdir()
     for day, count in days.items():
         landing = root / "landing" / day
@@ -98,7 +104,7 @@ def _abstention(root, stage, failure):
     assert review["status"] == "insufficient_evidence"
     assert r["stats"]["llm_calls"] == 0
     assert any(e["tool"] == "investigation_evidence_gap" and e["args"] == {"stage": stage}
-               and e["result"] == {"failure_type": failure, "completed": False} for e in r["evidence"])
+               and e["result"]["failure_type"] == failure and e["result"]["completed"] is False for e in r["evidence"])
     assert r["evidence_gaps"] and stage in r["summary"]
     return r
 
@@ -148,10 +154,9 @@ def test_malformed_run_log_is_gap_not_false_alarm(tmp_path):
     _source(tmp_path, {PREV: 1, DAY: 3})
     with (tmp_path / "logs" / f"{DAY}.jsonl").open("a") as f:
         f.write("{invalid-json}\n")
-    r, review = _report(tmp_path, "insufficient_evidence")
-    assert not r["root_causes"] and not review["recommendations"]
-    assert any("malformed run-log" in g["gap"] for g in r["evidence_gaps"])
-    assert any(e["tool"] == "logs" and e["result"]["malformed_log_lines"] == 1 for e in r["evidence"])
+    r = _abstention(tmp_path, "snapshot", "JSONDecodeError")
+    marker = next(e["result"] for e in r["evidence"] if e["tool"] == "investigation_evidence_gap")
+    assert marker["source"] == f"logs/{DAY}.jsonl" and marker["line"] == 2
 
 
 def test_valid_volume_spike_still_clears(tmp_path):
@@ -159,3 +164,62 @@ def test_valid_volume_spike_still_clears(tmp_path):
     r, review = _report(tmp_path, "false_alarm")
     assert review["status"] == "no_change" and not review["recommendations"]
     assert not any(e["tool"] == "investigation_evidence_gap" for e in r["evidence"])
+
+
+@pytest.mark.parametrize("source,payload,failure,line", [
+    (f"landing/{DAY}/manifest.json", None, "FileNotFoundError", None),
+    (f"landing/{DAY}/south/part-1.jsonl", b'{"event_id":"valid","region":"south"}\n{', "JSONDecodeError", 2),
+    ("iam/audit.jsonl", None, "FileNotFoundError", None),
+    ("refdata/versions.jsonl", None, "FileNotFoundError", None),
+    ("dbt_target/manifest.json", None, "FileNotFoundError", None),
+    ("dbt_target/manifest.json", b'{', "JSONDecodeError", 1),
+    (f"landing/{DAY}/manifest.json", b'{', "JSONDecodeError", 1),
+    ("iam/audit.jsonl", b'{', "JSONDecodeError", 1),
+    (f"landing/{DAY}/south/part-1.jsonl", b'[]\n', "NonObjectJSON", 1),
+    (f"landing/{DAY}/south/part-1.jsonl", b'\xff\n', "UnicodeDecodeError", 1),
+    (f"logs/{DAY}.jsonl", b'\xff\n', "UnicodeDecodeError", 1),
+    ("refdata/versions.jsonl", b'{', "JSONDecodeError", 1),
+    ("iam/audit.jsonl", b'', "EmptySource", None),
+    ("refdata/versions.jsonl", b'\n  \n', "EmptySource", None),
+])
+def test_required_source_failure_has_precise_safe_locator(tmp_path, source, payload, failure, line):
+    _source(tmp_path, {PREV: 1, DAY: 3})
+    path = tmp_path / source
+    if payload is None:
+        path.unlink()
+    else:
+        path.write_bytes(payload)
+    r = _abstention(tmp_path, "snapshot", failure)
+    marker = next(e["result"] for e in r["evidence"] if e["tool"] == "investigation_evidence_gap")
+    assert marker == {"failure_type": failure, "completed": False, "source": source, "batch_date": DAY, "line": line}
+    assert any(source in g["gap"] for g in r["evidence_gaps"])
+
+
+def test_failed_build_cites_exact_model_before_after(tmp_path):
+    _source(tmp_path, {PREV: 1, DAY: 1})
+    git = tmp_path / "pipeline_repo"
+    relative = "dbt/models/stg_shipment_events.sql"
+    f = git / relative
+    f.write_text("select event_id from raw.ingested_events\n")
+    subprocess.run(["git", "-C", str(git), "add", relative], check=True)
+    subprocess.run(["git", "-C", str(git), "-c", "user.name=Synthetic QA", "-c", "user.email=qa@example.invalid", "commit", "-qm", "working model"], check=True)
+    before = subprocess.check_output(["git", "-C", str(git), "rev-parse", "HEAD"], text=True).strip()
+    f.write_text("select event_id, cod_amount from raw.ingested_events\n")
+    subprocess.run(["git", "-C", str(git), "add", relative], check=True)
+    subprocess.run(["git", "-C", str(git), "-c", "user.name=Synthetic QA", "-c", "user.email=qa@example.invalid", "commit", "-qm", "broken model"], check=True)
+    after = subprocess.check_output(["git", "-C", str(git), "rev-parse", "HEAD"], text=True).strip()
+    con = duckdb.connect(str(tmp_path / "warehouse.duckdb"))
+    con.execute("update ops.pipeline_runs set git_sha=? where batch_date=?", [before, PREV])
+    con.execute("update ops.pipeline_runs set git_sha=?, status='failed' where batch_date=?", [after, DAY]); con.close()
+    (tmp_path / "dbt_logs").mkdir()
+    (tmp_path / "dbt_logs" / f"failed-{DAY}.txt").write_text('Binder Error: column "cod_amount" not found\n')
+    r, review = _report(tmp_path, "incident")
+    cause = next(c for c in r["root_causes"] if c["category"] == "build_break")
+    assert cause["stage"] == "stg_shipment_events" and cause["source_file"] == relative
+    cited = [e for e in r["evidence"] if e["id"] in cause["supporting"] and e["tool"] == "git_show"]
+    assert {e["result"]["sha"] for e in cited} == {before, after}
+    assert all(e["result"]["path"] == relative for e in cited)
+    assert cause["proof"]["reproduced"] is False
+    assert r["affected_dates"][0]["batch_date"] == DAY
+    assert set(r["domains"]) >= {"operational"}
+    assert len(r["timeline"]) == 2 and r["causal_chain"][0]["reproduced"] is False

@@ -81,10 +81,16 @@ def _evidence_guard(name, fn):
             # Do not copy raw exception text (which can contain retrieved data,
             # query literals or local paths) into the evidence/report.
             reason = type(exc).__name__
-            ev = s["store"].record("investigation_evidence_gap", {"stage": name}, "",
-                                   {"failure_type": reason, "completed": False},
-                                   f"{name} could not complete ({reason}); evidence unavailable")
-            gap = {"gap": f"The {name} step could not complete ({reason}); retrieve valid, complete evidence before retrying.",
+            marker = {"failure_type": reason, "completed": False}
+            location = ""
+            if isinstance(exc, snapshot.SourceEvidenceError):
+                reason = exc.failure_type
+                marker.update(failure_type=reason, source=exc.source,
+                              batch_date=exc.source_date or s.get("batch_date"), line=exc.line)
+                location = f" at {exc.source}" + (f" line {exc.line}" if exc.line is not None else "")
+            ev = s["store"].record("investigation_evidence_gap", {"stage": name}, "", marker,
+                                   f"{name} could not complete ({reason}){location}; evidence unavailable")
+            gap = {"gap": f"The {name} step could not complete ({reason}){location}; retrieve valid, complete evidence before retrying.",
                    "evidence": ev.id}
             return {"fatal_evidence_gap": True, "verdict": "insufficient_evidence", "domain": "telemetry",
                     "severity": "high", "gaps": [*(s.get("gaps") or []), gap],
@@ -152,7 +158,7 @@ def operational(s: State) -> State:
     ops = engine.operational_checks(s["tb"], s["batch_date"], s["runs"], s["runs_ev"], s["baseline"], s["alert"])
     ops["gaps"].extend(s.get("contract_gaps") or [])
     ds = s["alert"].get("dataset")
-    if ds and not s.get("lineage"):
+    if ds and not s.get("lineage") and not s.get("contract_gaps"):
         ops["gaps"].append({"gap": f"the alerting dataset {ds} is not covered by any event-id contract, so the alert "
                                    f"can't be checked or cleared", "evidence": s.get("contracts_ev")})
     # Absence of a contract violation is not proof of arbitrary alert health.
@@ -545,11 +551,41 @@ def report(s: State) -> State:
                 "role": ("cause" if h.get("establishes_cause", True) else
                          "corroboration" if h.get("corroborates") else "lead or observation"),
                 "corroborates": h.get("corroborates"),
-                "commit": h.get("commit"), "supporting": list(dict.fromkeys(h["cites"] + sup)), "contradicting": list(dict.fromkeys(con)),
+                "commit": h.get("commit"), "source_file": h.get("source_file"), "supporting": list(dict.fromkeys(h["cites"] + sup)), "contradicting": list(dict.fromkeys(con)),
                 "critic": h["critic"], "proof": {k: v for k, v in p.items() if k != "limitations"},
                 "limitations": p.get("limitations", [])}
 
+    # Explicit observations only: a run timestamp is not inferred from a commit,
+    # and an alerting date alone is not proof of an affected batch.
+    timeline = []
+    for run in (s.get("runs") or []):
+        if run.get("batch_date") == s.get("batch_date") and s.get("runs_ev"):
+            for key, kind in (("started_at", "run_started"), ("finished_at", "run_finished")):
+                timestamp = run.get(key)
+                if timestamp and timestamp not in ("None", "NaT", "null"):
+                    timeline.append({"timestamp": timestamp, "kind": kind, "run_id": run.get("run_id"),
+                                     "recorded_status": run.get("status"), "evidence": [s["runs_ev"]]})
+    findings = s.get("findings") or []
+    issues = s.get("operational") or []
+    domains = {s.get("domain")} if s.get("domain") else set()
+    if findings:
+        domains.add("data_integrity")
+    if any(i.get("kind") == "pipeline_run_failed" for i in issues):
+        domains.add("operational")
+    if any(i.get("kind") in ("empty_batch", "volume_drop", "source_count_mismatch") for i in issues):
+        domains.add("source")
+    if s.get("gaps"):
+        domains.add("telemetry")
+    affected_refs = list(dict.fromkeys([e for f in findings for e in f.get("evidence", [])] +
+                    [e for i in issues if i.get("kind") in ("empty_batch", "volume_drop", "source_count_mismatch", "pipeline_run_failed")
+                     for e in i.get("evidence", [])]))
+    causal_chain = [{"stage": h.get("stage"), "claim": h.get("statement"), "evidence": h.get("cites", []),
+                     "reproduced": bool((h.get("proof") or {}).get("reproduced")),
+                     "role": "cause" if h.get("establishes_cause", True) else "lead_or_observation"}
+                    for h in causes if s["verdict"] == "incident"]
     rep = {
+        "timeline": timeline, "domains": sorted(domains), "causal_chain": causal_chain,
+        "affected_dates": [{"batch_date": s["batch_date"], "evidence": affected_refs}] if affected_refs else [],
         "incident_id": s["incident_id"], "scenario": s["label"], "created": dt.datetime.now(dt.timezone.utc).isoformat(),
         "alert": s["alert"], "verdict": s["verdict"], "domain": s.get("domain"), "severity": s.get("severity"),
         "evidence_gaps": s.get("gaps") or [], "operational": s.get("operational") or [],

@@ -5,13 +5,14 @@ extra hypotheses and writes the narrative; every verdict here comes from execute
 from __future__ import annotations
 
 import datetime as dt
+import difflib
 import json
 import re
 from typing import Any
 
 import yaml
 
-from .tools import Toolbox
+from .tools import Toolbox, ToolError
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
@@ -174,24 +175,48 @@ def operational_checks(tb: Toolbox, batch_date: str, runs: list[dict], runs_ev: 
             for cm in ch["commits"]:
                 added = "\n".join(l[1:] for l in cm["diff"].splitlines() if l.startswith("+") and not l.startswith("+++"))
                 hits = sorted(i for i in idents if re.search(rf"\b{re.escape(i)}\b", added))
-                leads.append({"commit": cm["sha"], "subject": cm["subject"], "files": cm["files"], "matches_error": hits})
+                leads.append({"commit": cm["sha"], "subject": cm["subject"], "files": cm["files"], "matches_error": hits,
+                              "parent_sha": cm.get("parent_sha") if len(cm.get("parents", [])) == 1 else None})
             issue["leads"] = []
             matched = [l for l in leads if l["matches_error"]]
             for l in matched if len(matched) == 1 else []:
+                # An exact source comparison is a witness for the proposed edit,
+                # not proof that the build succeeds. Only inspect a unique SQL file
+                # already returned by bounded, validated Git history.
+                diff_cites, stage, file_path = [], None, None
+                files = [f for f in l["files"] if re.fullmatch(r"dbt/models/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.sql", f)]
+                if len(files) == 1 and l.get("parent_sha"):
+                    try:
+                        after_ev, after = tb.call("git_show", sha=l["commit"], path=files[0])
+                        before_ev, before = tb.call("git_show", sha=l["parent_sha"], path=files[0])
+                        changed = [line[2:] for line in difflib.ndiff(before["content"].splitlines(), after["content"].splitlines())
+                                   if line.startswith("+ ") and not line[2:].lstrip().startswith(("--", "/*", "*"))]
+                        if all(any(re.search(rf"\b{re.escape(i)}\b", line) for line in changed) for i in l["matches_error"]):
+                            diff_cites, file_path = [before_ev, after_ev], files[0]
+                            stage = file_path.rsplit("/", 1)[-1].removesuffix(".sql")
+                    except (ToolError, OSError, ValueError, KeyError, TypeError):
+                        # The prior error/diff correlation remains an unvalidated lead.
+                        pass
                 issue["leads"].append({
-                    "id": "OPS-H1", "category": "build_break", "stage": None, "finding": None,
+                    "id": "OPS-H1", "category": "build_break", "stage": stage, "finding": None,
+                    "source_file": file_path,
                     "statement": (f"Commit {l['commit'][:8]} ('{l['subject']}') added {', '.join(l['matches_error'])}, "
                                   f"which the failing dbt run reports as the error."),
-                    "cites": [err_ev, ch_ev], "critic": [
+                    "cites": [err_ev, ch_ev, *diff_cites], "critic": [
                         _check("asiddha", "pass", "the error text and the commit diff are both in the evidence store", err_ev),
                         _check("viruddha", "pass", f"the only commit since the last healthy run that adds "
                                                    f"{', '.join(l['matches_error'])} is {l['commit'][:8]}", ch_ev)],
                     "proof": {"reproduced": False, "sql": None, "detail": "", "limitations": [
-                        "Matched by the identifier named in the dbt error; the build was not re-run."]},
+                        "Matched by the identifier named in the dbt error; the build was not re-run.",
+                        "Exact model source before/after is cited for review." if diff_cites else
+                        "Exact model source before/after is unavailable; do not infer an edit target."]},
                     "confidence": None, "commit": l["commit"]})
             issue["commits_since_healthy"] = leads
         issues.append(issue)
-    if run is not None and not landed:
+    if manifest_total is None:
+        gaps.append({"gap": f"required landing/{batch_date}/manifest.json observation is absent; a zero-row query alone cannot establish source delivery",
+                     "evidence": land_ev})
+    if run is not None and not landed and manifest_total is not None:
         issues.append({"kind": "empty_batch", "evidence": [land_ev],
                        "statement": f"The {batch_date} batch landed 0 events (manifest total: {manifest_total}) [{land_ev}]."})
     # Alert labels/observations are claims; independently verify the volume

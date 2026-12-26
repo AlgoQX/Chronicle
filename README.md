@@ -292,8 +292,10 @@ never blamed.
   schema without inventing records. A valid zero-event batch with a manifest and run record can
   be reported as an empty-batch incident. Missing or structurally corrupt required source data
   instead produces a sealed `insufficient_evidence` report and a stage-specific evidence gap,
-  without a model narrative or remediation recommendation. Malformed run-log lines are counted
-  separately and prevent an unsupported false-alarm clearance. Failure to persist a report is
+  without a model narrative or remediation recommendation. Malformed JSON/JSONL or invalid encoding
+  is never silently skipped; the failure marker records safe relative source, date and line where
+  known. Empty IAM and reference-version files are incomplete evidence, not proof of no changes.
+  Failure to persist a report is
   still an execution error, never a successful investigation.
 - **Pinned lineage.** Contracts are read as a DAG from the pipeline repo at the failing run's commit,
   so a later edit can't change what is reconciled.

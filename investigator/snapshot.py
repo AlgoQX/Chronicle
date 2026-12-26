@@ -7,8 +7,8 @@ reference-data versions are loaded into the copy so they can be queried like any
 from __future__ import annotations
 
 import json
-import os
 import shutil
+import re
 import stat
 from pathlib import Path
 
@@ -32,6 +32,58 @@ EMPTY_SCHEMAS = {
 }
 
 
+class SourceEvidenceError(ValueError):
+    """A source read failed. Store only a safe relative locator, never payload/error text."""
+    def __init__(self, root: Path, path: Path, failure_type: str, line: int | None = None):
+        parts = path.relative_to(root).parts
+        self.source = "/".join(p if re.fullmatch(r"[a-zA-Z0-9_.-]{1,80}", p) else "[redacted]" for p in parts)
+        self.failure_type = failure_type
+        self.line = line
+        self.source_date = next((p.removesuffix(".jsonl") for p in parts
+                                 if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:\.jsonl)?", p)), None)
+        super().__init__(failure_type)
+
+
+def _read_object(root, path):
+    try:
+        obj = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise SourceEvidenceError(root, path, type(exc).__name__, getattr(exc, "lineno", None)) from None
+    if not isinstance(obj, dict):
+        raise SourceEvidenceError(root, path, "NonObjectJSON", 1)
+    return obj
+
+
+def _read_jsonl(root, path, *, required_keys=(), nonempty=False):
+    try:
+        with path.open("rb") as stream:
+            count = 0
+            for line_no, raw in enumerate(stream, 1):
+                if not raw.strip():
+                    continue
+                try:
+                    row = json.loads(raw.decode("utf-8"))
+                except (UnicodeError, json.JSONDecodeError) as exc:
+                    raise SourceEvidenceError(root, path, type(exc).__name__, line_no) from None
+                if not isinstance(row, dict):
+                    raise SourceEvidenceError(root, path, "NonObjectJSON", line_no)
+                if any(k not in row for k in required_keys):
+                    raise SourceEvidenceError(root, path, "MissingRequiredField", line_no)
+                count += 1
+                yield line_no, row
+            if nonempty and not count:
+                raise SourceEvidenceError(root, path, "EmptySource")
+    except OSError as exc:
+        raise SourceEvidenceError(root, path, type(exc).__name__) from None
+
+
+def _copy_source(root, path, dest):
+    try:
+        shutil.copy2(path, dest)
+    except OSError as exc:
+        raise SourceEvidenceError(root, path, type(exc).__name__) from None
+
+
 def build(runtime_root: Path, incident_id: str) -> Path:
     root = Path(runtime_root)
     snap_dir = root / "snapshots" / incident_id
@@ -42,26 +94,19 @@ def build(runtime_root: Path, incident_id: str) -> Path:
         shutil.rmtree(snap_dir)
     snap_dir.mkdir(parents=True)
     db = snap_dir / "warehouse.duckdb"
-    shutil.copy2(root / "warehouse.duckdb", db)
-    shutil.copy2(root / "dbt_target" / "manifest.json", snap_dir / "manifest.json")
+    _copy_source(root, root / "warehouse.duckdb", db)
+    manifest_path = root / "dbt_target" / "manifest.json"
+    _read_object(root, manifest_path)
+    _copy_source(root, manifest_path, snap_dir / "manifest.json")
 
     # Ingest order skips regions the ingest couldn't read. Which regions those were is taken from the
     # data (a region with landed events but no ingested rows), not from log lines, which can lie.
     log_rows = []
     malformed_log_lines = 0
     for log in sorted((root / "logs").glob("*.jsonl")):
-        for line in log.read_text().splitlines():
-            if not line.strip():
-                continue
-            try:
-                rec = json.loads(line)
-            except json.JSONDecodeError:
-                malformed_log_lines += 1
-                continue
-            if not isinstance(rec, dict) or any(not isinstance(rec.get(k), str) or not rec[k]
-                                                for k in ("ts", "level", "run_id", "stage", "event")):
-                malformed_log_lines += 1
-                continue
+        for line_no, rec in _read_jsonl(root, log, required_keys=("ts", "level", "run_id", "stage", "event")):
+            if any(not isinstance(rec[k], str) or not rec[k] for k in ("ts", "level", "run_id", "stage", "event")):
+                raise SourceEvidenceError(root, log, "InvalidRequiredField", line_no)
             log_rows.append({"ts": rec.get("ts"), "level": rec.get("level"), "run_id": rec.get("run_id"),
                              "stage": rec.get("stage"), "event": rec.get("event"),
                              "fields": json.dumps({k: v for k, v in rec.items()
@@ -69,14 +114,14 @@ def build(runtime_root: Path, incident_id: str) -> Path:
 
     landing_rows, manifests = [], []
     for day in sorted(p for p in (root / "landing").iterdir() if p.is_dir()):
-        manifests.append(json.loads((day / "manifest.json").read_text()))
+        manifest = _read_object(root, day / "manifest.json")
+        if any(k not in manifest for k in ("batch_date", "total_events", "shipments", "regions")):
+            raise SourceEvidenceError(root, day / "manifest.json", "MissingRequiredField")
+        manifests.append(manifest)
         landing_offset = 0
         for region_dir in sorted(p for p in day.iterdir() if p.is_dir()):
             for part in sorted(region_dir.glob("part-*.jsonl")):
-                for line_no, line in enumerate(part.read_text().splitlines(), 1):
-                    if not line.strip():
-                        continue
-                    e = json.loads(line)
+                for line_no, e in _read_jsonl(root, part, required_keys=("event_id", "region")):
                     landing_rows.append({**e, "batch_date": day.name, "source_file": f"{region_dir.name}/{part.name}",
                                          "line_no": line_no, "landing_offset": landing_offset})
                     landing_offset += 1
@@ -84,8 +129,10 @@ def build(runtime_root: Path, incident_id: str) -> Path:
     dbt_fail = []
     for f in sorted((root / "dbt_logs").glob("failed-*.txt")) if (root / "dbt_logs").exists() else []:
         dbt_fail.append({"batch_date": f.stem.replace("failed-", ""), "output": f.read_text()[-4000:]})
-    audit = [json.loads(l) for l in (root / "iam" / "audit.jsonl").read_text().splitlines() if l.strip()]
-    refv = [json.loads(l) for l in (root / "refdata" / "versions.jsonl").read_text().splitlines() if l.strip()]
+    audit = [r for _, r in _read_jsonl(root, root / "iam" / "audit.jsonl", nonempty=True,
+             required_keys=("ts", "actor", "action", "principal", "resource", "added", "removed", "source_commit"))]
+    refv = [r for _, r in _read_jsonl(root, root / "refdata" / "versions.jsonl", nonempty=True,
+            required_keys=("dataset", "version", "loaded_at", "rows", "source"))]
 
     staging = snap_dir / "_staging"
     staging.mkdir()
