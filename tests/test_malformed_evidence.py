@@ -157,9 +157,12 @@ def test_malformed_run_log_is_gap_not_false_alarm(tmp_path):
     _source(tmp_path, {PREV: 1, DAY: 3})
     with (tmp_path / "logs" / f"{DAY}.jsonl").open("a") as f:
         f.write("{invalid-json}\n")
-    r = _abstention(tmp_path, "snapshot", "JSONDecodeError")
-    marker = next(e["result"] for e in r["evidence"] if e["tool"] == "investigation_evidence_gap")
-    assert marker["source"] == f"logs/{DAY}.jsonl" and marker["line"] == 2
+    r, review = _report(tmp_path, "insufficient_evidence")
+    assert not r["root_causes"] and not review["recommendations"]
+    marker = next(e["result"]["log_source_gaps"][0] for e in r["evidence"] if e["tool"] == "logs")
+    assert marker == {"source": f"logs/{DAY}.jsonl", "batch_date": DAY, "line": 2,
+                      "failure_type":"JSONDecodeError", "completed": False}
+    assert any(f"logs/{DAY}.jsonl line 2" in g["gap"] for g in r["evidence_gaps"])
 
 
 def test_valid_volume_spike_still_clears(tmp_path):

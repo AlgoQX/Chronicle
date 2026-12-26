@@ -43,6 +43,12 @@ class SourceEvidenceError(ValueError):
         self.line = line
         self.source_date = next((p.removesuffix(".jsonl") for p in parts
                                  if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:\.jsonl)?", p)), None)
+        if self.source_date is None:
+            for part in parts:
+                match = re.fullmatch(r"run-([0-9]{4})([0-9]{2})([0-9]{2})-[0-9]{4}\.jsonl", part)
+                if match:
+                    self.source_date = "-".join(match.groups())
+                    break
         super().__init__(failure_type)
 
 
@@ -80,7 +86,7 @@ def _read_object(root, path):
     return obj
 
 
-def _read_jsonl(root, path, *, required_keys=(), nonempty=False):
+def _read_jsonl(root, path, *, required_keys=(), nonempty=False, on_bad_record=None):
     _no_links(root, path)
     try:
         with path.open("rb") as stream:
@@ -90,12 +96,21 @@ def _read_jsonl(root, path, *, required_keys=(), nonempty=False):
                     continue
                 try:
                     row = json.loads(raw.decode("utf-8"))
-                except (UnicodeError, json.JSONDecodeError) as exc:
+                    if not isinstance(row, dict):
+                        raise SourceEvidenceError(root, path, "NonObjectJSON", line_no)
+                    if any(k not in row for k in required_keys):
+                        raise SourceEvidenceError(root, path, "MissingRequiredField", line_no)
+                except UnicodeError as exc:
+                    # Invalid text encoding makes the source undecodable; fail closed.
                     raise SourceEvidenceError(root, path, type(exc).__name__, line_no) from None
-                if not isinstance(row, dict):
-                    raise SourceEvidenceError(root, path, "NonObjectJSON", line_no)
-                if any(k not in row for k in required_keys):
-                    raise SourceEvidenceError(root, path, "MissingRequiredField", line_no)
+                except (json.JSONDecodeError, SourceEvidenceError) as exc:
+                    issue = exc if isinstance(exc, SourceEvidenceError) else SourceEvidenceError(root, path, type(exc).__name__, line_no)
+                    if on_bad_record is None:
+                        raise issue from None
+                    # Only run logs opt into partial retrieval. The gap is sealed
+                    # as metadata, never fabricated as a valid source row.
+                    on_bad_record(issue)
+                    continue
                 count += 1
                 yield line_no, row
             if nonempty and not count:
@@ -136,11 +151,15 @@ def build(runtime_root: Path, incident_id: str, batch_date: str | None = None) -
     # data (a region with landed events but no ingested rows), not from log lines, which can lie.
     _required_directory(root, root / "logs")
     log_rows = []
-    malformed_log_lines = 0
+    log_gaps = []
+    def note_log_gap(exc):
+        log_gaps.append({"source": exc.source, "batch_date": exc.source_date or batch_date,
+                         "line": exc.line, "failure_type": exc.failure_type, "completed": False})
     for log in sorted((root / "logs").glob("*.jsonl")):
-        for line_no, rec in _read_jsonl(root, log, required_keys=("ts", "level", "run_id", "stage", "event")):
+        for line_no, rec in _read_jsonl(root, log, required_keys=("ts", "level", "run_id", "stage", "event"), on_bad_record=note_log_gap):
             if any(not isinstance(rec[k], str) or not rec[k] for k in ("ts", "level", "run_id", "stage", "event")):
-                raise SourceEvidenceError(root, log, "InvalidRequiredField", line_no)
+                note_log_gap(SourceEvidenceError(root, log, "InvalidRequiredField", line_no))
+                continue
             log_rows.append({"ts": rec.get("ts"), "level": rec.get("level"), "run_id": rec.get("run_id"),
                              "stage": rec.get("stage"), "event": rec.get("event"),
                              "fields": json.dumps({k: v for k, v in rec.items()
@@ -187,8 +206,8 @@ def build(runtime_root: Path, incident_id: str, batch_date: str | None = None) -
     con = duckdb.connect(str(db))
     try:
         con.execute("create schema landing; create schema obs;")
-        con.execute("create table obs.snapshot_quality(malformed_log_lines bigint)")
-        con.execute("insert into obs.snapshot_quality values (?)", [malformed_log_lines])
+        con.execute("create table obs.snapshot_quality(malformed_log_lines bigint, log_source_gaps varchar)")
+        con.execute("insert into obs.snapshot_quality values (?, ?)", [len(log_gaps), json.dumps(log_gaps)])
         for name, rows in [("landing.events", landing_rows), ("landing.manifests", manifests),
                            ("obs.run_logs", log_rows), ("obs.iam_audit", audit), ("obs.refdata_versions", refv),
                            ("obs.dbt_failures", dbt_fail)]:

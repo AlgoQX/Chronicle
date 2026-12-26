@@ -255,6 +255,9 @@ def operational_checks(tb: Toolbox, batch_date: str, runs: list[dict], runs_ev: 
         if lg.get("malformed_log_lines"):
             gaps.append({"gap": f"snapshot contains {lg['malformed_log_lines']} malformed run-log line(s); "
                                  "terminal status cannot be verified", "evidence": lg_ev})
+            for item in lg.get("log_source_gaps", []):
+                gaps.append({"gap": f"Incomplete run log {item['source']} line {item['line']} ({item['failure_type']}); "
+                                     "valid lines remain observations, missing lines are not evidence of absence.", "evidence": lg_ev})
         if lg["log_lines_total"] > len(lines):
             gaps.append({"gap": f"run log for {run['run_id']} is incomplete: retrieved {len(lines)} of "
                          f"{lg['log_lines_total']} lines; terminal status cannot be verified", "evidence": lg_ev})

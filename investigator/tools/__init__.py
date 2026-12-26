@@ -535,16 +535,19 @@ from {self._src(b)} u where u.batch_date = $d group by 1 order by 1"""
         for r in rows:
             r["fields"] = json.loads(r["fields"]) if r["fields"] else {}
         found = self._q("select count(*) c from obs.run_logs where run_id = ?", [run_id])[0]["c"]
-        bad = 0
+        bad, source_gaps = 0, []
         if self._q("select 1 from information_schema.tables where table_schema = 'obs' "
                    "and table_name = 'snapshot_quality'"):
             bad = self._q("select malformed_log_lines as n from obs.snapshot_quality")[0]["n"]
+            if self._q("select 1 from information_schema.columns where table_schema = 'obs' "
+                       "and table_name = 'snapshot_quality' and column_name = 'log_source_gaps'"):
+                source_gaps = json.loads(self._q("select log_source_gaps from obs.snapshot_quality")[0]["log_source_gaps"])
         s = f"{len(rows)} matching log lines for {run_id} ({found} lines in run log)"
         if found == 0:
             s = f"no log lines exist for {run_id}"
         if bad:
             s += f"; {bad} malformed log line(s) in snapshot (cannot reliably attribute to a run)"
-        return sql, {"lines": rows, "log_lines_total": found, "malformed_log_lines": bad}, s
+        return sql, {"lines": rows, "log_lines_total": found, "malformed_log_lines": bad, "log_source_gaps": source_gaps}, s
 
     def _t_git_ancestor(self, ancestor: str, deployed: str):
         ancestor, deployed = self._require_commit(ancestor), self._require_commit(deployed)
