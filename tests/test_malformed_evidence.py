@@ -1,6 +1,7 @@
 """Small independent source-failure fixtures; no dbt build or external provider."""
 import hashlib
 import json
+import shutil
 import subprocess
 
 import duckdb
@@ -23,9 +24,11 @@ def _fingerprint(root):
     out = {}
     for name in INPUTS:
         path = root / name
-        files = [path] if path.is_file() else list(path.rglob("*")) if path.is_dir() else []
+        files = [path] if path.is_symlink() or path.is_file() else list(path.rglob("*")) if path.is_dir() else []
         for f in sorted(files):
-            if f.is_file():
+            if f.is_symlink():
+                out[f.relative_to(root).as_posix()] = "link:" + str(f.readlink())
+            elif f.is_file():
                 out[f.relative_to(root).as_posix()] = hashlib.sha256(f.read_bytes()).hexdigest()
     return out
 
@@ -223,3 +226,72 @@ def test_failed_build_cites_exact_model_before_after(tmp_path):
     assert r["affected_dates"][0]["batch_date"] == DAY
     assert set(r["domains"]) >= {"operational"}
     assert len(r["timeline"]) == 2 and r["causal_chain"][0]["reproduced"] is False
+
+
+@pytest.mark.parametrize("source,payload,failure", [
+    (f"landing/{DAY}/manifest.json", b"[]", "NonObjectJSON"),
+    ("dbt_target/manifest.json", b"[]", "NonObjectJSON"),
+    (f"landing/{DAY}/manifest.json", b'{"batch_date":"2026-12-20","total_events":"PRIVATE_MALFORMED_COUNT_SENTINEL","shipments":1,"regions":{}}', "InvalidRequiredField"),
+])
+def test_manifest_shape_and_count_never_leaks(tmp_path, source, payload, failure):
+    _source(tmp_path, {DAY: 1})
+    (tmp_path / source).write_bytes(payload)
+    r = _abstention(tmp_path, "snapshot", failure)
+    assert "PRIVATE_MALFORMED_COUNT_SENTINEL" not in json.dumps(r)
+
+
+def test_absent_logs_directory_is_explicit_gap(tmp_path):
+    _source(tmp_path, {DAY: 1})
+    shutil.rmtree(tmp_path / "logs")
+    r = _abstention(tmp_path, "snapshot", "FileNotFoundError")
+    assert any(e["result"].get("source") == "logs" for e in r["evidence"] if e["tool"] == "investigation_evidence_gap")
+
+
+def test_absent_current_landing_day_not_observed_zero(tmp_path):
+    _source(tmp_path, {PREV: 1, DAY: 3})
+    shutil.rmtree(tmp_path / "landing" / DAY)
+    r = _abstention(tmp_path, "snapshot", "FileNotFoundError")
+    assert any(f"landing/{DAY}/manifest.json" in g["gap"] for g in r["evidence_gaps"])
+    assert not r["findings"] and not r["operational"]
+    assert "landed 0" not in r["summary"]
+
+
+def test_linked_landing_outside_platform_refused_without_read(tmp_path):
+    root = tmp_path / "platform"; root.mkdir()
+    _source(root, {DAY: 1})
+    outside = tmp_path / "outside"
+    (root / "landing").rename(outside)
+    (root / "landing").symlink_to(outside, target_is_directory=True)
+    before = hashlib.sha256((outside / DAY / "manifest.json").read_bytes()).hexdigest()
+    r = _abstention(root, "snapshot", "SymlinkSource")
+    assert any(e["result"].get("source") == "landing" for e in r["evidence"] if e["tool"] == "investigation_evidence_gap")
+    assert hashlib.sha256((outside / DAY / "manifest.json").read_bytes()).hexdigest() == before
+    assert str(outside) not in json.dumps(r)
+
+
+def test_blank_identity_does_not_hide_300_valid_losses_in_later_boundary(tmp_path):
+    _source(tmp_path, {DAY: 301})
+    landing = tmp_path / "landing" / DAY / "south/part-1.jsonl"
+    with landing.open("a") as stream:
+        stream.write(json.dumps({"event_id": None, "region": "south"}) + "\n")
+        stream.write(json.dumps({"event_id": "", "region": "south"}) + "\n")
+    manifest = tmp_path / "landing" / DAY / "manifest.json"
+    m = json.loads(manifest.read_text()); m["total_events"] = 303; manifest.write_text(json.dumps(m))
+    con = duckdb.connect(str(tmp_path / "warehouse.duckdb"))
+    con.execute("insert into raw.ingested_events values (NULL, ?, 'south'), ('', ?, 'south')", [DAY, DAY])
+    con.execute("delete from main.fct_shipment_events where event_id <> ?", [f"ev-{DAY}-0"])
+    con.execute("update ops.pipeline_runs set rows_landed=303, rows_ingested=303 where batch_date=?", [DAY]); con.close()
+    before = _fingerprint(tmp_path)
+    r = investigate(dict(ALERT), tmp_path, label="invalid-identities")
+    assert r["verdict"] == "incident" and not r["root_causes"] and _fingerprint(tmp_path) == before
+    reconciliations = [e["result"] for e in r["evidence"] if e["tool"] == "reconcile"]
+    assert any(x["upstream_null_ids"] == 1 and x["upstream_blank_ids"] == 1 for x in reconciliations)
+    assert any(x["missing"] == 300 and x["extra"] == 0 for x in reconciliations)
+    assert any(x["missing"] == 300 and x["upstream_null_ids"] == 1 for x in r["findings"])
+    assert any("NULL or blank identity" in g["gap"] for g in r["evidence_gaps"])
+    path = tmp_path / "reports" / f"{r['incident_id']}.json"
+    assert verify_report(json.loads(path.read_text()), evidence_log=path.with_suffix(".evidence.jsonl")) == []
+
+    review = package.build(path, tmp_path)
+    assert review["status"] == "insufficient_evidence" and not review["recommendations"]
+    assert package.verify(review, tmp_path) == review

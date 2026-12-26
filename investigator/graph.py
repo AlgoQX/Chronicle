@@ -36,6 +36,7 @@ class State(TypedDict, total=False):
     contracts_ev: str
     contract_gaps: list
     fatal_evidence_gap: bool
+    identity_evidence_gap: bool
     operational: list
     volume: dict
     gaps: list
@@ -110,6 +111,7 @@ def triage(s: State) -> State:
     a = s["alert"]
     inc = f"INC-{a['batch_date'].replace('-', '')}-{s['label']}"
     root = Path(s["runtime_root"])
+    snapshot._no_links(root, root / "reports", tree=True)
     (root / "reports").mkdir(exist_ok=True)
     ev_path = root / "reports" / f"{inc}.evidence.jsonl"
     ev_path.unlink(missing_ok=True)
@@ -119,7 +121,7 @@ def triage(s: State) -> State:
 
 def take_snapshot(s: State) -> State:
     root = Path(s["runtime_root"])
-    snap = snapshot.build(root, s["incident_id"])
+    snap = snapshot.build(root, s["incident_id"], s["batch_date"])
     return {"tb": Toolbox(snap, root / "pipeline_repo", s["store"])}
 
 
@@ -157,6 +159,10 @@ def operational(s: State) -> State:
     missing telemetry, can never be cleared as a false alarm."""
     ops = engine.operational_checks(s["tb"], s["batch_date"], s["runs"], s["runs_ev"], s["baseline"], s["alert"])
     ops["gaps"].extend(s.get("contract_gaps") or [])
+    for f in s.get("findings") or []:
+        if f.get("invalid_identity_rows"):
+            ops["gaps"].append({"gap": f"{f['boundary']} contains NULL or blank identity rows; these cannot be accounted for. "
+                                      "Valid identity discrepancies are still checked independently.", "evidence": f["evidence"][0]})
     ds = s["alert"].get("dataset")
     if ds and not s.get("lineage") and not s.get("contract_gaps"):
         ops["gaps"].append({"gap": f"the alerting dataset {ds} is not covered by any event-id contract, so the alert "
@@ -171,13 +177,14 @@ def operational(s: State) -> State:
                 "gap": "No independently verified observation supports clearing this alert type or its threshold.",
                 "evidence": ops["volume"]["evidence"][0],
             })
-    return {"operational": ops["issues"], "gaps": ops["gaps"], "volume": ops["volume"]}
+    return {"operational": ops["issues"], "gaps": ops["gaps"], "volume": ops["volume"],
+            "identity_evidence_gap": any(f.get("invalid_identity_rows") for f in s.get("findings") or [])}
 
 
 def route_after_localise(s: State) -> str:
     if s.get("fatal_evidence_gap"):
         return "report"
-    if s.get("operational"):
+    if s.get("operational") or s.get("identity_evidence_gap"):
         return "assess_operational"
     if s["findings"]:
         return "correlate"
@@ -196,9 +203,17 @@ def assess_operational(s: State) -> State:
         verdict, domain, severity = "insufficient_evidence", "telemetry", "high"
     elif "pipeline_run_missing" in kinds:
         verdict, domain, severity = "insufficient_evidence", "telemetry", "high"
+    elif s.get("identity_evidence_gap") and any(f.get("missing") or f.get("duplicated") or f.get("partial") or f.get("extra")
+                                               for f in s.get("findings") or []):
+        # Valid-ID discrepancies are direct observations. Unknown identity rows
+        # prevent causal attribution or a healthy verdict but must not erase
+        # independently measured valid-ID discrepancies at other boundaries.
+        verdict, domain, severity = "incident", "data_integrity", "high"
     else:  # every boundary reconciles but telemetry is missing: refuse to clear it
         verdict, domain, severity = "insufficient_evidence", "telemetry", "medium"
     parts = [i["statement"] for i in issues]
+    if s.get("identity_evidence_gap"):
+        parts.append("NULL or blank identity rows cannot be accounted for; valid-identity discrepancies are independently observed. No causal explanation or remediation is established for the incomplete identity chain.")
     if not issues:
         parts.append(f"The {s['batch_date']} batch cannot be cleared as a false alarm: "
                      f"{'contract evidence is incomplete' if s.get('contract_gaps') else 'required evidence is missing'}.")
@@ -465,7 +480,7 @@ def score(s: State) -> State:
     explained = {h["finding"] for h in causes}
     unexplained = [i for i in range(len(s["findings"])) if i not in explained]
     verdict = "incident" if causes else "insufficient_evidence"
-    lost = sum(f["missing"] + f["duplicated"] + f.get("partial", 0) + f.get("extra", 0)
+    lost = sum(f["missing"] + f["duplicated"] + f.get("partial", 0) + f.get("extra", 0) + f.get("invalid_identity_rows", 0)
                for f in s["findings"])
     total = max(1, s["recon"][s["contracts"][0]["name"]]["upstream_rows"])
     frac = lost / total
@@ -476,7 +491,9 @@ def score(s: State) -> State:
 
 def _finding_summary(f: dict) -> str:
     return (f"{f['boundary']} lost {f['missing']} events and duplicated {f['duplicated']}; "
-            f"partial multiplicity loss {f.get('partial', 0)}, unexpected identities {f.get('extra', 0)} "
+            f"partial multiplicity loss {f.get('partial', 0)}, unexpected identities {f.get('extra', 0)}; "
+            f"unaccountable rows upstream NULL {f.get('upstream_null_ids', 0)}, blank {f.get('upstream_blank_ids', 0)}, "
+            f"downstream NULL {f.get('downstream_null_ids', 0)}, blank {f.get('downstream_blank_ids', 0)} "
             f"[{f['evidence'][0]}].")
 
 
@@ -521,7 +538,7 @@ def report(s: State) -> State:
     store, llm = s["store"], s["llm"]
     summary = s["summary"]
     narrative = None
-    if llm.enabled and s["verdict"] != "false_alarm" and not s.get("fatal_evidence_gap"):
+    if llm.enabled and s["verdict"] != "false_alarm" and not s.get("fatal_evidence_gap") and not s.get("identity_evidence_gap"):
         # The model only rewrites the verified summary for readability. Its text is kept beside the
         # deterministic summary (never instead of it) and only if every citation is in the store.
         text = llm.narrative(summary)

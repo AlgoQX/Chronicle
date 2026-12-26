@@ -233,7 +233,7 @@ class Toolbox:
         return b["upstream"] if isinstance(b["upstream"], str) else " + ".join(b["upstream"])
 
     def _up_cte(self, b: dict) -> str:
-        cond = ["batch_date = $d"] + [f"not coalesce(({f}), false)" for f in b["filters"]]
+        cond = ["batch_date = $d", "nullif(trim(cast(event_id as varchar)), '') is not null"] + [f"not coalesce(({f}), false)" for f in b["filters"]]
         for r in b["rejections"]:
             cond.append(f"not exists (select 1 from {r} as rejected where rejected.batch_date = $d "
                         f"and rejected.event_id = chronicle_upstream.event_id)")
@@ -284,13 +284,15 @@ class Toolbox:
             self.check_relation(rel)
 
     def _check_batch_keys(self, b: dict, batch_date: str) -> None:
-        # NULL is not an accountable event identity. Do not allow a bad
-        # rejection row to turn every expected row into a filtered record.
-        rels = list(b["parents"]) + [b["downstream"]] + list(b["rejections"])
-        null_query = " union all ".join(
-            f"select 1 as invalid from {r} where batch_date = ? and event_id is null" for r in rels)
-        if self._q(f"select invalid from ({null_query}) limit 1", [batch_date] * len(rels)):
-            raise ToolError("contract has NULL event identity; cannot establish reconciliation")
+        # Invalid ordinary source identities are independently counted, not
+        # joined as event IDs. A bad rejection record remains different: it
+        # cannot authorize the exclusion of any upstream identity.
+        rels = list(b["rejections"])
+        if rels:
+            invalid_query = " union all ".join(
+                f"select 1 as invalid from {r} where batch_date = ? and nullif(trim(cast(event_id as varchar)), '') is null" for r in rels)
+            if self._q(f"select invalid from ({invalid_query}) limit 1", [batch_date] * len(rels)):
+                raise ToolError("contract has NULL event identity or blank rejection identity; cannot establish reconciliation")
         if b["rejections"]:
             filtered = ["batch_date = ?"] + [f"not coalesce(({f}), false)" for f in b["filters"]]
             rejection = " union all ".join(
@@ -315,10 +317,14 @@ class Toolbox:
             filt = "0"
         rej = " + ".join(f"(select count(*) from {r} where batch_date = $d)" for r in b["rejections"]) or "0"
         return f"""with up as ({up}),
-dn as (select event_id, count(*) as n from {b['downstream']} where batch_date = $d group by 1)
+dn as (select event_id, count(*) as n from {b['downstream']} where batch_date = $d and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)
 select
   (select count(*) from {self._src(b)} where batch_date = $d)            as upstream_rows,
   (select count(*) from {b['downstream']} where batch_date = $d)          as downstream_rows,
+  (select count(*) from {self._src(b)} where batch_date = $d and event_id is null) as upstream_null_ids,
+  (select count(*) from {self._src(b)} where batch_date = $d and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,
+  (select count(*) from {b['downstream']} where batch_date = $d and event_id is null) as downstream_null_ids,
+  (select count(*) from {b['downstream']} where batch_date = $d and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,
   {filt}                                                                  as declared_filtered,
   {rej}                                                                   as declared_rejected,
   (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,
@@ -335,14 +341,17 @@ select
         row = self._q(sql.replace("$d", "?"), [batch_date] * sql.count("$d"))[0]
         row = {k: int(v or 0) for k, v in row.items()}
         sample_sql = (f"with up as ({self._up_cte(b)}), dn as (select event_id, count(*) n from {b['downstream']} "
-                      f"where batch_date = $d group by 1) select up.event_id from up left join dn using (event_id) "
+                      f"where batch_date = $d and nullif(trim(cast(event_id as varchar)), '') is not null group by 1) select up.event_id from up left join dn using (event_id) "
                       f"where dn.event_id is null order by 1 limit 5")
         row["sample_missing"] = [r["event_id"] for r in self._q(sample_sql.replace("$d", "?"), [batch_date] * sample_sql.count("$d"))]
-        row["violated"] = bool(row["missing"] or row["duplicated"] or row["partial"] or row["extra"])
+        row["invalid_identity_rows"] = sum(row[k] for k in ("upstream_null_ids", "upstream_blank_ids", "downstream_null_ids", "downstream_blank_ids"))
+        row["violated"] = bool(row["missing"] or row["duplicated"] or row["partial"] or row["extra"] or row["invalid_identity_rows"])
         row["boundary"] = f"{self._label(b)} -> {b['downstream']}"
         s = (f"{self._label(b)} -> {b['downstream']} on {batch_date}: {row['upstream_rows']} in, "
              f"{row['downstream_rows']} out, filtered {row['declared_filtered']}, rejected {row['declared_rejected']}, "
-             f"missing {row['missing']}, duplicated {row['duplicated']}, partial {row['partial']}, extra {row['extra']}")
+             f"missing {row['missing']}, duplicated {row['duplicated']}, partial {row['partial']}, extra {row['extra']}; "
+             f"unaccountable identity rows: upstream NULL {row['upstream_null_ids']}, blank {row['upstream_blank_ids']}; "
+             f"downstream NULL {row['downstream_null_ids']}, blank {row['downstream_blank_ids']}")
         return sql.replace("$d", f"DATE '{batch_date}'"), row, s
 
     def _t_why_not(self, boundary: str, batch_date: str, event_id: str | None = None):

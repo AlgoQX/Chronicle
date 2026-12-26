@@ -64,10 +64,15 @@ def test_valid_rejection_and_healthy_downstream(box):
     assert result["declared_rejected"] == 1
 
 @pytest.mark.parametrize("rel", ["u", "d"])
-def test_null_keys_are_not_silently_accounted(box, rel):
-    put(box, rel, None)
-    with pytest.raises(ToolError, match="NULL event identity"):
-        box._t_reconcile("x", DAY)
+@pytest.mark.parametrize("key,kind", [(None, "null"), ("", "blank"), ("   ", "blank")])
+def test_null_keys_are_not_silently_accounted(box, rel, key, kind):
+    put(box, rel, key)
+    _, result, _ = box._t_reconcile("x", DAY)
+    prefix = "upstream" if rel == "u" else "downstream"
+    assert result[f"{prefix}_{kind}_ids"] == 1
+    assert result["invalid_identity_rows"] == 1
+    assert result["missing"] == 2 and result["extra"] == 0
+    assert result["violated"] is True
 
 @pytest.mark.parametrize("field, value", [("cardinality", "many_to_one"), ("event_key", "shipment_id")])
 def test_unsupported_contracts_abstain(box, field, value):

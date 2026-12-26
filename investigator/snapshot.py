@@ -7,6 +7,8 @@ reference-data versions are loaded into the copy so they can be queried like any
 from __future__ import annotations
 
 import json
+import os
+import datetime as dt
 import shutil
 import re
 import stat
@@ -44,7 +46,31 @@ class SourceEvidenceError(ValueError):
         super().__init__(failure_type)
 
 
+def _no_links(root: Path, path: Path, *, tree: bool = False) -> None:
+    """Never follow linked source paths or linked files inside the snapshot tree."""
+    current = root
+    if current.is_symlink():
+        raise SourceEvidenceError(root, root, "SymlinkSource")
+    for part in path.relative_to(root).parts:
+        current /= part
+        if current.is_symlink():
+            raise SourceEvidenceError(root, current, "SymlinkSource")
+    if tree and path.is_dir():
+        for base, dirs, files in os.walk(path, followlinks=False):
+            for name in dirs + files:
+                entry = Path(base) / name
+                if entry.is_symlink():
+                    raise SourceEvidenceError(root, entry, "SymlinkSource")
+
+
+def _required_directory(root: Path, path: Path) -> None:
+    _no_links(root, path)
+    if not path.is_dir():
+        raise SourceEvidenceError(root, path, "FileNotFoundError" if not path.exists() else "NotADirectoryError")
+
+
 def _read_object(root, path):
+    _no_links(root, path)
     try:
         obj = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
@@ -55,6 +81,7 @@ def _read_object(root, path):
 
 
 def _read_jsonl(root, path, *, required_keys=(), nonempty=False):
+    _no_links(root, path)
     try:
         with path.open("rb") as stream:
             count = 0
@@ -78,15 +105,21 @@ def _read_jsonl(root, path, *, required_keys=(), nonempty=False):
 
 
 def _copy_source(root, path, dest):
+    _no_links(root, path)
     try:
         shutil.copy2(path, dest)
     except OSError as exc:
         raise SourceEvidenceError(root, path, type(exc).__name__) from None
 
 
-def build(runtime_root: Path, incident_id: str) -> Path:
+def build(runtime_root: Path, incident_id: str, batch_date: str | None = None) -> Path:
     root = Path(runtime_root)
+    # Validate all selected input trees before reading any payload. In particular,
+    # do not let a linked landing directory escape the supplied platform root.
+    for name in ("warehouse.duckdb", "dbt_target", "landing", "logs", "iam", "refdata", "dbt_logs", "pipeline_repo"):
+        _no_links(root, root / name, tree=True)
     snap_dir = root / "snapshots" / incident_id
+    _no_links(root, snap_dir, tree=True)
     if snap_dir.exists():
         for p in snap_dir.rglob("*"):
             if p.is_file():
@@ -101,6 +134,7 @@ def build(runtime_root: Path, incident_id: str) -> Path:
 
     # Ingest order skips regions the ingest couldn't read. Which regions those were is taken from the
     # data (a region with landed events but no ingested rows), not from log lines, which can lie.
+    _required_directory(root, root / "logs")
     log_rows = []
     malformed_log_lines = 0
     for log in sorted((root / "logs").glob("*.jsonl")):
@@ -112,11 +146,25 @@ def build(runtime_root: Path, incident_id: str) -> Path:
                              "fields": json.dumps({k: v for k, v in rec.items()
                                                    if k not in ("ts", "level", "run_id", "stage", "event")})})
 
+    _required_directory(root, root / "landing")
+    if batch_date is not None and not (root / "landing" / batch_date / "manifest.json").is_file():
+        raise SourceEvidenceError(root, root / "landing" / batch_date / "manifest.json", "FileNotFoundError")
     landing_rows, manifests = [], []
     for day in sorted(p for p in (root / "landing").iterdir() if p.is_dir()):
         manifest = _read_object(root, day / "manifest.json")
         if any(k not in manifest for k in ("batch_date", "total_events", "shipments", "regions")):
             raise SourceEvidenceError(root, day / "manifest.json", "MissingRequiredField")
+        # A malformed count cannot become either a false zero or a raw string in
+        # an operational statement. Reject inconsistent dates and typed counts.
+        try:
+            valid_day = dt.date.fromisoformat(day.name).isoformat() == day.name
+        except ValueError:
+            valid_day = False
+        if (not valid_day or manifest["batch_date"] != day.name
+                or any(type(manifest[k]) is not int or manifest[k] < 0 for k in ("total_events", "shipments"))
+                or not isinstance(manifest["regions"], dict)
+                or any(not isinstance(k, str) or type(v) is not int or v < 0 for k, v in manifest["regions"].items())):
+            raise SourceEvidenceError(root, day / "manifest.json", "InvalidRequiredField")
         manifests.append(manifest)
         landing_offset = 0
         for region_dir in sorted(p for p in day.iterdir() if p.is_dir()):

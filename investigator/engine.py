@@ -84,6 +84,7 @@ def localise(contracts: list[dict], recon: dict, lineage: list[str] | None = Non
             on = c["name"] in lineage
             findings.append({"boundary": r["boundary"], "stage": c["stage"], "missing": r["missing"],
                              "duplicated": r["duplicated"], "extra": r["extra"], "partial": r["partial"],
+                             **{k: r.get(k, 0) for k in ("upstream_null_ids", "upstream_blank_ids", "downstream_null_ids", "downstream_blank_ids", "invalid_identity_rows")},
                              "upstream_rows": r["upstream_rows"], "downstream_rows": r["downstream_rows"],
                              "first_violated": first and on, "on_alert_lineage": on, "depth": c["depth"],
                              "evidence": [r["evidence"]], "contract": c})
