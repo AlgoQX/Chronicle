@@ -149,3 +149,10 @@ and the request hash is not the raw prompt; prompt templates remain versioned in
 `investigator/llm.py`. A monotonic shared time budget bounds all compatibility attempts,
 including the narrative, and the transport enforces an overall per-attempt deadline.
 No live model calls were made for this offline hardening test.
+
+
+## Level 2 integrated candidate review (27 December 2026)
+
+Claude and ChatGPT assisted implementation, adversarial review, regression fixtures, integration and documentation under the team's direction. Exact additional development token counters are unavailable and are not imputed. The exact integrated implementation `e47fa96f8342314d6d2f4d6fd3a0312fb9f8b978` passed 66 focused tests using deterministic or mocked model transport. No live provider calls or tokens were incurred by those tests. Duet's separate uninterrupted 20-case blind run (seed 1798314455) on the earlier `d96987bfc57a1809193c14d2d18a43212361595d` used zero runtime model calls and 723 local evidence-tool calls. Its 20/20 unchanged source hashes and exact/safe scores belong to that earlier revision. Do not attribute those metrics to the integrated successor. No final model performance lift is established.
+
+Fresh named integrated demo receipts (seed 1) recorded 46, 38 and 28 local evidence-tool calls for hero, novel_stg and dbt_failure respectively, with zero model calls, prompt tokens and completion tokens for each. All source inputs remained unchanged and no decision or execution occurred. These deterministic receipts are separate from development assistant usage.

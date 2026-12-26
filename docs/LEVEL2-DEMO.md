@@ -8,12 +8,13 @@ investigation actions but cannot decide the verdict, confidence or human approva
 
 From a clean checkout use Python 3.11+, Git and a supported local shell. Setup installs
 `requirements.lock`; dependencies must already be installed for an offline demonstration.
-After setup the two default demos use no external model service or external data:
+After setup the named demos use no external model service or external data:
 
 ```sh
 make setup
 make demo                          # hero, seed 1: equal-count corruption
 make demo SCENARIO=novel_stg       # seed 1: staging SQL witness
+make demo SCENARIO=dbt_failure     # seed 1: recorded build failure and evidence-bound review
 ```
 
 `make demo` invokes `scripts/level2_demo.py`, not the legacy Level 1 scenario runner.
@@ -44,8 +45,7 @@ A new run directory contains:
 Expect the hero's equal-count corruption to be localised but its Python replay to remain
 discrepancy-only: the package must not be approvable merely because the root cause sounds
 plausible. The staging SQL case demonstrates supported witness validation on identical masked
-inputs. A validated witness is not a full production regression, rollout approval or an
-automatic decision. On unexpected failure, the command exits nonzero and must not report a
+inputs. A fresh validated witness with the matching sealed revision may be eligible for a human review decision; this is not a full production regression, rollout approval or an automatic decision. The build-failure case provides exact scoped revision evidence when available, but does not validate a successful recovered build. On unexpected failure, the command exits nonzero and must not report a
 verified gate; if the fixture monitor raises no alert, no package is created.
 
 ## Verify artifacts and the human gate
@@ -65,7 +65,8 @@ Open `review.md`, verify its source evidence independently, inspect impact/risk/
 and check each validation status. The only write interface for human decisions is a distinct
 advisory record. It requires an explicit actor, reason, exact verified package hash and a new output
 directory; an approval requires all actionable recommendations to be validated with unchanged
-source. Declining or requesting changes remains possible. The demo does not issue an actual
+source and an exact sealed revision diff bound to that witness. Schema 1 packages cannot
+be approved or verified under schema 2; rebuild from the original report and review the new hash. Declining or requesting changes remains possible. The demo does not issue an actual
 decision. No identity authentication or execution privilege follows from the decision record.
 
 For rehearsing the policy **in a disposable synthetic run only**, a reviewer may choose to record
@@ -113,7 +114,7 @@ each invocation produces its own sealed evidence and exact package.
 Historical performance and AI usage declarations are in [server validation](../bench/server_validation/README.md)
 and [AI usage](AI_USAGE.md). The historical runtime experiment SHAs may belong to a separate
 development archive. Do not treat those figures as measurements of a later integrated release.
-The final submission needs a fresh benchmark, test report and matching design PDF.
+The final submission needs a fresh benchmark, test report and matching design PDF. The archived SQL witness remains validated, but lacks the exact sealed parent revision needed for approval under schema 2; the archive is for inspection, not approval.
 
 In a separately authorised model experiment, use the explicit exact model identifier,
 provider/version/build if exposed, pinned code and prompt templates, seed, bounded tool/call and

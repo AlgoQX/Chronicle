@@ -1,6 +1,6 @@
 # Chronicle | Remediation and approval verification
 
-**Validation date:** 23 December 2026 (IST). **Scope:** integrated Chronicle remediation application with pinned dependencies, deterministic local test environment, external model disabled, retrieved Python execution disabled. No production platform was connected or modified.
+**Historical validation date:** 23 December 2026 (IST). **Policy:** results below predate schema 2 and are retained only as historical verification. The current policy requires an exact sealed revision diff bound to replay; previous package approvals cannot authorize rebuilt packages. **Scope:** integrated Chronicle remediation application with pinned dependencies, deterministic local test environment, external model disabled, retrieved Python execution disabled. No production platform was connected or modified.
 
 ## Focused application tests
 
@@ -35,3 +35,15 @@ A synthetic QA actor successfully recorded an `approve` decision for the validat
 ## Safety and limits
 
 All recommendations are bound to sealed evidence. Executable remediation validation covers conservative row-local SQL only. The validator reproduces the faulty per-identity signature and tests the control candidate on the same masked data. Unverified or unsupported replay cannot be approved; full-batch, infrastructure and Python fixes require separate evidence and review. The API exposes read-only package retrieval; a CLI records an explicit human decision bound to the package hash. No apply path exists. Hashes establish integrity, not independent source authenticity or human identity. Production deployment, real organisation authorization and full-system regression remain operator responsibilities.
+
+## Integrated schema 2 candidate verification (27 December 2026 IST)
+
+Executable implementation: `e47fa96f8342314d6d2f4d6fd3a0312fb9f8b978` (tree `9d227358a94681627fd645ab000d606b822c73be`). The following documentation-only updates do not change the tested implementation. Combined local focused regressions: **66 passed in 29.43 s**. Includes strict source integrity, hidden contracts, bounded mocked model transport, relation guards and schema 2 remediation context. No live provider calls.
+
+| Fresh named demo (seed 1, shared cloud) | Local tool calls | Investigator seconds | Source inventory unchanged | Validation / approval eligibility |
+|---|---:|---:|---|---|
+| hero | 46 | 7.53 | yes | needs_review / false |
+| novel_stg | 38 | 4.46 | yes | validated / true |
+| dbt_failure | 28 | 15.02 | yes | needs_review / false |
+
+All three named runs have independently verified chain/envelope, matching evidence logs, six referenced proof artifacts, 112 evidence records, exact schema 2 package, and zero model calls/tokens. The fresh SQL witness is eligible for a human review; no actual decision was recorded or action applied. The failed-build review cites the exact `cod_amount` model revision but did not validate a recovered build. All four archived schema 1 packages reject verification, can be rebuilt as schema 2 and verify, and all four archive approval attempts are refused, including the validated archived SQL witness (no exact sealed revision). Exact full release CI and independent blind benchmark/review are still pending; no successor blind accuracy claim is made. The earlier d96987b CI and Duet's 20-case blind run are historical, not this implementation's results.
