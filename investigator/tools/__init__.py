@@ -70,6 +70,10 @@ class Toolbox:
     def call(self, tool: str, *, _model_probe: bool = False, **args) -> tuple[str, Any]:
         if tool not in TOOLS and tool not in INTERNAL_TOOLS:
             raise ToolError(f"tool {tool!r} is not on the allowlist")
+        if _model_probe and tool == "contracts" and args.get("sha") not in (None, self._contracts_sha):
+            # The evidence plan is pinned to the failing deployment. A model
+            # probe must not retarget subsequent engine/proof boundary lookups.
+            raise ToolError("model probe cannot change the deployed contract revision")
         self.calls += 1
         fn = getattr(self, f"_t_{tool}")
         query, result, summary = (fn(_bound_values=True, **args) if _model_probe and tool == "sql" else fn(**args))
@@ -154,9 +158,13 @@ class Toolbox:
             meta = ((m.get("meta") or m.get("config", {}).get("meta") or {}).get("chronicle") or {})
             ups = meta.get("upstream")
             if not ups:
+                if meta and meta.get("role") != "rejection":
+                    raise ToolError("declared contract is missing its upstream")
                 continue
             ups = ups if isinstance(ups, list) else [ups]
             edges.append((m["name"], [self._rel(u) for u in ups], meta))
+        if len({n for n, _, _ in edges}) != len(edges):
+            raise ToolError("duplicate declared model contracts")
         depth = {ing["target"]: 0}
         placed = True
         while placed:
@@ -174,6 +182,10 @@ class Toolbox:
                 placed = True
         out.sort(key=lambda c: (c["depth"], c["name"]))
         unplaced = [n for n, _, _ in edges if f"main.{n}" not in depth]
+        if unplaced:
+            raise ToolError("declared contract DAG has unresolved upstreams or a cycle")
+        for boundary in out:
+            self._check_contract_shape(boundary)
         self._contracts, self._contracts_sha, self._unplaced = out, sha, unplaced
         return out
 
@@ -221,8 +233,10 @@ class Toolbox:
     def _up_cte(self, b: dict) -> str:
         cond = ["batch_date = $d"] + [f"not coalesce(({f}), false)" for f in b["filters"]]
         for r in b["rejections"]:
-            cond.append(f"event_id not in (select event_id from {r} where batch_date = $d)")
-        return f"select event_id, count(*) as n from {self._src(b)} where {' and '.join(cond)} group by 1"
+            cond.append(f"not exists (select 1 from {r} as rejected where rejected.batch_date = $d "
+                        f"and rejected.event_id = chronicle_upstream.event_id)")
+        return (f"select event_id, count(*) as n from {self._src(b)} as chronicle_upstream "
+                f"where {' and '.join(cond)} group by 1")
 
     _VIEW_DENY = ("read_csv", "read_json", "read_parquet", "read_text", "read_blob", "glob(", "http",
                   "s3://", "getenv", "current_setting", "random(", "uuid(", "now(", "current_timestamp",
@@ -247,9 +261,48 @@ class Toolbox:
         if gen:
             raise ToolError(f"{rel}.{gen[0]['column_name']} is a generated column; refusing to reconcile it")
 
+    @staticmethod
+    def _check_contract_shape(b: dict) -> None:
+        # The current proof and reconciliation engine implements this precise
+        # contract, not arbitrary keys, aggregate or one-to-many relationships.
+        if b.get("event_key") != "event_id" or b.get("cardinality") != "one_to_one":
+            raise ToolError("unsupported contract: requires event_id and one_to_one cardinality")
+        for group in ("parents", "rejections", "filters"):
+            if not isinstance(b.get(group), list) or not all(isinstance(i, str) for i in b[group]):
+                raise ToolError("invalid contract declaration")
+        for rel in list(b["parents"]) + [b["downstream"]] + b["rejections"]:
+            if not isinstance(rel, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?", rel):
+                raise ToolError("unsupported contract relation identifier")
+        if len(set(b["parents"])) != len(b["parents"]) or len(set(b["rejections"])) != len(b["rejections"]):
+            raise ToolError("duplicate declared parents or rejection relations")
+
     def _check_boundary(self, b: dict) -> None:
+        self._check_contract_shape(b)
         for rel in list(b["parents"]) + [b["downstream"]] + list(b["rejections"]):
             self.check_relation(rel)
+
+    def _check_batch_keys(self, b: dict, batch_date: str) -> None:
+        # NULL is not an accountable event identity. Do not allow a bad
+        # rejection row to turn every expected row into a filtered record.
+        rels = list(b["parents"]) + [b["downstream"]] + list(b["rejections"])
+        null_query = " union all ".join(
+            f"select 1 as invalid from {r} where batch_date = ? and event_id is null" for r in rels)
+        if self._q(f"select invalid from ({null_query}) limit 1", [batch_date] * len(rels)):
+            raise ToolError("contract has NULL event identity; cannot establish reconciliation")
+        if b["rejections"]:
+            filtered = ["batch_date = ?"] + [f"not coalesce(({f}), false)" for f in b["filters"]]
+            rejection = " union all ".join(
+                f"select event_id from {r} where batch_date = ?" for r in b["rejections"])
+            # The exclusion is by identity; require all eligible copies of a
+            # rejected identity to be accounted for. Duplicated/rogue/partial
+            # rejects are ambiguous rather than silently forgiven.
+            invalid = (f"with eligible as (select event_id, count(*) n from {self._src(b)} "
+                       f"where {' and '.join(filtered)} group by 1), "
+                       f"rejected as (select event_id, count(*) n from ({rejection}) group by 1) "
+                       "select 1 as invalid from rejected left join eligible using(event_id) "
+                       "where eligible.n is null or eligible.n <> rejected.n limit 1")
+            if self._q(invalid, [batch_date] * (1 + len(b["rejections"]))):
+                raise ToolError("rejected identities do not exactly match eligible upstream multiplicity")
 
     def reconcile_sql(self, b: dict) -> str:
         up = self._up_cte(b)
@@ -275,6 +328,7 @@ select
     def _t_reconcile(self, boundary: str, batch_date: str):
         b = self.boundary(boundary)
         self._check_boundary(b)
+        self._check_batch_keys(b, batch_date)
         sql = self.reconcile_sql(b)
         row = self._q(sql.replace("$d", "?"), [batch_date] * sql.count("$d"))[0]
         row = {k: int(v or 0) for k, v in row.items()}
@@ -286,7 +340,7 @@ select
         row["boundary"] = f"{self._label(b)} -> {b['downstream']}"
         s = (f"{self._label(b)} -> {b['downstream']} on {batch_date}: {row['upstream_rows']} in, "
              f"{row['downstream_rows']} out, filtered {row['declared_filtered']}, rejected {row['declared_rejected']}, "
-             f"missing {row['missing']}, duplicated {row['duplicated']}, extra {row['extra']}")
+             f"missing {row['missing']}, duplicated {row['duplicated']}, partial {row['partial']}, extra {row['extra']}")
         return sql.replace("$d", f"DATE '{batch_date}'"), row, s
 
     def _t_why_not(self, boundary: str, batch_date: str, event_id: str | None = None):

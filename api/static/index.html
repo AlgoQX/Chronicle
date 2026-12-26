@@ -374,6 +374,7 @@
       el("div", { class: "title-row" }, [
         el("span", { class: "muted mono", text: txt(rc.id) }),
         el("span", { class: "cat", text: txt(rc.category) }),
+        el("span", { class: "muted", text: rc.establishes_cause === false ? "Observation / lead (not a cause)" : (rc.proof && rc.proof.reproduced ? "Causal replay reproduced" : "Evidence-supported explanation; no causal replay") }),
         rc.stage ? el("span", { class: "muted", text: "at stage " + rc.stage }) : null
       ]),
       el("p", { text: txt(rc.statement) }),
@@ -397,8 +398,8 @@
     return card;
   }
 
-  function findingsTable(findings) {
-    var t = el("table", {}, [el("thead", {}, [el("tr", {}, ["Boundary", "Stage", "Missing", "Duplicated", "Extra", "First violated", "Evidence"].map(function (h) { return el("th", { text: h }); }))])]);
+  function findingsTable(findings, gaps) {
+    var t = el("table", {}, [el("thead", {}, [el("tr", {}, ["Boundary", "Stage", "Missing", "Duplicated", "Partial loss", "Extra", "First violated", "Evidence"].map(function (h) { return el("th", { text: h }); }))])]);
     var tb = el("tbody");
     (findings || []).forEach(function (f) {
       tb.appendChild(el("tr", { class: f.first_violated ? "first" : "" }, [
@@ -406,12 +407,13 @@
         el("td", { text: txt(f.stage) }),
         el("td", { class: "num", text: fmtNum(f.missing) }),
         el("td", { class: "num", text: fmtNum(f.duplicated) }),
+        el("td", { class: "num", text: fmtNum(f.partial) }),
         el("td", { class: "num", text: fmtNum(f.extra) }),
         el("td", { text: f.first_violated ? "yes" : "" }),
         el("td", {}, [evChips(f.evidence, false)])
       ]));
     });
-    if (!findings || !findings.length) tb.appendChild(el("tr", {}, [el("td", { colspan: 7, class: "muted", text: "No discrepancies found." })]));
+    if (!findings || !findings.length) tb.appendChild(el("tr", {}, [el("td", { colspan: 8, class: "muted", text: gaps && gaps.length ? "No verified discrepancies; evidence is incomplete." : "No discrepancies found." })]));
     t.appendChild(tb);
     return t;
   }
@@ -535,14 +537,14 @@
     m.appendChild(el("div", { class: "card" }, [el("p", { style: "margin:0", text: txt(r.summary) })]));
     if (r.narrative) {
       m.appendChild(el("div", { class: "card" }, [
-        el("p", { style: "margin:0 0 4px 0;font-weight:600", text: "Model narrative (citations verified against the evidence store)" }),
+        el("p", { style: "margin:0 0 4px 0;font-weight:600", text: "Model-generated draft (citation IDs exist; claims are not independently verified)" }),
         el("p", { style: "margin:0", text: txt(r.narrative) })]));
     }
 
     m.appendChild(el("h2", { text: "Reconciliation findings" }));
-    m.appendChild(findingsTable(r.findings));
+    m.appendChild(findingsTable(r.findings, r.evidence_gaps));
 
-    m.appendChild(el("h2", { text: "Root cause" + ((r.root_causes || []).length === 1 ? "" : "s") }));
+    m.appendChild(el("h2", { text: "Explanations and investigation leads" }));
     if (r.root_causes && r.root_causes.length) {
       r.root_causes.forEach(function (rc, i) { m.appendChild(causeCard(r, run, rc, i)); });
     } else {

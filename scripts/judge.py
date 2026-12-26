@@ -57,7 +57,7 @@ def show(report: dict, rt_root: Path) -> None:
         w("\nWhere (event-id reconciliation):")
         for f in report["findings"]:
             tag = "FIRST VIOLATED" if f.get("first_violated") else ("on alert lineage" if f.get("on_alert_lineage") else "independent")
-            w(f"  [{tag}] {f['boundary']}: {f['missing']} lost, {f['duplicated']} duplicated, {f['extra']} extra  {f['evidence']}")
+            w(f"  [{tag}] {f['boundary']}: {f['missing']} lost, {f['duplicated']} duplicated, {f.get('partial', 0)} partial, {f['extra']} extra  {f['evidence']}")
     w("\nWhy (accepted explanations):")
     if not [c for c in report["root_causes"] if c.get("establishes_cause", True)]:
         w("  Chronicle abstains: no explanation survived the checks and the proof step.")

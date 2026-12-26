@@ -225,7 +225,13 @@ def operational_checks(tb: Toolbox, batch_date: str, runs: list[dict], runs_ev: 
             gaps.append({"gap": f"no log lines for {run['run_id']}", "evidence": lg_ev})
         # a run recorded as successful whose own log ends in an unrecovered failure is contradictory telemetry;
         # a failure followed, in the same stage, by an explicit later success is recovered and only noted
-        terminal, recovered = _failure_lines(lg.get("lines", []))
+        lines = lg.get("lines", [])
+        if lg["log_lines_total"] > len(lines):
+            gaps.append({"gap": f"run log for {run['run_id']} is incomplete: retrieved {len(lines)} of "
+                         f"{lg['log_lines_total']} lines; terminal status cannot be verified", "evidence": lg_ev})
+            terminal, recovered = [], []
+        else:
+            terminal, recovered = _failure_lines(lines)
         if terminal and run["status"] == "success":
             issues.append({"kind": "contradictory_terminal_state", "evidence": [runs_ev, lg_ev],
                            "statement": (f"Run {run['run_id']} is recorded as successful [{runs_ev}], but its log has "
@@ -697,12 +703,17 @@ def counterbalance(hyps: list[dict], finding: dict | None = None) -> None:
 
     Two hypotheses that each explain a disjoint part of the loss (their explained counts add up to
     no more than what was lost) are complementary causes, not rivals."""
-    alive = [h for h in hyps if not h.get("rejected")]
+    alive = [h for h in hyps if not h.get("rejected")
+             and (h.get("source") != "model" or (
+                 h.get("establishes_cause", True) and (h.get("proof") or {}).get("reproduced") is True))]
     for h in alive:
         h["_score"] = sum(c["result"] == "pass" for c in h["critic"]) + 2 * bool(h.get("proof", {}).get("reproduced"))
     for h in hyps:
         if h.get("rejected"):
             h["critic"].append(_check("satpratipaksha", "n/a", "already rejected"))
+            continue
+        if h not in alive:
+            h["critic"].append(_check("satpratipaksha", "n/a", "model lead without causal replay cannot rival established evidence"))
             continue
         missing = (finding or {}).get("missing", 0)
         rivals = [r for r in alive if r is not h and r["category"] != h["category"]

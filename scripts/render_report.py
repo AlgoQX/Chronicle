@@ -18,11 +18,11 @@ def render(r: dict) -> str:
          f"**Verdict:** {r['verdict']} (domain {r.get('domain')}, severity {r.get('severity')})", "",
          "## Summary", "", r.get("summary", ""), ""]
     if r.get("findings"):
-        L += ["## Where (event-id reconciliation)", "", "| Boundary | Lost | Duplicated | Extra | Role | Evidence |",
-              "|---|---|---|---|---|---|"]
+        L += ["## Where (event-id reconciliation)", "", "| Boundary | Lost | Duplicated | Partial loss | Extra | Role | Evidence |",
+              "|---|---|---|---|---|---|---|"]
         for f in r["findings"]:
             role = "first violated" if f.get("first_violated") else ("on alert lineage" if f.get("on_alert_lineage") else "independent")
-            L.append(f"| {f['boundary']} | {f['missing']} | {f['duplicated']} | {f.get('extra', 0)} | {role} | {', '.join(f['evidence'])} |")
+            L.append(f"| {f['boundary']} | {f['missing']} | {f['duplicated']} | {f.get('partial', 0)} | {f.get('extra', 0)} | {role} | {', '.join(f['evidence'])} |")
         L.append("")
     for o in r.get("operational") or []:
         L.append(f"- Operational: {o['statement']}")

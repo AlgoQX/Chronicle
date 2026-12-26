@@ -258,6 +258,21 @@ class LLM:
                                         f"action {out.get('action')!r} not allowed" if isinstance(out, dict) else
                                         "not an object")
             return None
+        # Some OpenAI-compatible servers fall back to JSON-object or plain
+        # text mode, so a valid action name alone does not establish the
+        # rest of the schema. Reject malformed optional fields locally.
+        for key in ("reason", "tool", "args_json", "hypothesis", "expect_if_true", "evidence_request"):
+            if key in out and not isinstance(out[key], str):
+                self.last["why_invalid"] = f"invalid action field: {key}"
+                return None
+        if "proposal" in out:
+            prop = out["proposal"]
+            if (not isinstance(prop, dict)
+                    or any(k in prop and not isinstance(prop[k], str) for k in ("category", "statement", "commit"))
+                    or ("cites" in prop and (not isinstance(prop["cites"], list)
+                        or not all(isinstance(c, str) for c in prop["cites"])))):
+                self.last["why_invalid"] = "invalid proposal fields"
+                return None
         return out
 
     def plan_tools(self, context: str, already: list[str]) -> list[dict]:

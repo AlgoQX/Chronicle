@@ -11,6 +11,9 @@ import json
 import os
 import re
 import time
+
+import duckdb
+import yaml
 from pathlib import Path
 from typing import Any, TypedDict
 
@@ -29,6 +32,7 @@ class State(TypedDict, total=False):
     model_assessment: Any
     lineage: list
     contracts_ev: str
+    contract_gaps: list
     operational: list
     volume: dict
     gaps: list
@@ -79,10 +83,23 @@ def reconcile(s: State) -> State:
     run = next((r for r in runs if r["batch_date"] == d), None)
     # pin lineage to the code the failing run executed (latest recorded run if the batch never ran)
     sha = run["git_sha"] if run else (runs[-1]["git_sha"] if runs else None)
-    r = engine.reconcile_all(tb, d, sha=sha, dataset=s["alert"].get("dataset"))
-    base = engine.healthy_baseline(tb, r["contracts"], d, runs)
+    try:
+        r = engine.reconcile_all(tb, d, sha=sha, dataset=s["alert"].get("dataset"))
+        base = engine.healthy_baseline(tb, r["contracts"], d, runs)
+    except (ToolError, duckdb.Error, yaml.YAMLError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        # A partial or unsupported contract investigation cannot clear an
+        # alert or establish a causal claim. Retain already retrieved evidence
+        # and complete an explicit abstention (or independently proved
+        # operational failure), rather than crashing or passing incomplete work.
+        detail = str(exc) if isinstance(exc, ToolError) else type(exc).__name__
+        ev = s["store"].record("contract_evidence_gap", {"batch_date": d}, "", {"reason": detail},
+                               "reconciliation unavailable: " + detail)
+        return {"contracts": [], "recon": {}, "runs": runs, "runs_ev": runs_ev,
+                "baseline": {"healthy_runs": [], "checked": [], "last_healthy": None, "previous_run": None},
+                "lineage": [], "contracts_ev": ev.id,
+                "contract_gaps": [{"gap": "reconciliation unavailable: " + detail, "evidence": ev.id}]}
     return {"contracts": r["contracts"], "recon": r["recon"], "runs": runs, "runs_ev": runs_ev, "baseline": base,
-            "lineage": r["lineage"], "contracts_ev": r["contracts_evidence"]}
+            "lineage": r["lineage"], "contracts_ev": r["contracts_evidence"], "contract_gaps": []}
 
 
 def localise(s: State) -> State:
@@ -93,6 +110,7 @@ def operational(s: State) -> State:
     """Check the run itself before trusting reconciliation: a failed, missing or empty run, or
     missing telemetry, can never be cleared as a false alarm."""
     ops = engine.operational_checks(s["tb"], s["batch_date"], s["runs"], s["runs_ev"], s["baseline"], s["alert"])
+    ops["gaps"].extend(s.get("contract_gaps") or [])
     ds = s["alert"].get("dataset")
     if ds and not s.get("lineage"):
         ops["gaps"].append({"gap": f"the alerting dataset {ds} is not covered by any event-id contract, so the alert "
@@ -134,10 +152,10 @@ def assess_operational(s: State) -> State:
         verdict, domain, severity = "insufficient_evidence", "telemetry", "medium"
     parts = [i["statement"] for i in issues]
     if not issues:
-        parts.append(f"Every stage reconciles for {s['batch_date']}, but the alert can't be cleared as a false alarm "
-                     f"because telemetry is missing.")
+        parts.append(f"The {s['batch_date']} batch cannot be cleared as a false alarm: "
+                     f"{'contract evidence is incomplete' if s.get('contract_gaps') else 'required evidence is missing'}.")
     for f in s.get("findings") or []:
-        parts.append(f"{f['boundary']} lost {f['missing']} events and duplicated {f['duplicated']} [{f['evidence'][0]}].")
+        parts.append(_finding_summary(f))
     if gaps:
         parts.append("Evidence gaps: " + "; ".join(g["gap"] for g in gaps) + ".")
     hyps = []
@@ -290,7 +308,13 @@ def adaptive(s: State) -> State:
                 h.update(commit=match["sha"], files=match["files"], cause_time=match["date"])
             if not engine.proposal_establishes_cause(cat, hyps, fi):
                 h["establishes_cause"] = False
-            h["critic"] = engine.critic(tb, h, s["findings"][fi], s["contexts"][fi], s["batch_date"])
+            try:
+                h["critic"] = engine.critic(tb, h, s["findings"][fi], s["contexts"][fi], s["batch_date"])
+            except (ToolError, duckdb.Error, ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
+                ev = store.record("rejected_model_claim", {"hypothesis": h["id"]}, "",
+                                  {"reason": type(exc).__name__},
+                                  "unsupported model-proposed cause could not be tested")
+                h["critic"] = [engine._check("asiddha", "fail", "unsupported or incomplete proposed cause", ev.id)]
             h["rejected"] = any(c["result"] == "fail" and c["check"] in engine.HARD for c in h["critic"])
             if not h["rejected"] and not any(c["result"] == "pass" and c["check"] in ("viruddha", "savyabhicara")
                                              for c in h["critic"]):
@@ -316,6 +340,13 @@ def hypothesise(s: State) -> State:
         for h in hs:
             h["finding"] = i
         hyps.extend(hs)
+    # Two independently broken sibling stages can share the first
+    # three letters (e.g. fct_*). Never overwrite proof files or discard a
+    # valid recommendation due to colliding hypothesis IDs.
+    ids = [h["id"] for h in hyps]
+    for h in hyps:
+        if ids.count(h["id"]) > 1:
+            h["id"] = f"{h['id']}-F{h['finding'] + 1}"
     return {"hypotheses": hyps}
 
 
@@ -377,18 +408,28 @@ def score(s: State) -> State:
             h["reject_reason"] = f"computed confidence {h['confidence']} below 0.5"
     causes = [h for h in s["hypotheses"] if not h.get("rejected") and h.get("establishes_cause", True)]
     for i, f in enumerate(s["findings"]):
-        n = sum(h.get("explains", 0) for h in causes if h["finding"] == i)
+        estimates = [h.get("explains", 0) for h in causes if h["finding"] == i]
+        # Count estimates need not refer to disjoint identities. Their maximum
+        # is a conservative lower bound on explained loss, not their sum.
+        n = max(estimates, default=0)
         f["explained"] = min(n, f["missing"]) if n else 0
         f["unexplained"] = max(f["missing"] - n, 0) if n else f["missing"]
     explained = {h["finding"] for h in causes}
     unexplained = [i for i in range(len(s["findings"])) if i not in explained]
     verdict = "incident" if causes else "insufficient_evidence"
-    lost = sum(f["missing"] + f["duplicated"] for f in s["findings"])
+    lost = sum(f["missing"] + f["duplicated"] + f.get("partial", 0) + f.get("extra", 0)
+               for f in s["findings"])
     total = max(1, s["recon"][s["contracts"][0]["name"]]["upstream_rows"])
     frac = lost / total
     severity = "critical" if frac >= 0.05 else "high" if frac >= 0.01 else "medium" if lost else "low"
     return {"verdict": verdict, "summary": _summary(s, causes, unexplained), "domain": "data_integrity",
             "severity": severity}
+
+
+def _finding_summary(f: dict) -> str:
+    return (f"{f['boundary']} lost {f['missing']} events and duplicated {f['duplicated']}; "
+            f"partial multiplicity loss {f.get('partial', 0)}, unexpected identities {f.get('extra', 0)} "
+            f"[{f['evidence'][0]}].")
 
 
 def _summary(s: State, causes: list, unexplained: list) -> str:
@@ -398,9 +439,9 @@ def _summary(s: State, causes: list, unexplained: list) -> str:
              f"{r0['downstream_rows']} rows were ingested [{r0['evidence']}]."]
     for i, f in enumerate(s["findings"]):
         tag = "First violated contract" if f["first_violated"] else "Independent violation"
-        parts.append(f"{tag}: {f['boundary']} lost {f['missing']} events and duplicated {f['duplicated']} [{f['evidence'][0]}].")
+        parts.append(f"{tag}: {_finding_summary(f)}")
         if f.get("explained") and f.get("unexplained"):
-            parts.append(f"The accepted causes account for {f['explained']} of the {f['missing']} lost events; {f['unexplained']} remain unexplained.")
+            parts.append(f"At least {f['explained']} of the {f['missing']} lost events are accounted for by accepted causes; up to {f['unexplained']} remain unexplained (identity overlap is unverified).")
     for h in causes:
         p = h.get("proof", {})
         rep = " A sandboxed test reproduces it." if p.get("reproduced") else ""
@@ -409,7 +450,7 @@ def _summary(s: State, causes: list, unexplained: list) -> str:
         f = s["findings"][i]
         mut = [h for h in s["hypotheses"] if h["finding"] == i and h.get("establishes_cause") is False and not h.get("rejected")]
         known = f" What is known: {mut[0]['statement']}" if mut else ""
-        parts.append(f"The cause of the loss at {f['boundary']} could not be established from the available evidence.{known}")
+        parts.append(f"The cause of the contract discrepancy at {f['boundary']} could not be established from the available evidence.{known}")
     return " ".join(parts)
 
 
