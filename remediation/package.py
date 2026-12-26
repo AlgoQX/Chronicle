@@ -14,7 +14,7 @@ from investigator.evidence import verify_artifacts, verify_report
 MAX_BYTES = 20 * 1024 * 1024
 FIELDS = ("id", "cause_id", "category", "stage", "evidence_ids", "proposed_action",
           "change_type", "affected_scope", "risk", "impact", "validation_plan",
-          "rollback_plan", "limitations")
+          "rollback_plan", "limitations", "diagnosis", "revision_candidate", "affected_batches", "access_review")
 
 
 def canonical(value):
@@ -99,6 +99,20 @@ def load_report(report_path, root):
     }
 
 
+def approval_eligibility(item):
+    """Validation of a witness and review readiness are distinct gates."""
+    validation = item.get("validation")
+    if (not isinstance(validation, dict) or validation.get("status") != "validated"
+            or validation.get("source_unchanged") is not True):
+        return {"eligible": False, "reason": "A validated actionable witness and unchanged source are required."}
+    candidate = item.get("revision_candidate")
+    if (item.get("change_type") != "code_revision" or not isinstance(candidate, dict)
+            or candidate.get("status") != "available" or not candidate.get("diffs")
+            or not candidate.get("faulty_commit") or not candidate.get("parent_commit")):
+        return {"eligible": False, "reason": "An exact reviewed faulty-to-parent diff from sealed Git evidence is required; rebuild from a new report if evidence is missing."}
+    return {"eligible": True, "reason": "Validated witness, unchanged source and exact reviewed diff; approval remains advisory and self-declared."}
+
+
 def build(report_path, root):
     from .planner import recommend
     from .validation import validate_recommendation
@@ -112,11 +126,12 @@ def build(report_path, root):
         if not item["evidence_ids"] or any(ref not in known for ref in item["evidence_ids"]):
             raise ValueError("Recommendation references missing evidence")
         item["validation"] = validate_recommendation(report, recommendation, checked_path(root))
+        item["approval_eligibility"] = approval_eligibility(item)
         items.append(item)
     if len({item["id"] for item in items}) != len(items):
         raise ValueError("Duplicate recommendation id")
     package = {
-        "schema": 1, "source": source, "recommendations": items,
+        "schema": 2, "source": source, "recommendations": items,
         "status": "awaiting_human_review" if items else "no_change",
         "gate": {"human_decision_required": True, "execution_enabled": False},
         "next_evidence_needed": plan.get("next_evidence_needed", []),
@@ -133,6 +148,8 @@ def build(report_path, root):
 def verify(package, root):
     if not isinstance(package, dict):
         raise ValueError("Expected a package object")
+    if package.get("schema") != 2:
+        raise ValueError("Review package uses an earlier policy; rebuild from the original sealed report and review the new hash")
     body = {key: value for key, value in package.items() if key != "sha256"}
     if package.get("sha256") != digest(body):
         raise ValueError("Approval package seal mismatch")
@@ -153,10 +170,23 @@ def markdown(package):
              "", "Human decision required. This package cannot execute any change.", ""]
     for item in package["recommendations"]:
         lines.extend([f"## {item['id']}", ""])
-        for key in (*FIELDS[1:], "validation"):
+        for key in (*FIELDS[1:], "validation", "approval_eligibility"):
             # Indented text prevents strings from becoming Markdown instructions/HTML.
-            lines.extend([f"**{key.replace('_', ' ').title()}**", "",
-                          *("    " + row for row in json.dumps(item[key], ensure_ascii=False, indent=2).splitlines()), ""])
+            value = item[key]
+            lines.extend([f"**{key.replace('_', ' ').title()}**", ""])
+            if key == "revision_candidate" and isinstance(value, dict):
+                # Show real multiline diff rather than a JSON-escaped one-line string.
+                # Indent every row so untrusted file text cannot become Markdown.
+                metadata = {k: v for k, v in value.items() if k != "diffs"}
+                lines.extend("    " + row for row in json.dumps(metadata, ensure_ascii=False, indent=2, sort_keys=True).splitlines())
+                for candidate in value.get("diffs", []):
+                    lines.extend(["", "    For review, not applied:"])
+                    details = {k: v for k, v in candidate.items() if k != "unified_diff"}
+                    lines.extend("    " + row for row in json.dumps(details, ensure_ascii=False, indent=2, sort_keys=True).splitlines())
+                    lines.extend("    " + row for row in candidate["unified_diff"].splitlines())
+                lines.append("")
+            else:
+                lines.extend([*("    " + row for row in json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True).splitlines()), ""])
     if package["next_evidence_needed"]:
         lines.extend(["## Next evidence needed", "", *("    " + item for item in package["next_evidence_needed"]), ""])
     lines.extend(["## Limitations", "", *("- " + line for line in package["limitations"])])
