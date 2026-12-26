@@ -288,6 +288,13 @@ never blamed.
 - **No false all-clear.** A failed, missing or empty run, a volume drop, missing run logs, no healthy
   baseline or an alerting dataset outside every contract can never be cleared as a false alarm
   (`tests/test_triage.py`). Every report carries `domain`, `severity` and `evidence_gaps`.
+- **Zero is not missing evidence.** Empty, successfully decoded source tables retain their typed
+  schema without inventing records. A valid zero-event batch with a manifest and run record can
+  be reported as an empty-batch incident. Missing or structurally corrupt required source data
+  instead produces a sealed `insufficient_evidence` report and a stage-specific evidence gap,
+  without a model narrative or remediation recommendation. Malformed run-log lines are counted
+  separately and prevent an unsupported false-alarm clearance. Failure to persist a report is
+  still an execution error, never a successful investigation.
 - **Pinned lineage.** Contracts are read as a DAG from the pipeline repo at the failing run's commit,
   so a later edit can't change what is reconciled.
 - **Demo routes locked.** The API is read-only unless `CHRONICLE_DEMO=1` and a token are set; demo runs

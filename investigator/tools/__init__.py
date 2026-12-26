@@ -56,8 +56,10 @@ class Toolbox:
         self.snap_dir = Path(snap_dir)
         self.repo = Path(repo)
         self.store = store
-        self.con = readonly.connect(self.snap_dir / "warehouse.duckdb")
         self.manifest = json.loads((self.snap_dir / "manifest.json").read_text())
+        if not isinstance(self.manifest, dict):
+            raise ToolError("manifest must be an object")
+        self.con = readonly.connect(self.snap_dir / "warehouse.duckdb")
         self.calls = 0
         self._contracts = None
         self._contracts_sha = None
@@ -524,10 +526,16 @@ from {self._src(b)} u where u.batch_date = $d group by 1 order by 1"""
         for r in rows:
             r["fields"] = json.loads(r["fields"]) if r["fields"] else {}
         found = self._q("select count(*) c from obs.run_logs where run_id = ?", [run_id])[0]["c"]
+        bad = 0
+        if self._q("select 1 from information_schema.tables where table_schema = 'obs' "
+                   "and table_name = 'snapshot_quality'"):
+            bad = self._q("select malformed_log_lines as n from obs.snapshot_quality")[0]["n"]
         s = f"{len(rows)} matching log lines for {run_id} ({found} lines in run log)"
         if found == 0:
             s = f"no log lines exist for {run_id}"
-        return sql, {"lines": rows, "log_lines_total": found}, s
+        if bad:
+            s += f"; {bad} malformed log line(s) in snapshot (cannot reliably attribute to a run)"
+        return sql, {"lines": rows, "log_lines_total": found, "malformed_log_lines": bad}, s
 
     def _t_git_ancestor(self, ancestor: str, deployed: str):
         ancestor, deployed = self._require_commit(ancestor), self._require_commit(deployed)

@@ -15,6 +15,23 @@ from pathlib import Path
 import duckdb
 
 
+# JSON inference cannot infer columns from zero records. These empty-table
+# schemas describe known observation types, not synthetic observations.
+EMPTY_SCHEMAS = {
+    "landing.events": "event_id varchar, shipment_id varchar, status varchar, event_ts varchar, "
+                      "origin_pin varchar, dest_pin varchar, region varchar, weight_kg double, "
+                      "payment_mode varchar, shipper_gstin varchar, consignee_mobile varchar, "
+                      "consignee_kyc varchar, batch_date date, source_file varchar, line_no bigint, "
+                      "landing_offset bigint, ingest_offset bigint",
+    "landing.manifests": "batch_date date, total_events bigint, shipments bigint, regions varchar",
+    "obs.run_logs": "ts varchar, level varchar, run_id varchar, stage varchar, event varchar, fields varchar",
+    "obs.iam_audit": "ts varchar, actor varchar, action varchar, principal varchar, resource varchar, "
+                     "added varchar, removed varchar, source_commit varchar",
+    "obs.refdata_versions": "dataset varchar, version varchar, loaded_at varchar, rows bigint, source varchar",
+    "obs.dbt_failures": "batch_date varchar, output varchar",
+}
+
+
 def build(runtime_root: Path, incident_id: str) -> Path:
     root = Path(runtime_root)
     snap_dir = root / "snapshots" / incident_id
@@ -31,6 +48,7 @@ def build(runtime_root: Path, incident_id: str) -> Path:
     # Ingest order skips regions the ingest couldn't read. Which regions those were is taken from the
     # data (a region with landed events but no ingested rows), not from log lines, which can lie.
     log_rows = []
+    malformed_log_lines = 0
     for log in sorted((root / "logs").glob("*.jsonl")):
         for line in log.read_text().splitlines():
             if not line.strip():
@@ -38,8 +56,11 @@ def build(runtime_root: Path, incident_id: str) -> Path:
             try:
                 rec = json.loads(line)
             except json.JSONDecodeError:
-                continue  # an unparseable log line is missing telemetry, not a reason to stop
-            if not isinstance(rec, dict):
+                malformed_log_lines += 1
+                continue
+            if not isinstance(rec, dict) or any(not isinstance(rec.get(k), str) or not rec[k]
+                                                for k in ("ts", "level", "run_id", "stage", "event")):
+                malformed_log_lines += 1
                 continue
             log_rows.append({"ts": rec.get("ts"), "level": rec.get("level"), "run_id": rec.get("run_id"),
                              "stage": rec.get("stage"), "event": rec.get("event"),
@@ -71,9 +92,14 @@ def build(runtime_root: Path, incident_id: str) -> Path:
     con = duckdb.connect(str(db))
     try:
         con.execute("create schema landing; create schema obs;")
+        con.execute("create table obs.snapshot_quality(malformed_log_lines bigint)")
+        con.execute("insert into obs.snapshot_quality values (?)", [malformed_log_lines])
         for name, rows in [("landing.events", landing_rows), ("landing.manifests", manifests),
                            ("obs.run_logs", log_rows), ("obs.iam_audit", audit), ("obs.refdata_versions", refv),
-                           ("obs.dbt_failures", dbt_fail or [{"batch_date": None, "output": None}])]:
+                           ("obs.dbt_failures", dbt_fail)]:
+            if not rows:
+                con.execute(f"create table {name} ({EMPTY_SCHEMAS[name]})")
+                continue
             f = staging / f"{name}.jsonl"
             f.write_text("".join(json.dumps(r) + "\n" for r in rows) or "{}\n")
             if name == "landing.manifests":

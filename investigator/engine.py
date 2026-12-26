@@ -226,9 +226,14 @@ def operational_checks(tb: Toolbox, batch_date: str, runs: list[dict], runs_ev: 
         # a run recorded as successful whose own log ends in an unrecovered failure is contradictory telemetry;
         # a failure followed, in the same stage, by an explicit later success is recovered and only noted
         lines = lg.get("lines", [])
+        if lg.get("malformed_log_lines"):
+            gaps.append({"gap": f"snapshot contains {lg['malformed_log_lines']} malformed run-log line(s); "
+                                 "terminal status cannot be verified", "evidence": lg_ev})
         if lg["log_lines_total"] > len(lines):
             gaps.append({"gap": f"run log for {run['run_id']} is incomplete: retrieved {len(lines)} of "
                          f"{lg['log_lines_total']} lines; terminal status cannot be verified", "evidence": lg_ev})
+            terminal, recovered = [], []
+        elif lg.get("malformed_log_lines"):
             terminal, recovered = [], []
         else:
             terminal, recovered = _failure_lines(lines)

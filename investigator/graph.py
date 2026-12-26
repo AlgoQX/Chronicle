@@ -10,7 +10,9 @@ import datetime as dt
 import json
 import os
 import re
+import subprocess
 import time
+from functools import wraps
 
 import duckdb
 import yaml
@@ -33,6 +35,7 @@ class State(TypedDict, total=False):
     lineage: list
     contracts_ev: str
     contract_gaps: list
+    fatal_evidence_gap: bool
     operational: list
     volume: dict
     gaps: list
@@ -58,6 +61,43 @@ class State(TypedDict, total=False):
     summary: str
     extra_evidence: list
     report: dict
+
+
+# Source schemas, files and tools are external evidence, not assumptions the
+# investigator may silently fill in. A supported node can encounter malformed
+# rows, missing tables/files, or a tool failure. Route those failures to a sealed
+# abstention without allowing later nodes or the model to infer a diagnosis.
+EVIDENCE_FAILURES = (ToolError, duckdb.Error, yaml.YAMLError, OSError,
+                     subprocess.SubprocessError, ValueError, TypeError, KeyError,
+                     AttributeError, IndexError, OverflowError, RecursionError)
+
+
+def _evidence_guard(name, fn):
+    @wraps(fn)
+    def guarded(s: State) -> State:
+        try:
+            return fn(s)
+        except EVIDENCE_FAILURES as exc:
+            # Do not copy raw exception text (which can contain retrieved data,
+            # query literals or local paths) into the evidence/report.
+            reason = type(exc).__name__
+            ev = s["store"].record("investigation_evidence_gap", {"stage": name}, "",
+                                   {"failure_type": reason, "completed": False},
+                                   f"{name} could not complete ({reason}); evidence unavailable")
+            gap = {"gap": f"The {name} step could not complete ({reason}); retrieve valid, complete evidence before retrying.",
+                   "evidence": ev.id}
+            return {"fatal_evidence_gap": True, "verdict": "insufficient_evidence", "domain": "telemetry",
+                    "severity": "high", "gaps": [*(s.get("gaps") or []), gap],
+                    "hypotheses": [], "contexts": [],
+                    "summary": f"Investigation stopped at {name}: evidence is incomplete [{ev.id}]. "
+                               "No root cause or healthy outcome is established."}
+    return guarded
+
+
+def _continue_or_report(next_node):
+    def route(s: State) -> str:
+        return "report" if s.get("fatal_evidence_gap") else next_node
+    return route
 
 
 def triage(s: State) -> State:
@@ -129,6 +169,8 @@ def operational(s: State) -> State:
 
 
 def route_after_localise(s: State) -> str:
+    if s.get("fatal_evidence_gap"):
+        return "report"
     if s.get("operational"):
         return "assess_operational"
     if s["findings"]:
@@ -473,7 +515,7 @@ def report(s: State) -> State:
     store, llm = s["store"], s["llm"]
     summary = s["summary"]
     narrative = None
-    if llm.enabled and s["verdict"] != "false_alarm":
+    if llm.enabled and s["verdict"] != "false_alarm" and not s.get("fatal_evidence_gap"):
         # The model only rewrites the verified summary for readability. Its text is kept beside the
         # deterministic summary (never instead of it) and only if every citation is in the store.
         text = llm.narrative(summary)
@@ -518,7 +560,7 @@ def report(s: State) -> State:
         "rejected_hypotheses": [{"id": h["id"], "category": h["category"], "statement": h["statement"],
                                  "reason": h["reject_reason"], "critic": h["critic"], "source": h.get("source", "engine"),
                                  "confidence": h.get("confidence")} for h in rejected],
-        "stats": {"tool_calls": s["tb"].calls, "llm_calls": llm.calls, "llm_tokens": llm.tokens,
+        "stats": {"tool_calls": s["tb"].calls if s.get("tb") is not None else 0, "llm_calls": llm.calls, "llm_tokens": llm.tokens,
                   "llm_logical_calls": llm.logical_calls, "llm_transport_calls": llm.transport_calls, "llm_usage_missing_attempts": llm.usage_missing_attempts,
                   "latency_s": round(time.time() - s["t0"], 2), "planner": llm.name,
                   "evidence_records": len(store.items), "structured_output": llm.format_used,
@@ -527,8 +569,11 @@ def report(s: State) -> State:
     }
     rep = seal(rep, store)
     root = Path(s["runtime_root"])
-    (root / "reports" / f"{s['incident_id']}.json").write_text(json.dumps(rep, indent=2, default=str))
-    s["tb"].close()
+    try:
+        (root / "reports" / f"{s['incident_id']}.json").write_text(json.dumps(rep, indent=2, default=str))
+    finally:
+        if s.get("tb") is not None:
+            s["tb"].close()
     return {"report": rep}
 
 
@@ -537,21 +582,20 @@ def build_graph():
     for name, fn in [("triage", triage), ("snapshot", take_snapshot), ("reconcile", reconcile), ("localise", localise), ("operational", operational),
                      ("assess_false_alarm", assess_false_alarm), ("assess_operational", assess_operational), ("correlate", correlate), ("adaptive", adaptive),
                      ("hypothesise", hypothesise), ("critic", critic), ("prove", prove), ("score", score), ("report", report)]:
-        g.add_node(name, fn)
+        # Triage must be able to create the report/evidence destination; a
+        # failure to persist a report is a real output failure, not a fabricated
+        # successful abstention. Guard the evidence-dependent work only.
+        g.add_node(name, fn if name in ("triage", "report") else _evidence_guard(name, fn))
     g.set_entry_point("triage")
     g.add_edge("triage", "snapshot")
-    g.add_edge("snapshot", "reconcile")
-    g.add_edge("reconcile", "localise")
-    g.add_edge("localise", "operational")
+    for node, target in [("snapshot", "reconcile"), ("reconcile", "localise"), ("localise", "operational"),
+                         ("correlate", "hypothesise"), ("hypothesise", "critic"), ("critic", "adaptive"),
+                         ("adaptive", "prove"), ("prove", "score")]:
+        g.add_conditional_edges(node, _continue_or_report(target), {target: target, "report": "report"})
     g.add_conditional_edges("operational", route_after_localise, {"correlate": "correlate", "assess_false_alarm": "assess_false_alarm",
-                                                                  "assess_operational": "assess_operational"})
+                                                                  "assess_operational": "assess_operational", "report": "report"})
     g.add_edge("assess_false_alarm", "report")
     g.add_edge("assess_operational", "report")
-    g.add_edge("correlate", "hypothesise")
-    g.add_edge("hypothesise", "critic")
-    g.add_edge("critic", "adaptive")
-    g.add_edge("adaptive", "prove")
-    g.add_edge("prove", "score")
     g.add_edge("score", "report")
     g.add_edge("report", END)
     return g.compile()
