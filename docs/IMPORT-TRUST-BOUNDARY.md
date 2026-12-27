@@ -30,8 +30,7 @@ is separate. The following checks are defense in depth, not a security sandbox.
 - Masking: known-key/pattern masking remains supplemental only; it cannot
   certify anonymization or redact every possible private value, especially
   declared source fields, logs, Git content, warehouse columns or model
-  queries. Supply only reviewed synthetic or independently approved sanitized
-  exports. A dataset with unreviewed schemas is outside this scope.
+  queries. Supply only independently reviewed immutable synthetic fixtures; real and raw production data (including sanitized production exports) are outside this contest scope. A dataset with unreviewed schemas is outside this scope.
 - Evidence integrity: hashes and independent evidence-log checks detect
   changes relative to retained trusted records. An attacker can regenerate
   the unsigned chain and a matching log/report. Preserve the run receipt

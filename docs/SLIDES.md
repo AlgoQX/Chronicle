@@ -1,7 +1,7 @@
-# Chronicle: slide outline (8 slides)
+# Chronicle: eight-part speaking outline (not the ten-slide deck)
 
 
-Working outline, not the final submitted presentation. Frozen verification below is separate from deck-link approval. Historical deterministic investigator
+This independent eight-part speaking outline is not the ten-slide presentation or a submission receipt. Frozen verification below is separate from deck-link approval. Historical deterministic investigator
 results are documented in `bench/server_validation/README.md`.
 
 ---
@@ -53,8 +53,8 @@ Each dbt model carries its contract under `meta.chronicle`: upstream, event key,
 such as `status = 'TEST'`, and rejection models such as `rej_shipment_events`. Ingest has the same
 contract in `config.yaml`. Reconciliation is an anti-join per boundary that subtracts declared
 filters and rejections first. In the hero batch the validation stage takes 10,000 in and puts
-9,959 out: 26 TEST events filtered, 15 malformed PINs rejected, zero missing. Without declared
-contracts, those 41 would look like loss. In this build every demo stage is one-to-one; fan-out and pending are in the
+9,960 out: 24 TEST events filtered, 16 malformed PINs rejected, zero missing. Without declared
+contracts, those 40 would look like loss. In this build every demo stage is one-to-one; fan-out and pending are in the
 contract format but not used by the demo pipeline.
 
 ---
@@ -67,8 +67,8 @@ On slide:
 - Deterministic engine decides: reconciliation, localisation, the critic, confidence.
 - The model (optional) picks one strict-JSON action per round: probe, propose, request evidence,
   stop or abstain. It never sets the verdict or the score.
-- Evidence store: every tool call gets an id, query, timestamp and SHA-256; uncited or altered
-  evidence is rejected in code.
+- Evidence store: every tool call gets an id, query, timestamp and SHA-256; uncited or internally inconsistent
+  evidence is rejected in code; the unsigned chain is not tamper-proof.
 
 Speaker notes:
 If no violation is found, the graph branches to a false-alarm assessment, which is how the Diwali
@@ -108,16 +108,16 @@ On slide:
   can't create duplicates) and `source_under_delivery` (landing holds all 10,000 events).
 - Verdict: `retry_replay_bug`, all five checks pass. By default 75%, proof marked discrepancy-only,
   because Chronicle doesn't execute Python it pulled from the pipeline; with the opt-in sandbox
-  (`CHRONICLE_PYTHON_REPLAY=sandbox`) the replay reproduces it and the score is 88%.
+  (`CHRONICLE_PYTHON_REPLAY=sandbox`) a successful independently isolated replay would score 88%.
 
 Speaker notes:
 The decisive check is contradictory evidence: the retry hypothesis predicts that the missing events are exactly the
 failed chunk and the duplicates exactly the replayed one. The run log says the write failed at
-offset 2100 and the code replayed offset 1800. The profile shows missing offsets 2100-2399 and
-duplicated offsets 1800-2099, an exact match. Confidence is a heuristic score, not a calibrated probability and not the model's opinion: it is
+offset 5400 and the code replayed offset 5100. The profile shows missing offsets 5400-5699 and
+duplicated offsets 5100-5399, an exact match. Confidence is a heuristic score, not a calibrated probability and not the model's opinion: it is
 (passes + 2 x reproduced) / (passes + 2 x reproduced + 2 x failures + 1), capped at 0.75 without a
 reproduction: 5/6 capped to 0.75 by default, 7/8 = 0.88 with the opt-in replay. The
-whole investigation took 32 tool calls and under 4 seconds.
+exact seed-1 default investigation used 46 tool calls.
 
 ---
 
@@ -129,7 +129,7 @@ On slide:
   intact); the healthy control must not. It proves the sample, not the whole batch.
 - Live proof: the new staging filter (`novel_stg`). Chronicle parses both versions of the dbt SQL,
   replays them on the same rows in an in-memory DuckDB, and the faulty one alone reproduces the loss
-  (86%, every proof file verifies with `verify_report.py --full`).
+  (83%, every proof file verifies with `verify_report.py --full`).
 - Replay scope comes from the parsed SQL: row-at-a-time on a sample, cross-row SQL on the whole
   batch, joins or unparsed SQL get no causal replay. Retrieved Python isn't executed by default.
 - Why-not witness for one lost shipment: rule out every admissible path (declared filter,
@@ -138,17 +138,17 @@ On slide:
 - Proof bundle: input sha256, both versions, observed defect, outcome. Every artifact hash is
   in the sealed, hash-chained evidence log.
 - Judge mode: `generate`, `investigate`, `reveal` as separate steps. Seed, truth and an input digest
-  are sealed first; reveal re-verifies the exact report and every proof file before scoring. Or
-  point it at your own snapshot (investigated as a private copy).
+  are sealed first; reveal re-verifies the exact report and every proof file before scoring.
+  Pick any synthetic seed. Do not upload real data or arbitrary external snapshots.
 
 Speaker notes:
 The hero is the discrepancy demo: 10,000 in, 10,000 out, a green dashboard, and Chronicle still
 finds 300 lost and 300 duplicated by event id. The proof moment is the staging filter: the dbt SQL
 from both commits is replayed on identical rows in an in-memory DuckDB with external access off, and
 only the faulty version loses the events. With the opt-in sandbox, the hero's ingest.py replay
-(faulty loses 2100-2399, duplicates 1800-2099; parent loses nothing) runs too. Permission loss can't be replayed read-only, so confidence is capped at
+(faulty loses 5400-5699, duplicates 5100-5399; parent loses nothing) can run if independently verified isolation is available. Permission loss can't be replayed read-only, so confidence is capped at
 75% and the limitation is in the report. Anyone can rerun `scripts/verify_report.py` to check that
-the report and evidence log were not edited after sealing.
+the report and evidence log are consistent and match recorded digests. Unsigned coordinated resealing can still verify; preserve a trusted independent receipt.
 
 ## 8. Verification, limitations, and human-reviewed remediation
 
@@ -160,7 +160,7 @@ On slide:
 - Model planning is optional and advisory. End-to-end improvement is not demonstrated. Synthetic tests are not production guarantees.
 
 Speaker notes:
-Three benchmark seeds are regression cases and one is fresh. Retrieved Python is disabled by default. The proof hashes establish integrity, not independent source authenticity, and a package decision records a self-declared reviewer, not authenticated identity. The Level 2 package is available through CLI and read-only API; earlier verification: 95 focused tests, four subtests and four sealed packages passed; see `docs/Chronicle-Level2-Verification.md`. The validator can only establish the captured supported witness, not broader rollout safety. Chronicle finds the trace, proves what it can, and stops for human review.
+For the historical Level 1 benchmark, three seeds are regression cases and one is fresh. Retrieved Python is disabled by default. The proof hashes establish integrity, not independent source authenticity, and a package decision records a self-declared reviewer, not authenticated identity. The Level 2 package is available through CLI and read-only API; earlier verification: 95 focused tests, four subtests and four sealed packages passed; see `docs/Chronicle-Level2-Verification.md`. The validator can only establish the captured supported witness, not broader rollout safety. Chronicle finds the trace, proves what it can, and stops for human review.
 
 
 ## Historical metrics only: final deck requires new verified evidence
@@ -183,3 +183,5 @@ Exact same-seed regression 66873386100349984 (not fresh unseen): 20/20 exact, 20
 Four named seed-1 synthetic examples on exact 9dffe5980fca248dc69a648d85eb43c2050c7e5d: 145 local tools, 149 evidence records, 6 referenced hashed artifacts. Report/sidecar/proof and advisory JSON/Markdown packages verified, unchanged input inventories, zero model calls/tokens, no decisions or execution.
 
 External final sign-off is separate; do not infer production readiness or submission.
+
+For subsequent fresh and independent reviewer-reported synthetic results, including held-out mechanisms that remain unnamed, consult [fresh verification](Chronicle-Fresh-Blind-Verification.md); use the actual ten-slide deck when presenting.

@@ -4,10 +4,15 @@
     "4b3fa41": "Fresh 20-case benchmark 20/20 exact/safe/unchanged, 15/15 applicable localisation; full suite failed with 664 pass,17 skips,13 dual-connection setup errors. Those results belong to 4b3 only.",
     "b7750f2": "649 collected IDs,632 passed,17 skipped,7 subtests; historical."
   },
-  "named_examples": "PENDING; no regenerated example, PDF or deck current claims",
+  "named_examples": {
+    "status": "COMPLETE (four exact seed-1 examples, not blind)",
+    "receipt": "Chronicle-9dffe-named-demo-receipt.json",
+    "sha256": "085b3bfeb5c8c9deaf548cc6bec940b4595250f761a11144fbf7b701ca279efe"
+  },
   "regression": {
     "seed": 66873386100349984,
-    "status": "PENDING (same earlier seed; not fresh unseen)"
+    "status": "COMPLETE (same earlier seed; not fresh unseen)",
+    "receipt": "Chronicle-9dffe-regression-receipt.json"
   },
   "seed4": {
     "artifact_digests": {
@@ -52,5 +57,6 @@
     "subtests_passed": 7,
     "wall_seconds": 2477.83
   },
-  "tree": "a642825aca60e727aee0c6c95a8935425ca9831a"
+  "tree": "a642825aca60e727aee0c6c95a8935425ca9831a",
+  "receipt_scope": "Original local full suite and seed-4 receipt; subsequent documentation amendment records completion of separately verified examples and replay. Historical digests and outcomes retained unchanged."
 }

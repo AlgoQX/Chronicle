@@ -7,15 +7,14 @@
 
 ## Verified exact executable candidate
 
-`9dffe5980fca248dc69a648d85eb43c2050c7e5d`: 686 of 703 collected test IDs passed, 17 OS-sandbox environment skips, seven subtests passed, no failures/errors. Same previously recorded seed: 20/20 exact, safe and unchanged; 15/15 applicable localisation. Four exact named reports and review packages verified; no decision or execution. These are synthetic results only, not new unseen accuracy or production certification. See [exact verification](docs/Chronicle-Level2-Verification.md) and [synthetic import limits](docs/IMPORT-TRUST-BOUNDARY.md).
+`9dffe5980fca248dc69a648d85eb43c2050c7e5d`: 686 of 703 collected test IDs passed, 17 OS-sandbox environment skips, seven subtests passed, no failures/errors. Same previously recorded seed: 20/20 exact, safe and unchanged; 15/15 applicable localisation. Four exact named reports and review packages verified; no decision or execution. A separate fresh synthetic draw returned 20/20 exact/safe/unchanged, 16/16 localisation; the independent reviewer reports another 80/80 exact/safe and 703 passed without skips in their environments. Scope and artifact limits: [fresh verification](docs/Chronicle-Fresh-Blind-Verification.md). None establishes production certification. See [exact verification](docs/Chronicle-Level2-Verification.md) and [synthetic import limits](docs/IMPORT-TRUST-BOUNDARY.md).
 
 
 The alert says something is off; Chronicle says which stage, why, and proves it.
 
 Chronicle is a read-only incident investigator for data platforms, built for the
-Shaastra FedEx Hackathon 2027 (IIT Madras), track "Self-Healing Platform". It takes an
-abnormal signal from a live data platform and works out what went wrong, where and why, with a
-confidence level and evidence that an engineer can check without trusting the tool.
+Shaastra FedEx Hackathon 2027 (IIT Madras), track "Self-Healing Platform". It takes a synthetic platform alert and works out what went wrong, where and why, with a
+confidence level and evidence that an engineer can check independently. Real or raw production data is outside the contest prototype’s supported input scope.
 
 ## The problem
 
@@ -39,8 +38,8 @@ must be settled. Each event id must leave the stage in exactly one of these ways
 
 Anything else is a discrepancy: an event that is missing, duplicated, partially written, or extra.
 Because filters and rejections are declared, ordinary transformations are not reported as data loss.
-In the hero batch, `int_shipment_events_valid` takes 10,000 events in and puts 9,959 out: 26 TEST
-events are filtered and 15 events with malformed PINs are rejected, so that boundary reconciles with
+In the hero batch, `int_shipment_events_valid` takes 10,000 events in and puts 9,960 out: 24 TEST
+events are filtered and 16 events with malformed PINs are rejected, so that boundary reconciles with
 zero missing.
 Contracts live next to the code they describe: `meta.chronicle` on each dbt model and
 `contracts.ingest` in the pipeline's `config.yaml`.
@@ -63,7 +62,7 @@ Other targets:
 make ui        # read-only incident viewer on http://127.0.0.1:8000
 make demo-ui   # adds the scenario run buttons; needs CHRONICLE_DEMO_TOKEN (16+ chars), localhost only
 make test      # pytest
-make bench     # random unseen fault combinations, writes bench/RESULTS_latest.md
+make bench     # random synthetic fault combinations, writes bench/RESULTS_latest.md
 ```
 
 Manual equivalent of `make setup && make demo`:
@@ -85,7 +84,7 @@ See [Level 2 live demonstration and reproduction](docs/LEVEL2-DEMO.md).
 
 ## Judge mode
 
-A judge picks any seed, or brings their own platform snapshot, and Chronicle starts from the alert alone:
+A judge picks any seed, and Chronicle starts from the synthetic alert alone. The optional snapshot path is restricted to independently reviewed immutable synthetic fixtures; do not provide real data or arbitrary external snapshots:
 
 ```bash
 python scripts/judge.py generate 4242      # random faults plus decoy commits and misleading log lines; prints a run id
@@ -120,16 +119,15 @@ bounded read, sha256 equal to the one recorded in the cited evidence record).
 
 Each scenario builds a fresh platform, runs three healthy daily batches, injects its fault (or none)
 into the fourth batch, lets the independent monitor raise its alert, and hands Chronicle only the alert.
-Ground truth is written for the benchmark and never shown to the investigator. The numbers below come
-from historical synthetic reports of the default seed, not a new integrated-release run; check current sealed output for the exact commit and metrics.
+Ground truth is written for the benchmark and never shown to the investigator. The four named seed-1 examples (hero, novel_stg, no_trail_decoy and diwali) are regenerated on the exact executable candidate. Other illustrative values below come from historical synthetic reports; check each current sealed output for the commit and metrics.
 
 | Scenario | What is injected | What Chronicle concludes |
 |---|---|---|
-| `hero` | A refactor of the ingest retry path replays the last committed chunk instead of the failed one. 10,000 events in, 10,000 rows out. | Incident. First violated contract at ingest: 300 events lost, 300 duplicated. Cause `retry_replay_bug`, the retry refactor commit (its sha differs per build). By default 75% with the proof marked discrepancy-only, because retrieved Python is not executed; with `CHRONICLE_PYTHON_REPLAY=sandbox` it is reproduced by a sandboxed test and scores 88%. Rivals `transient_network` and `source_under_delivery` rejected. |
+| `hero` | A refactor of the ingest retry path replays the last committed chunk instead of the failed one. 10,000 events in, 10,000 rows out. | Incident. First violated contract at ingest: 300 events lost, 300 duplicated. Cause `retry_replay_bug`, the retry refactor commit (its sha differs per build). By default 75% with the proof marked discrepancy-only, because retrieved Python is not executed; with `CHRONICLE_PYTHON_REPLAY=sandbox`, a successful replay under independently verified isolation would score 88%. Rivals `transient_network` and `source_under_delivery` rejected. |
 | `timezone` | A dbt change partitions `fct_shipment_events` by the UTC date instead of the IST date. | Incident. 290 events lost at `fct_shipment_events`, all of them between 00:00 and 05:30 IST. Cause `tz_partition`, evidenced commit (SHA varies per build), 88%, reproduced. |
 | `new_pins` | Newly allotted PIN codes that the reference table does not know yet. No code change. | Incident. 98 events lost at `int_shipment_events_valid`: the inner join on the PIN table drops them instead of rejecting them. Cause `unknown_pin_dropped`, 88%, reproduced. |
 | `permission` | A Terraform "least privilege" change removes the ingestion account's read grant on one landing region. | Incident. 2,181 events lost at ingest, exactly the east region. Cause `permission_revoked`, evidenced commit (SHA varies per build), 75%. Not reproducible: the report states that IAM state can't be replayed read-only in a sandbox, so the cause rests on change correlation. |
-| `diwali` | A Diwali traffic spike (26,000 events, 2.6x the trailing average) trips the volume alert. | False alarm. All 26,000 events are accounted for at all 4 boundaries; the holiday calendar shows Diwali on the batch date. |
+| `diwali` | A Diwali traffic spike (26,000 events, 2.6x the trailing average) trips the volume alert. | False alarm. All 26,000 events are accounted for at all 5 boundaries; the holiday calendar shows Diwali on the batch date. |
 | `no_trail` | Rows deleted out of band after ingest, and the run log is lost. | Insufficient evidence. 366 events lost at ingest. `source_under_delivery` is contradicted by the landing totals, and the change in row count after the run can't establish a cause on its own (capped at 40%), so Chronicle reports that the cause could not be established instead of guessing. |
 | `novel_stg` | A commit filters COD events out of the staging model. No named cause covers this mechanism. | Incident at `stg_shipment_events`, generic `code_change` blamed on the exact commit, reproduced by replaying the faulty and previous model on the same rows. |
 | `cod_branch` | A commit to the second mart `fct_cod_collections` drops some COD events; `fct_shipment_events` is fine. | Incident on the branch, found by walking the contract DAG from the alerting dataset; exact commit, reproduced. |
@@ -140,8 +138,7 @@ from historical synthetic reports of the default seed, not a new integrated-rele
 
 In the hero run the conventional dashboards stay green (ingest row count matches, freshness OK, dbt
 run succeeded). The signal comes from a business-integrity check: 339 manifested shipments have no
-status update, coverage 96.61% against a 99% threshold. The hero investigation made 32 tool calls
-and took 3.8 seconds with the deterministic planner.
+status update, coverage 96.61% against a 99% threshold. The exact seed-1 hero investigation made 46 tool calls with the deterministic planner.
 
 ## How it works
 
@@ -192,7 +189,7 @@ Each check cites the evidence record it ran on. Machine-readable check identifie
 | Evidence validity | Every cited evidence record exists, verifies by hash, and shows the claimed signal. | All 4 cited records verify. |
 | Temporal precedence | The cause happened after the last healthy run and before the failing run. | Commit at 14:10 IST on Dec 20, between the two runs. |
 | Baseline comparison | The same signal does not also appear in healthy runs. | Healthy runs retried twice and always replayed the failed offset. |
-| Contradictory evidence | Nothing opposes what the hypothesis predicts. | Predicted missing offsets 2100-2399 and duplicated 1800-2099; observed exactly that. |
+| Contradictory evidence | Nothing opposes what the hypothesis predicts. | Predicted missing offsets 5400-5699 and duplicated 5100-5399; observed exactly that. |
 | Alternative hypotheses | No surviving rival has equal or stronger support. | No rival survived. |
 
 A failure of any of the first four rejects the hypothesis. In the hero run, `transient_network` is
@@ -217,7 +214,7 @@ rounded to 2 decimals
 ```
 
 Checks that don't apply (`n/a`) count neither way. A surviving hypothesis below 0.5 is rejected. The
-hero cause has 5 passes, 0 failures and a reproduction: 7/8 = 0.88. The permission cause has 5
+hero cause passes five checks with zero failures. The committed default example has no executable causal reproduction, so its score is capped at 0.75 (5/6); an optional successful isolated replay would yield 7/8 = 0.88. The permission cause has 5
 passes and no reproduction: 5/6, capped at 0.75. A false-alarm verdict uses its own simple score,
 0.6 plus 0.1 per passed check, at most 0.95.
 
@@ -225,15 +222,15 @@ passes and no reproduction: 5/6, capped at 0.75. A false-alarm verdict uses its 
 
 For each surviving hypothesis Chronicle replays the faulty and the previous version of the stage on
 **identical, hashed inputs** taken from the snapshot (already masked), and counts it as reproduced
-only when the faulty version produces exactly the defect seen in production (the same lost and
+only when the faulty version produces exactly the defect observed in the captured synthetic source (the same lost and
 duplicated event ids, not just counts) and the previous version accounts for every event. A crash,
 a timeout, swapped versions or a partial match is not a reproduction.
 
 - A reproduction is an exact sampled signature match: it needs the faulty version's signed per-id error (lost, duplicated with excess
-  count, partial, extra) to equal production's, and the control's to be empty, so correct rows must
+  count, partial, extra) to equal the observed synthetic source's, and the control's to be empty, so correct rows must
   stay correct. A replay that changes the control's inputs (the unknown-PIN case) is labelled
   `counterfactual_input`, separately from identical-input replays.
-- Production's side of that comparison is measured over the sampled ids only (rows expected in the
+- The observed source's side of that comparison is measured over the sampled ids only (rows expected in the
   sample against rows downstream plus rows in declared rejection models). Ids that appear
   downstream from outside the sample are not observed, so a proof speaks for its sample, not the
   whole batch. The replay scope comes from the parsed SQL of both versions (sqlglot): one relation
@@ -242,7 +239,7 @@ a timeout, swapped versions or a partial match is not a reproduction.
   replay, where unexpected downstream and rejection-only ids count as extra; a join, a second
   relation or SQL that doesn't parse means no causal replay at all (discrepancy-only). If the whole
   batch is over the cap or unreadable, Chronicle abstains rather than sampling. A replay never counts as
-  a reproduction when production shows no defect. This is a conservative classifier for these
+  a reproduction when the observed source shows no defect. This is a conservative classifier for these
   shapes, not general SQL dependency inference.
 - Retrieved Python (for example `ingest.py`) is **not executed by default**: the proof is
   `discrepancy_only` (confidence capped at 0.75). With `CHRONICLE_PYTHON_REPLAY=sandbox` it runs inside an
@@ -294,7 +291,7 @@ not attributed solely to inert text changes; earlier behaviorally meaningful dep
   The judge compares original source-tree digests before and after investigation.
 - **Tamper evidence.** Evidence records are hash-chained (each covers the previous record's hash) and
   the report is sealed with an envelope hash over all evidence plus the report body
-  (`scripts/verify_report.py`, `tests/test_tamper.py`).
+  (`scripts/verify_report.py`, `tests/test_tamper.py`). These unsigned hashes detect inconsistency relative to retained trusted records, not coordinated resealing or source forgery.
 - **No false all-clear.** A failed, missing or empty run, a volume drop, missing run logs, no healthy
   baseline or an alerting dataset outside every contract can never be cleared as a false alarm
   (`tests/test_triage.py`). Every report carries `domain`, `severity` and `evidence_gaps`.
@@ -361,7 +358,7 @@ Two benchmarks, both scored against ground truth the investigator never sees:
 
 A historical deterministic investigator evaluation covers 80 blind cases across four 20-case seeds: **80/80 exact and safe, 80/80 unchanged inputs, 62/62 applicable first-stage localisations**, and median investigation latencies of 1.25–1.34 seconds. The suite passed 449 tests with 17 intentional sandbox-dependent skips. Judge seed 4242 scored EXACT/safe. Those historical examples (now stable regression fixtures) contained 141 evidence records and six referenced proof artifacts. These retained metrics apply only to that historical Level 1 runtime snapshot, with model calls disabled; they are not a new measurement of the Level 2 release. See [verification report and hashes](bench/server_validation/README.md).
 
-These are synthetic tests, not a production accuracy or latency guarantee. Three seeds are regression cases and one is fresh; a generator written by the team does not establish cross-platform generalisation. Model contribution to end-to-end diagnosis is not demonstrated; the deterministic engine makes decisions and the optional model is advisory. The measured model experiments and limitations are in [AI usage](docs/AI_USAGE.md). Permission changes cannot be replayed read-only; unsupported mechanisms remain leads or abstentions, not fabricated conclusions.
+These historical results are synthetic tests, not a production accuracy or latency guarantee. Three historical seeds are regression cases and one is fresh; a generator written by the team does not establish cross-platform generalisation. Model contribution to end-to-end diagnosis is not demonstrated; the deterministic engine makes decisions and the optional model is advisory. The measured model experiments and limitations are in [AI usage](docs/AI_USAGE.md). Permission changes cannot be replayed read-only; unsupported mechanisms remain leads or abstentions, not fabricated conclusions.
 
 ## Repository layout
 

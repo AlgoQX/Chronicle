@@ -176,3 +176,5 @@ Exact same-seed regression 66873386100349984 (not fresh unseen): 20/20 exact, 20
 Four named seed-1 synthetic examples on exact 9dffe5980fca248dc69a648d85eb43c2050c7e5d: 145 local tools, 149 evidence records, 6 referenced hashed artifacts. Report/sidecar/proof and advisory JSON/Markdown packages verified, unchanged input inventories, zero model calls/tokens, no decisions or execution.
 
 External final sign-off is separate; do not infer production readiness or submission.
+
+The subsequent local fresh synthetic draw (seed 62875136379041) used zero runtime model requests; the independent reviewer-reported full-record 40-case subset also used zero model calls. See [fresh verification](Chronicle-Fresh-Blind-Verification.md) for separate scope and results. Neither establishes model lift or zero AI development assistance.

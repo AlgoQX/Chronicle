@@ -101,3 +101,5 @@ Four named seed-1 synthetic examples on exact 9dffe5980fca248dc69a648d85eb43c205
 External final sign-off is separate; do not infer production readiness or submission.
 
 Current documentation/example compatibility: 70 tests and 7 subtests passed (15.86 s, exit 0). All four portable report/sidecar/hashed-proof bundles and all four exact package verifications passed. The archived regression fixtures are byte-identical. Four-page A4 technical design and ten-slide editable deck/PDF were rendered, checked and visually inspected. See [exact final validation summary](Chronicle-9dffe-final-validation-summary.json) for raw digest receipts. No hosted judge deck, real approval, or publication is implied.
+
+For the subsequent exact-candidate fresh draw and independent reviewer-reported UTC/IST, held-out fault and approval checks, see [fresh verification](Chronicle-Fresh-Blind-Verification.md). These are separate synthetic evaluations, not production certification.

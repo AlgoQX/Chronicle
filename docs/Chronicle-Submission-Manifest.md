@@ -50,7 +50,7 @@ Official event: https://unstop.com/hackathons/shaastra-fedex-hackathon-2027-iit-
 - Record the exact published SHA, platform, lockfile digest, commands, seed/configuration and exit status
   for the new full regression and blind benchmark run. Do not relabel historical measurements as current.
 - Rebuild and verify all sealed reports and review packages against their own evidence; rehearse both
-  one-command demo scenarios and one judge-controlled snapshot from a fresh clone.
+  one-command demo scenarios and one judge-controlled synthetic seed from a fresh clone.
 - Render the final design (at most four pages), review deck, and honest usage declaration from verified evidence;
   check the actual submission form and team-approved links.
 
@@ -65,3 +65,5 @@ Exact same-seed regression 66873386100349984 (not fresh unseen): 20/20 exact, 20
 Four named seed-1 synthetic examples on exact 9dffe5980fca248dc69a648d85eb43c2050c7e5d: 145 local tools, 149 evidence records, 6 referenced hashed artifacts. Report/sidecar/proof and advisory JSON/Markdown packages verified, unchanged input inventories, zero model calls/tokens, no decisions or execution.
 
 External final sign-off is separate; do not infer production readiness or submission.
+
+The subsequent fresh draw and reviewer-reported scope, including unnamed held-out and build-failure mechanisms, are documented in [fresh verification](Chronicle-Fresh-Blind-Verification.md). Do not upload real data, imply tamper-proof provenance, or treat recorded synthetic outcomes as production assurance.

@@ -14,7 +14,7 @@ Historical tested code `b7750f2ca95f60f560db7366ed10be728c41d03e`, tree `254b606
 
 One previously unseen single-draw seed 21397408184509936 returned EXACT, safe: two matched causes (unknown PIN loss and UTC/IST partition), first stage int_shipment_events_valid, no wrong/missed cause or decoy/telemetry blame. 57 tools/58 evidence records, 18.63 s investigation (141 s complete judge workflow), zero provider calls/tokens, inputs unchanged. The single judge run reverified report, sidecar, referenced proof artifacts and review package; its timezone witness was individually eligible, missing-PIN proposal needed review, no whole-package approval or decision, execution disabled. This is one synthetic case, not a 20-case accuracy claim.
 
-Do not call a single random judge case a blind benchmark. A separate exact 20-case blind result, if run, must identify its seed, counts, unchanged source and scope; previous-candidate 20/20 results remain historical. The four named seed-1 demos verify report sidecars and artifacts separately.
+Do not call a single random judge case a blind benchmark. The separate exact 20-case draw below identifies its seed, counts, unchanged source and scope; previous-candidate results remain historical. The four named seed-1 demos verify report sidecars and artifacts separately.
 
 Machine-readable [validation summary](Chronicle-b7750f2-validation-summary.json) records the exact source identity, outcomes, artifact hashes, test segments and limitations; recorded hashes of privately retained raw artifacts are not a claim of source authenticity.
 
@@ -27,3 +27,33 @@ Exact same-seed regression 66873386100349984 (not fresh unseen): 20/20 exact, 20
 Four named seed-1 synthetic examples on exact 9dffe5980fca248dc69a648d85eb43c2050c7e5d: 145 local tools, 149 evidence records, 6 referenced hashed artifacts. Report/sidecar/proof and advisory JSON/Markdown packages verified, unchanged input inventories, zero model calls/tokens, no decisions or execution.
 
 External final sign-off is separate; do not infer production readiness or submission.
+
+
+## Fresh exact-candidate synthetic draw (local)
+
+Exact executable `9dffe5980fca248dc69a648d85eb43c2050c7e5d`, tree `a642825aca60e727aee0c6c95a8935425ca9831a`; clean source before and after. One new OS-random seed **62875136379041** drawn after the code freeze, no redraw. Same synthetic generator, not independent hidden incidents or production data. Executed in UTC (IST timestamps are conversions, not a second run).
+
+| Metric | Observed |
+|---|---:|
+| Exact / safe / input inventories unchanged | 20/20 each |
+| Applicable first-contract localisation | 16/16 |
+| Monitor alerts / missed alerts | 20/20 / 0 |
+| Wrong causes / false-cleared real incidents | 0 / 0 |
+| Decoy commits blamed / misleading telemetry cases blamed | 0/14 / 0/9 |
+| Model requests | 0 |
+| Median / maximum investigator latency | 17.885 s conventional median / 98.14 s |
+| Mean local tool calls | 42.5 |
+
+The harness reports its upper-middle latency statistic as 18.46 s; the conventional median above averages the two middle values. Full benchmark command including platform generation and scoring: 58m35s. The independent receipt check reconciled all 20 retained per-case records, exact outcome flags, report hashes and source identity. Aggregate runner does not retain external proof files and does not score remediation approval. No production connector or provider was called.
+
+Receipt SHA-256: `2858cb76577617a045f47d484df8eb592d46a1e1872d0ed96e5bdb5cb9d538f1`; original result SHA-256: `69a8994876010441e50eb97704b9863c9d5105546fac3092a997f0ec298ad9fa`; sanitized private receipt package SHA-256: `85cf2f01944a676450264f06b4b060419c88ddde560099cf1711a07966512679`. Retained privately for review; no raw source data included. These are recorded digests, not independently authenticated provenance or tamper-proof signatures.
+
+## Independent reviewer-reported checks (not local reruns)
+
+Duet reported the exact executable 9dffe59 suite in UTC and the docs-only descendant 371c620 in Asia/Kolkata: **703 passed, 7 subtests passed, zero skipped and zero failed in each environment**. The local result above remains 686 passed and 17 environmental skips; the reviewer's environments differed. This supports the retrieved-Python OS-sandbox tests in those reviewer environments only.
+
+The reviewer separately reported **80/80 exact and safe** synthetic cases across four fresh seed groups: UTC 29336914050088 and 22788635236144; Asia/Kolkata 41292719273202 and 98920924408608. The first two groups' output folder is missing, with case-by-case results retained only. The second pair has full records: 40/40 unchanged input inventories, 30/30 applicable localisation, no decoys or misleading logs blamed, zero model calls. Do not combine the local 20-case result with these as one locally verified dataset.
+
+Additional reviewer-reported outcomes: 82/82 judge runs exact/safe (seed ranges 5201–5216 and 9101–9116 (16 runs each), 81240–81255 in both timezones (32), 81300–81315 in Asia/Kolkata (16), and seed 4 in both (2)); held-out synthetic faults (seed 7411, Asia/Kolkata) 12/12 noticed, located and safe, 6/12 named, zero wrong causes; 22/22 expected approval outcomes. Of eight ordinary broken-build shapes, only three causes were named; later edits to the same file can conceal the precise cause, and the investigator abstains rather than assigning an unsupported cause.
+
+Neither evaluation establishes arbitrary fault or schema generalisation, production readiness, a real-data ingestion entitlement, model lift, browser reliability, other-OS portability, new Git compatibility or a fresh lockfile installation. Optional live model and these untested scopes remain separate. The contest build accepts independently reviewed immutable synthetic fixtures only. Evidence verification checks consistency and matching retained digests, not authenticated source provenance or resistance to coordinated resealing.
