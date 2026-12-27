@@ -95,16 +95,19 @@ def test_scoped_gap_prevents_false_clear(tmp_path):
 
 
 @pytest.mark.parametrize("category,scope", [("permission_revoked", "iam"),
+                                             ("transient_network", "iam"),
+                                             ("retry_replay_bug", "iam"),
                                              ("unknown_pin_dropped", "refdata"),
                                              ("unknown_pin_dropped", "landing")])
-def test_missing_evidence_cannot_establish_dependent_cause(category, scope):
+@pytest.mark.parametrize("failure", ["EmptySource", "MissingRequiredField"])
+def test_missing_evidence_cannot_establish_dependent_cause(category, scope, failure):
     from investigator import engine
     from investigator.evidence import EvidenceStore
 
     class TB:
         store = EvidenceStore()
         def snapshot_source_gaps(self):
-            return [{"scope": scope, "source": "synthetic", "failure_type": "EmptySource", "completed": False}]
+            return [{"scope": scope, "source": "synthetic", "failure_type": failure, "completed": False}]
         def call(self, name, **args):
             assert name == "snapshot_source_gaps"
             row = self.store.record(name, args, "", self.snapshot_source_gaps(), "fixture gap")

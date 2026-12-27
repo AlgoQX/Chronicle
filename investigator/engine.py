@@ -503,7 +503,11 @@ def critic(tb: Toolbox, h: dict, finding: dict, ctx: dict, batch_date: str) -> l
 
     # Missing side evidence cannot establish absence or a cause that depends on
     # it. Independent staging/code witnesses do not depend on these sources.
-    dependencies = {"permission_revoked": {"iam"}, "unknown_pin_dropped": {"refdata", "landing"}}
+    # Both retry mechanisms interpret offsets in the readable landing stream.
+    # Without complete IAM observations, an apparent match cannot exclude a
+    # changed grant shifting that stream; do not infer unrestricted access.
+    dependencies = {"permission_revoked": {"iam"}, "transient_network": {"iam"},
+                    "retry_replay_bug": {"iam"}, "unknown_pin_dropped": {"refdata", "landing"}}
     scopes = dependencies.get(cat, set())
     if scopes and any(g["scope"] in scopes for g in getattr(tb, "snapshot_source_gaps", lambda: [])()):
         gap_ev, records = tb.call("snapshot_source_gaps")
