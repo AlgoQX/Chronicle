@@ -174,16 +174,48 @@ def test_every_compatibility_attempt_is_accounted(monkeypatch, tmp_path):
         (r["run_id"],r["attempt"],r["request_sha256"]) for r in rows]
 
 def test_whole_model_budget_prevents_fallback(monkeypatch, tmp_path):
-    import time
+    from types import SimpleNamespace
     monkeypatch.setenv("CHRONICLE_LLM_BASE_URL", "http://stand-in.invalid/v1")
+    # The journal fsync must remain inside the wall-clock budget. Use a
+    # controlled monotonic clock so a slow disk cannot expire the test's
+    # budget before the deliberately simulated first transport attempt.
+    clock = [100.0]
+    monkeypatch.setattr(llm_mod, "time", SimpleNamespace(monotonic=lambda: clock[0]))
     llm = llm_mod.LLM(tmp_path / "calls.jsonl")
-    llm.deadline = time.monotonic() + .01
+    llm.deadline = 101.0
+    seen = []
     def expired(*args):
-        time.sleep(.02)
+        seen.append(args)
+        clock[0] = 102.0
         return _Resp({"error":"unsupported"},400)
     monkeypatch.setattr(llm, "_request", expired)
     assert llm.step("synthetic state") is None
-    assert llm.calls == 1 and llm.usage_missing_attempts == 1
+    assert len(seen) == 1 and llm.calls == 1 and llm.transport_calls == 1
+    assert llm.usage_missing_attempts == 1
+    rows = [json.loads(x) for x in llm.log_path.read_text().splitlines()]
+    assert len(rows) == 1 and rows[0]["transport_started"] is True and rows[0]["status"] == 400
+
+
+def test_whole_model_budget_expired_by_journal_prevents_transport(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    monkeypatch.setenv("CHRONICLE_LLM_BASE_URL", "http://stand-in.invalid/v1")
+    clock = [100.0]
+    monkeypatch.setattr(llm_mod, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    llm = llm_mod.LLM(tmp_path / "calls.jsonl")
+    llm.deadline = 101.0
+    original = llm._start_attempt
+    def expire_while_journaling(*args):
+        original(*args)
+        clock[0] = 102.0
+    monkeypatch.setattr(llm, "_start_attempt", expire_while_journaling)
+    def forbidden(*args):
+        raise AssertionError("transport must not start after the budget expires")
+    monkeypatch.setattr(llm, "_request", forbidden)
+    assert llm.step("synthetic state") is None
+    assert llm.calls == 1 and llm.transport_calls == 0 and llm.usage_missing_attempts == 0
+    rows = [json.loads(x) for x in llm.log_path.read_text().splitlines()]
+    assert len(rows) == 1 and rows[0]["transport_started"] is False and rows[0]["status"] is None
+
 
 def test_async_transport_deadline_without_network(monkeypatch, tmp_path):
     import asyncio
