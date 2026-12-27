@@ -189,6 +189,12 @@ def _failure_lines(lines: list) -> tuple[list[dict], list[dict]]:
 def operational_checks(tb: Toolbox, batch_date: str, runs: list[dict], runs_ev: str, base: dict,
                        alert: dict | None = None) -> dict:
     issues, gaps = [], []
+    if getattr(tb, "snapshot_source_gaps", lambda: [])():
+        gap_ev, records = tb.call("snapshot_source_gaps")
+        for item in records:
+            location = item["source"] + (f" line {item['line']}" if item["line"] is not None else "")
+            gaps.append({"gap": f"Incomplete source {location} ({item['failure_type']}, batch {item['batch_date']}); "
+                                "this is unavailable evidence, not proof of absence.", "evidence": gap_ev})
     run = next((r for r in runs if r["batch_date"] == batch_date), None)
     land_ev, rows = tb.call("sql", query=(
         f"select (select count(*) from landing.events where batch_date = DATE '{batch_date}') as landed, "
@@ -494,6 +500,15 @@ def critic(tb: Toolbox, h: dict, finding: dict, ctx: dict, batch_date: str) -> l
     out = []
     cat = h["category"]
     prof = ctx["profile"]
+
+    # Missing side evidence cannot establish absence or a cause that depends on
+    # it. Independent staging/code witnesses do not depend on these sources.
+    dependencies = {"permission_revoked": {"iam"}, "unknown_pin_dropped": {"refdata", "landing"}}
+    scopes = dependencies.get(cat, set())
+    if scopes and any(g["scope"] in scopes for g in getattr(tb, "snapshot_source_gaps", lambda: [])()):
+        gap_ev, records = tb.call("snapshot_source_gaps")
+        h["cites"] = list(dict.fromkeys(h["cites"] + [gap_ev]))
+        return [_check("asiddha", "fail", "required source observations are incomplete for this hypothesis", gap_ev)]
 
     # 1. asiddha: citations retrieved, intact, and showing the signal
     ok, bad = store.validate_citations(h["cites"])

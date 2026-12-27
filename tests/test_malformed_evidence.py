@@ -195,8 +195,15 @@ def test_required_source_failure_has_precise_safe_locator(tmp_path, source, payl
         path.unlink()
     else:
         path.write_bytes(payload)
-    r = _abstention(tmp_path, "snapshot", failure)
-    marker = next(e["result"] for e in r["evidence"] if e["tool"] == "investigation_evidence_gap")
+    if source.startswith(("iam/", "refdata/")):
+        r, review = _report(tmp_path, "insufficient_evidence")
+        assert not r["root_causes"] and not review["recommendations"]
+        marker = next(g for e in r["evidence"] if e["tool"] == "snapshot_source_gaps"
+                      for g in e["result"] if g["source"] == source and g["failure_type"] == failure)
+        assert marker.pop("scope") == source.split("/")[0]
+    else:
+        r = _abstention(tmp_path, "snapshot", failure)
+        marker = next(e["result"] for e in r["evidence"] if e["tool"] == "investigation_evidence_gap")
     assert marker == {"failure_type": failure, "completed": False, "source": source, "batch_date": DAY, "line": line}
     assert any(source in g["gap"] for g in r["evidence_gaps"])
 

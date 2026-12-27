@@ -43,7 +43,7 @@ TOOLS = {
                "step of the downstream model on that row. args: {boundary, batch_date, event_id (optional)}",
 }
 # internal tools the engine uses but the model may not call
-INTERNAL_TOOLS = {"artifact_hashes", "batch_rows", "git_ancestor"}
+INTERNAL_TOOLS = {"artifact_hashes", "batch_rows", "git_ancestor", "snapshot_source_gaps"}
 BATCH_ROWS_CAP = 50_000
 
 
@@ -564,6 +564,16 @@ from {self._src(b)} u where u.batch_date = $d group by 1 order by 1"""
         if bad:
             s += f"; {bad} malformed log line(s) in snapshot (cannot reliably attribute to a run)"
         return sql, {"lines": rows, "log_lines_total": found, "malformed_log_lines": bad, "log_source_gaps": source_gaps}, s
+
+    def snapshot_source_gaps(self) -> list[dict]:
+        if not self._q("select 1 from information_schema.columns where table_schema='obs' "
+                       "and table_name='snapshot_quality' and column_name='source_gaps'"):
+            return []
+        return json.loads(self._q("select source_gaps from obs.snapshot_quality")[0]["source_gaps"])
+
+    def _t_snapshot_source_gaps(self):
+        gaps = self.snapshot_source_gaps()
+        return "select source_gaps from obs.snapshot_quality", gaps, f"{len(gaps)} incomplete snapshot source observation(s)"
 
     def _t_git_ancestor(self, ancestor: str, deployed: str):
         ancestor, deployed = self._require_commit(ancestor), self._require_commit(deployed)

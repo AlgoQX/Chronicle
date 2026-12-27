@@ -107,7 +107,7 @@ def _read_jsonl(root, path, *, required_keys=(), nonempty=False, on_bad_record=N
                     issue = exc if isinstance(exc, SourceEvidenceError) else SourceEvidenceError(root, path, type(exc).__name__, line_no)
                     if on_bad_record is None:
                         raise issue from None
-                    # Only run logs opt into partial retrieval. The gap is sealed
+                    # Logs and optional typed audit sources opt into partial retrieval. The gap is sealed
                     # as metadata, never fabricated as a valid source row.
                     on_bad_record(issue)
                     continue
@@ -129,10 +129,25 @@ def _copy_source(root, path, dest):
 
 def build(runtime_root: Path, incident_id: str, batch_date: str | None = None) -> Path:
     root = Path(runtime_root)
-    # Validate all selected input trees before reading any payload. In particular,
-    # do not let a linked landing directory escape the supplied platform root.
-    for name in ("warehouse.duckdb", "dbt_target", "landing", "logs", "iam", "refdata", "dbt_logs", "pipeline_repo"):
+    # Required sources and Git metadata remain fail-closed. Working-tree links
+    # are never followed: the investigator reads committed objects, not files.
+    for name in ("warehouse.duckdb", "dbt_target", "logs", "dbt_logs"):
         _no_links(root, root / name, tree=True)
+    _no_links(root, root / "landing")
+    _no_links(root, root / "pipeline_repo")
+    _no_links(root, root / "pipeline_repo" / ".git", tree=True)
+    source_gaps = []
+    def note_gap(scope, exc, date=None):
+        source_gaps.append({"scope": scope, "source": exc.source,
+                            "batch_date": exc.source_date or date or batch_date,
+                            "line": exc.line, "failure_type": exc.failure_type, "completed": False})
+    for base, dirs, files in os.walk(root / "pipeline_repo", followlinks=False):
+        dirs[:] = [d for d in dirs if d != ".git"]
+        for name in dirs + files:
+            entry = Path(base) / name
+            if entry.is_symlink():
+                note_gap("repository_worktree", SourceEvidenceError(root, entry, "SymlinkSource"))
+        dirs[:] = [d for d in dirs if not (Path(base) / d).is_symlink()]
     snap_dir = root / "snapshots" / incident_id
     _no_links(root, snap_dir, tree=True)
     if snap_dir.exists():
@@ -166,48 +181,87 @@ def build(runtime_root: Path, incident_id: str, batch_date: str | None = None) -
                                                    if k not in ("ts", "level", "run_id", "stage", "event")})})
 
     _required_directory(root, root / "landing")
-    if batch_date is not None and not (root / "landing" / batch_date / "manifest.json").is_file():
-        raise SourceEvidenceError(root, root / "landing" / batch_date / "manifest.json", "FileNotFoundError")
+    if batch_date is not None:
+        current_manifest = root / "landing" / batch_date / "manifest.json"
+        _no_links(root, current_manifest)
+        if not current_manifest.is_file():
+            raise SourceEvidenceError(root, current_manifest, "FileNotFoundError")
     landing_rows, manifests = [], []
-    for day in sorted(p for p in (root / "landing").iterdir() if p.is_dir()):
-        manifest = _read_object(root, day / "manifest.json")
-        if any(k not in manifest for k in ("batch_date", "total_events", "shipments", "regions")):
-            raise SourceEvidenceError(root, day / "manifest.json", "MissingRequiredField")
-        # A malformed count cannot become either a false zero or a raw string in
-        # an operational statement. Reject inconsistent dates and typed counts.
+    # A failed prior-day read invalidates that whole day's landing observation,
+    # not the independently retrieved alert day. Do not publish partial rows.
+    for day in sorted((root / "landing").iterdir()):
         try:
             valid_day = dt.date.fromisoformat(day.name).isoformat() == day.name
         except ValueError:
             valid_day = False
-        if (not valid_day or manifest["batch_date"] != day.name
-                or any(type(manifest[k]) is not int or manifest[k] < 0 for k in ("total_events", "shipments"))
-                or not isinstance(manifest["regions"], dict)
-                or any(not isinstance(k, str) or type(v) is not int or v < 0 for k, v in manifest["regions"].items())):
-            raise SourceEvidenceError(root, day / "manifest.json", "InvalidRequiredField")
+        if not valid_day:
+            note_gap("landing_layout", SourceEvidenceError(root, day, "UnexpectedLandingEntry"))
+            continue
+        try:
+            _no_links(root, day, tree=True)
+            _required_directory(root, day)
+            manifest = _read_object(root, day / "manifest.json")
+            if any(k not in manifest for k in ("batch_date", "total_events", "shipments", "regions")):
+                raise SourceEvidenceError(root, day / "manifest.json", "MissingRequiredField")
+            if (manifest["batch_date"] != day.name
+                    or any(type(manifest[k]) is not int or manifest[k] < 0 for k in ("total_events", "shipments"))
+                    or not isinstance(manifest["regions"], dict)
+                    or any(not isinstance(k, str) or type(v) is not int or v < 0 for k, v in manifest["regions"].items())):
+                raise SourceEvidenceError(root, day / "manifest.json", "InvalidRequiredField")
+            day_rows = []
+            for region_dir in sorted(p for p in day.iterdir() if p.is_dir()):
+                for part in sorted(region_dir.glob("part-*.jsonl")):
+                    for line_no, e in _read_jsonl(root, part, required_keys=("event_id", "region")):
+                        day_rows.append({**e, "batch_date": day.name, "source_file": f"{region_dir.name}/{part.name}",
+                                         "line_no": line_no, "landing_offset": len(day_rows)})
+        except SourceEvidenceError as exc:
+            if batch_date is None or day.name == batch_date:
+                raise
+            note_gap("landing", exc, day.name)
+            continue
         manifests.append(manifest)
-        landing_offset = 0
-        for region_dir in sorted(p for p in day.iterdir() if p.is_dir()):
-            for part in sorted(region_dir.glob("part-*.jsonl")):
-                for line_no, e in _read_jsonl(root, part, required_keys=("event_id", "region")):
-                    landing_rows.append({**e, "batch_date": day.name, "source_file": f"{region_dir.name}/{part.name}",
-                                         "line_no": line_no, "landing_offset": landing_offset})
-                    landing_offset += 1
+        landing_rows.extend(day_rows)
 
     dbt_fail = []
     for f in sorted((root / "dbt_logs").glob("failed-*.txt")) if (root / "dbt_logs").exists() else []:
         dbt_fail.append({"batch_date": f.stem.replace("failed-", ""), "output": f.read_text()[-4000:]})
-    audit = [r for _, r in _read_jsonl(root, root / "iam" / "audit.jsonl", nonempty=True,
-             required_keys=("ts", "actor", "action", "principal", "resource", "added", "removed", "source_commit"))]
-    refv = [r for _, r in _read_jsonl(root, root / "refdata" / "versions.jsonl", nonempty=True,
-            required_keys=("dataset", "version", "loaded_at", "rows", "source"))]
+
+    def optional_rows(scope, path, required_keys, valid):
+        rows = []
+        try:
+            for line_no, row in _read_jsonl(root, path, required_keys=required_keys, nonempty=True,
+                                            on_bad_record=lambda exc: note_gap(scope, exc)):
+                if not valid(row):
+                    note_gap(scope, SourceEvidenceError(root, path, "InvalidRequiredField", line_no))
+                    continue
+                rows.append({k: row[k] for k in required_keys})
+        except SourceEvidenceError as exc:
+            note_gap(scope, exc)
+        return rows
+
+    def valid_timestamp(value):
+        try:
+            return isinstance(value, str) and bool(dt.datetime.fromisoformat(value.replace("Z", "+00:00")))
+        except ValueError:
+            return False
+
+    audit_keys = ("ts", "actor", "action", "principal", "resource", "added", "removed", "source_commit")
+    audit = optional_rows("iam", root / "iam" / "audit.jsonl", audit_keys,
+        lambda r: valid_timestamp(r["ts"]) and all(isinstance(r[k], str) and r[k] for k in audit_keys[1:5])
+        and all(isinstance(r[k], list) and all(isinstance(v, str) for v in r[k]) for k in ("added", "removed"))
+        and isinstance(r["source_commit"], str))
+    ref_keys = ("dataset", "version", "loaded_at", "rows", "source")
+    refv = optional_rows("refdata", root / "refdata" / "versions.jsonl", ref_keys,
+        lambda r: valid_timestamp(r["loaded_at"]) and all(isinstance(r[k], str) and r[k] for k in ("dataset", "version", "source"))
+        and type(r["rows"]) is int and r["rows"] >= 0)
 
     staging = snap_dir / "_staging"
     staging.mkdir()
     con = duckdb.connect(str(db))
     try:
         con.execute("create schema landing; create schema obs;")
-        con.execute("create table obs.snapshot_quality(malformed_log_lines bigint, log_source_gaps varchar)")
-        con.execute("insert into obs.snapshot_quality values (?, ?)", [len(log_gaps), json.dumps(log_gaps)])
+        con.execute("create table obs.snapshot_quality(malformed_log_lines bigint, log_source_gaps varchar, source_gaps varchar)")
+        con.execute("insert into obs.snapshot_quality values (?, ?, ?)", [len(log_gaps), json.dumps(log_gaps), json.dumps(source_gaps)])
         for name, rows in [("landing.events", landing_rows), ("landing.manifests", manifests),
                            ("obs.run_logs", log_rows), ("obs.iam_audit", audit), ("obs.refdata_versions", refv),
                            ("obs.dbt_failures", dbt_fail)]:
