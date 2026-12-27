@@ -227,6 +227,12 @@ def cited_ids(report: dict) -> list[tuple[str, str]]:
         if isinstance(proof, dict):
             for key in ("sql_evidence", "sample_evidence", "artifact_evidence", "observed_evidence"):
                 add(f"{name}.proof.{key}", proof.get(key))
+    for field in ("timeline", "causal_chain", "affected_dates", "evidence_gaps", "operational"):
+        rows = report.get(field)
+        if isinstance(rows, list):
+            for i, row in enumerate(rows):
+                if isinstance(row, dict):
+                    add(f"{field}[{i}].evidence", row.get("evidence"))
     for i, rh in enumerate(report.get("rejected_hypotheses") or []):
         if isinstance(rh, dict):
             critic(f"rejected_hypotheses[{i}]({rh.get('id')})", rh.get("critic"))

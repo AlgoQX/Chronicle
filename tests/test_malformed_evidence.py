@@ -235,7 +235,8 @@ def test_failed_build_cites_exact_model_before_after(tmp_path):
     assert cause["proof"]["reproduced"] is False
     assert r["affected_dates"][0]["batch_date"] == DAY
     assert set(r["domains"]) >= {"operational"}
-    assert len(r["timeline"]) == 2 and r["causal_chain"][0]["reproduced"] is False
+    assert {event["kind"] for event in r["timeline"]} >= {"run_started", "run_finished", "alert_received", "git_author_time"}
+    assert r["causal_chain"][0]["reproduced"] is False
 
 
 @pytest.mark.parametrize("source,payload,failure", [

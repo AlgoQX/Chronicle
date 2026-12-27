@@ -21,7 +21,7 @@ from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 
-from . import engine, masking, proof, snapshot
+from . import engine, masking, proof, snapshot, timeline as report_timeline
 from .evidence import EvidenceStore, seal
 from .llm import LLM
 from .masking import mask
@@ -115,8 +115,12 @@ def triage(s: State) -> State:
     (root / "reports").mkdir(exist_ok=True)
     ev_path = root / "reports" / f"{inc}.evidence.jsonl"
     ev_path.unlink(missing_ok=True)
+    store = EvidenceStore(ev_path)
+    store.record("alert_received", {}, "", {"batch_date": a["batch_date"], "name": a["name"],
+                 "event_timestamp": a.get("event_timestamp") if isinstance(a.get("event_timestamp"), str) else None},
+                 "alert received by investigator; this is not a source event timestamp")
     return {"incident_id": inc, "batch_date": a["batch_date"], "t0": time.time(),
-            "store": EvidenceStore(ev_path), "llm": LLM(root / "llm_calls.jsonl")}
+            "store": store, "llm": LLM(root / "llm_calls.jsonl")}
 
 
 def take_snapshot(s: State) -> State:
@@ -587,16 +591,7 @@ def report(s: State) -> State:
                 "critic": h["critic"], "proof": {k: v for k, v in p.items() if k != "limitations"},
                 "limitations": p.get("limitations", [])}
 
-    # Explicit observations only: a run timestamp is not inferred from a commit,
-    # and an alerting date alone is not proof of an affected batch.
-    timeline = []
-    for run in (s.get("runs") or []):
-        if run.get("batch_date") == s.get("batch_date") and s.get("runs_ev"):
-            for key, kind in (("started_at", "run_started"), ("finished_at", "run_finished")):
-                timestamp = run.get(key)
-                if timestamp and timestamp not in ("None", "NaT", "null"):
-                    timeline.append({"timestamp": timestamp, "kind": kind, "run_id": run.get("run_id"),
-                                     "recorded_status": run.get("status"), "evidence": [s["runs_ev"]]})
+    timeline = report_timeline.build_timeline(store.items.values(), s["batch_date"])
     findings = s.get("findings") or []
     issues = s.get("operational") or []
     domains = {s.get("domain")} if s.get("domain") else set()
@@ -608,16 +603,14 @@ def report(s: State) -> State:
         domains.add("source")
     if s.get("gaps"):
         domains.add("telemetry")
-    affected_refs = list(dict.fromkeys([e for f in findings for e in f.get("evidence", [])] +
-                    [e for i in issues if i.get("kind") in ("empty_batch", "volume_drop", "source_count_mismatch", "pipeline_run_failed")
-                     for e in i.get("evidence", [])]))
+    affected_dates = report_timeline.affected_dates(store.items.values(), findings, issues, s["batch_date"])
     causal_chain = [{"stage": h.get("stage"), "claim": h.get("statement"), "evidence": h.get("cites", []),
                      "reproduced": bool((h.get("proof") or {}).get("reproduced")),
                      "role": "cause" if h.get("establishes_cause", True) else "lead_or_observation"}
                     for h in causes if s["verdict"] == "incident"]
     rep = {
         "timeline": timeline, "domains": sorted(domains), "causal_chain": causal_chain,
-        "affected_dates": [{"batch_date": s["batch_date"], "evidence": affected_refs}] if affected_refs else [],
+        "affected_dates": affected_dates,
         "incident_id": s["incident_id"], "scenario": s["label"], "created": dt.datetime.now(dt.timezone.utc).isoformat(),
         "alert": s["alert"], "verdict": s["verdict"], "domain": s.get("domain"), "severity": s.get("severity"),
         "evidence_gaps": s.get("gaps") or [], "operational": s.get("operational") or [],
