@@ -102,3 +102,28 @@ def test_source_mutation_during_replay_blocks(tmp_path, monkeypatch):
     out = validation.validate_recommendation(report, rec, root)
     assert out["status"] == "blocked"
     assert out["source_unchanged"] is False
+
+
+@pytest.mark.parametrize("offset", ["interval 0 minute", "interval 330 minute",
+                                    "interval '330' minute", "interval 1440 minute"])
+def test_bounded_literal_minute_offset_is_row_local(offset):
+    sql = f"SELECT event_id, cast(event_ts + {offset} as date) AS event_date FROM data"
+    assert validation._safe_sql(sql, "data")
+
+
+@pytest.mark.parametrize("offset", [
+    "interval (weight_kg) minute", "interval (1 + 2) minute",
+    "interval -330 minute", "interval 1.5 minute", "interval 1441 minute",
+    "interval 999999999 minute", "interval 330 second", "interval 1 day",
+    "interval '330 minutes'", "interval '330' invalid",
+    "interval '330' minute to second", "interval '1e3' minute",
+    "interval (random()) minute", "interval '330 minute; DROP TABLE data'",
+])
+def test_computed_unbounded_or_wrong_unit_interval_rejected(offset):
+    assert not validation._safe_sql(f"SELECT event_id, event_ts + {offset} FROM data", "data")
+
+
+def test_literal_interval_does_not_widen_other_sql_nodes():
+    assert not validation._safe_sql("SELECT interval 330 minute FROM data", "data")
+    assert not validation._safe_sql("SELECT event_id FROM data WHERE event_ts + interval 330 minute > now()", "data")
+    assert not validation._safe_sql("SELECT event_id FROM data; SELECT event_ts + interval 330 minute FROM data", "data")

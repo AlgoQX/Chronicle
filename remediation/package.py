@@ -170,7 +170,10 @@ def markdown(package):
              "", "Human decision required. This package cannot execute any change.", ""]
     for item in package["recommendations"]:
         lines.extend([f"## {item['id']}", ""])
-        for key in (*FIELDS[1:], "validation", "approval_eligibility"):
+        # Put the cited diagnosis, exact revision/diff, action and decision
+        # eligibility first; preserve every sealed field and safe indentation.
+        first = ("diagnosis", "revision_candidate", "proposed_action", "approval_eligibility")
+        for key in (*first, *(k for k in FIELDS[1:] if k not in first), "validation"):
             # Indented text prevents strings from becoming Markdown instructions/HTML.
             value = item[key]
             lines.extend([f"**{key.replace('_', ' ').title()}**", ""])

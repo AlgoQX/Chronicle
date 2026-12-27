@@ -29,7 +29,7 @@ _SAFE_NODES = {
     "GT", "GTE", "LT", "LTE", "Like", "ILike", "In", "Between", "Is",
     "Coalesce", "Upper", "Lower", "StrToTime", "Strptime", "Cast", "TryCast",
     "DataType", "DataTypeParam", "Neg", "Add", "Sub", "Mul", "Div", "Mod",
-    "Anonymous", "Star", "TimeToStr",
+    "Anonymous", "Star", "TimeToStr", "Interval", "Var",
 }
 _SAFE_FUNCTIONS = {"strptime", "try_strptime", "upper", "lower", "coalesce",
                    "strftime"}
@@ -121,7 +121,10 @@ def _safe_sql(sql: str, table: str) -> bool:
     from sqlglot import exp
     if not isinstance(sql, str) or len(sql) > 16000 or replay_scope(sql, table)[0] != "sample":
         return False
-    trees = sqlglot.parse(sql, read="duckdb")
+    try:
+        trees = sqlglot.parse(sql, read="duckdb")
+    except sqlglot.errors.ParseError:
+        return False
     if len(trees) != 1 or not isinstance(trees[0], exp.Select):
         return False
     tree = trees[0]
@@ -135,6 +138,24 @@ def _safe_sql(sql: str, table: str) -> bool:
         return False
     for n in nodes:
         if type(n).__name__ not in _SAFE_NODES:
+            return False
+        # Only the fixed-unit, bounded integer minute offset used by the
+        # timezone/fact-table witnesses. No computed intervals, other units,
+        # spans, fractions, free Vars or arbitrary interval expressions.
+        if isinstance(n, exp.Interval):
+            value, unit = n.this, n.args.get("unit")
+            if (set(n.args) - {"this", "unit", "fraction_in_string"}
+                    or n.args.get("fraction_in_string") is not None
+                    or not isinstance(n.parent, (exp.Add, exp.Sub))
+                    or n.parent.expression is not n
+                    or not isinstance(value, exp.Literal)
+                    or not isinstance(value.this, str)
+                    or not re.fullmatch(r"(?:0|[1-9][0-9]{0,3})", value.this)
+                    or int(value.this) > 1440
+                    or not isinstance(unit, exp.Var) or unit.args != {"this": "MINUTE"}):
+                return False
+        if isinstance(n, exp.Var) and (not isinstance(n.parent, exp.Interval)
+                                      or n.parent.args.get("unit") is not n):
             return False
         if isinstance(n, exp.Anonymous) and n.name.lower() not in _SAFE_FUNCTIONS:
             return False

@@ -85,6 +85,9 @@ def test_build_failure_exact_diff_review_only(tmp_path, stage):
     assert package.verify(review, tmp_path) == review
     md = package.markdown(review)
     assert "    -    cod_amount," in md and "For review, not applied:" in md
+    assert md.index("**Diagnosis**") < md.index("**Revision Candidate**") < md.index("**Proposed Action**") < md.index("**Rollback Plan**")
+    assert any("Use the captured failed task output" in text for text in review["next_evidence_needed"])
+    assert not any("Obtain the failed task output" in text for text in review["next_evidence_needed"])
     assert md == package.markdown(package.parse(package.canonical(review)))
     with pytest.raises(ValueError, match="validated"):
         approval.decide(review, tmp_path, review["sha256"], "approve", "synthetic", "not validated")
@@ -218,3 +221,23 @@ def test_different_review_parent_cannot_use_validated_witness(tmp_path):
     assert not item["approval_eligibility"]["eligible"]
     with pytest.raises(ValueError, match="validated"):
         approval.decide(review, root, review["sha256"], "approve", "synthetic", "different revision")
+
+
+@pytest.mark.parametrize("kind", ["no_refs", "runs_only", "uncorroborated_error", "hard_critic"])
+def test_failed_task_evidence_request_remains_without_exact_operational_proof(tmp_path, kind):
+    report, _ = _build_break(tmp_path, wrong_error=kind == "uncorroborated_error")
+    # Re-seal synthetic report body, keeping the original retrieved evidence.
+    if kind in ("no_refs", "runs_only", "hard_critic"):
+        if kind == "no_refs":
+            report["operational"][0]["evidence"] = []
+        elif kind == "runs_only":
+            report["operational"][0]["evidence"] = report["operational"][0]["evidence"][:1]
+        else:
+            report["root_causes"][0]["critic"].append({"check": "viruddha", "result": "fail"})
+        store = EvidenceStore()
+        for record in report["evidence"]:
+            store.record(record["tool"], record["args"], record["query"], record["result"], record["summary"])
+        report = seal(report, store)
+    plan = recommend(report)
+    assert any("Obtain the failed task output" in text for text in plan["next_evidence_needed"])
+    assert not any("Use the captured failed task output" in text for text in plan["next_evidence_needed"])

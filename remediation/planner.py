@@ -186,7 +186,9 @@ def _proposal(cause, known, report, build=None):
         "evidence_ids": evidence_ids,
         "proposed_action": "Gather independently corroborating causal evidence and reproduce the defect in an isolated copy before selecting a repair.",
         "change_type": "investigation_only",
-        "affected_scope": f"Reported stage {stage}; confirmed incident batch only until broader blast radius is assessed.",
+        "affected_scope": (f"Reported stage {stage}; observed affected batch dates are listed separately. "
+                           "Historical cause attribution and unobserved dates are not established." if batches else
+                           f"Reported stage {stage}; confirmed incident batch only until broader blast radius is assessed."),
         "risk": {"level": "low", "reason": "Read-only evidence gathering; no production change is proposed."},
         "impact": "No production impact from this recommendation; the defect remains unresolved.",
         "validation_plan": ["Confirm source report provenance and artifact integrity.",
@@ -279,6 +281,31 @@ def _proposal(cause, known, report, build=None):
     return rec
 
 
+def _operational_steps(report, known, verified_builds=()):
+    """Do not request evidence already retrieved for the exact failed run.
+
+    A verified build context here is from an establishing accepted engine
+    cause, with the matching failure output and deployed revision. The
+    operational finding must cite both matching records; unrelated or missing
+    records keep the original evidence request.
+    """
+    steps = []
+    for op in _list(report.get("operational")):
+        if not isinstance(op, dict) or not isinstance(op.get("kind"), str):
+            continue
+        kind = op["kind"]
+        step = _OPERATIONS.get(kind, "Review the operational finding and collect independent execution evidence.")
+        refs = set(_ids(_list(op.get("evidence")), known))
+        if kind == "pipeline_run_failed" and any(
+                {known[i].get("tool") for i in refs.intersection(build["evidence_ids"])} >= {"runs", "sql"}
+                for build in verified_builds):
+            step = ("Use the captured failed task output and recorded deployed revision; reproduce the failure "
+                    "in isolation and verify downstream contracts.")
+        if step not in steps:
+            steps.append(step)
+    return steps
+
+
 def recommend(report: dict) -> dict:
     """Return stable, evidence-linked, human-review-only recommendations; fail closed."""
     result = {"incident_id": None, "verdict": None, "recommendations": [], "next_evidence_needed": [],
@@ -303,15 +330,12 @@ def recommend(report: dict) -> dict:
     if result["verdict"] == "false_alarm":
         result["next_evidence_needed"].append("No change is recommended. Continue monitoring; collect new evidence if the anomaly persists or contracts fail.")
         return result
-    for op in _list(report.get("operational")):
-        if isinstance(op, dict) and isinstance(op.get("kind"), str):
-            next_step = _OPERATIONS.get(op["kind"], "Review the operational finding and collect independent execution evidence.")
-            if next_step not in result["next_evidence_needed"]:
-                result["next_evidence_needed"].append(next_step)
     if result["verdict"] != "incident":
+        result["next_evidence_needed"].extend(_operational_steps(report, known))
         result["next_evidence_needed"].append("Resolve report evidence gaps and independently reproduce a specific cause before proposing a change.")
         return result
     seen_ids, seen_causes = set(), set()
+    verified_builds = []
     for cause in _list(report.get("root_causes")):
         if not isinstance(cause, dict) or cause.get("establishes_cause") is not True or cause.get("role") != "cause":
             continue
@@ -335,6 +359,9 @@ def recommend(report: dict) -> dict:
         seen_ids.add(cause["id"])
         seen_causes.add(identity)
         result["recommendations"].append(_proposal(cause, known, report, build))
+        if build:
+            verified_builds.append(build)
+    result["next_evidence_needed"].extend(_operational_steps(report, known, verified_builds))
     if not result["recommendations"]:
         result["next_evidence_needed"].append("No supported establishing cause is eligible; corroborate a specific cause before selecting a remedy.")
     elif any(r["change_type"] == "investigation_only" for r in result["recommendations"]):
