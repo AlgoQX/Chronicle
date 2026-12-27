@@ -39,22 +39,25 @@ def test_null_rejection_cannot_hide_lost_identities(box):
     put(box, "r", None)
     sql = box.reconcile_sql(box.b).replace("$d", f"DATE '{DAY}'")
     assert box._q(sql)[0]["missing"] == 2
-    with pytest.raises(ToolError, match="NULL event identity"):
-        box._t_reconcile("x", DAY)
+    _, result, _ = box._t_reconcile("x", DAY)
+    assert result["missing"] == 2 and result["rejection_null_ids"] == 1
+    assert result["invalid_identity_rows"] == 1 and result["violated"]
 
 @pytest.mark.parametrize("eid", ["X", "A"])
 def test_bad_reject_multiplicity_abstains(box, eid):
     put(box, "r", eid)
     if eid == "A":
         put(box, "r", eid)
-    with pytest.raises(ToolError, match="multiplicity"):
-        box._t_reconcile("x", DAY)
+    _, result, _ = box._t_reconcile("x", DAY)
+    assert result["rejection_ambiguous"] and result["violated"]
+    assert result["rejection_rogue_ids" if eid == "X" else "rejection_over_ids"] == 1
 
 def test_partial_rejected_identity_cannot_hide_other_copy(box):
     put(box, "u", "A")
     put(box, "r", "A")
-    with pytest.raises(ToolError, match="multiplicity"):
-        box._t_reconcile("x", DAY)
+    _, result, _ = box._t_reconcile("x", DAY)
+    assert result["rejection_partial_ids"] == 1 and result["rejection_ambiguous"]
+    assert result["missing"] == 2 and result["violated"]
 
 def test_valid_rejection_and_healthy_downstream(box):
     put(box, "r", "A")
@@ -163,3 +166,60 @@ def test_unreproduced_model_lead_is_not_rival():
     engine.counterbalance([engine_hyp, model_hyp], {"missing":1})
     assert engine_hyp["critic"][-1]["result"] == "pass"
     assert model_hyp["critic"][-1]["result"] == "n/a"
+
+
+def test_null_rejection_does_not_hide_300_valid_missing_ids(box):
+    box.con.execute("delete from main.u")
+    box.con.execute("insert into main.u select cast(i as varchar), ? from range(300) t(i)", [DAY])
+    put(box, "u", None)
+    put(box, "r", None)
+    _, result, _ = box._t_reconcile("x", DAY)
+    assert result["missing"] == 300
+    assert result["upstream_null_ids"] == result["rejection_null_ids"] == 1
+    assert result["invalid_identity_rows"] == 2 and result["violated"]
+    assert None not in result["sample_missing"]
+
+
+def test_40_partial_rejections_leave_40_valid_expected_copies(box):
+    box.con.execute("delete from main.u")
+    box.con.execute("insert into main.u select cast(i % 40 as varchar), ? from range(80) t(i)", [DAY])
+    box.con.execute("insert into main.r select cast(i as varchar), ? from range(40) t(i)", [DAY])
+    _, result, _ = box._t_reconcile("x", DAY)
+    assert result["missing"] == 40 and result["partial"] == 0
+    assert result["rejection_partial_ids"] == 40 and result["rejection_ambiguous"]
+    assert result["violated"]
+
+
+def test_boundary_gap_keeps_4971_observed_losses_and_dirty_baseline(box):
+    contracts = [dict(name=name, stage=name, depth=i) for i, name in enumerate(("staging", "rejection", "later"))]
+    runs = [{"batch_date": "2026-12-19", "git_sha": "a" * 40}, {"batch_date": DAY, "git_sha": "b" * 40}]
+    def recorded(tool, args, row):
+        ev = box.store.record(tool, args, "", row, tool)
+        return ev.id, ev.result
+    class TB:
+        store = box.store
+        def lineage(self, dataset): return contracts
+        def call(self, tool, **args):
+            if tool == "contracts": return recorded(tool, args, contracts)
+            if tool == "runs": return recorded(tool, args, runs)
+            assert tool == "reconcile"
+            if args["boundary"] == "rejection":
+                raise ToolError("sensitive example test@redacted.invalid")
+            n = 4971 if args["boundary"] == "staging" and args["batch_date"] == DAY else 0
+            return recorded(tool, args, dict(boundary=args["boundary"], violated=bool(n), missing=n, duplicated=0, extra=0,
+                                             partial=0, upstream_rows=10000, downstream_rows=10000-n))
+    tb = TB()
+    s = {"tb": tb, "store": tb.store, "batch_date": DAY, "alert": {"name":"coverage", "dataset":"fct"}}
+    s.update(graph.reconcile(s)); s.update(graph.localise(s))
+    assert list(s["recon"]) == ["staging", "later"]
+    assert s["findings"][0]["missing"] == 4971 and s["findings"][0]["first_violated"]
+    assert not s["baseline"]["healthy_runs"] and s["baseline"]["checked"][0]["clean"] is False
+    assert len(s["contract_gaps"]) == len(s["baseline"]["gaps"]) == 1
+    assert "sensitive example" not in str(s["contract_gaps"])
+    assert all("sensitive example" not in str(e) for e in tb.store.items.values())
+    assert graph.route_after_localise(s) == "assess_operational"
+    s.update(operational=[], gaps=s["contract_gaps"], identity_evidence_gap=False)
+    outcome = graph.assess_operational(s)
+    assert outcome["verdict"] == "incident" and outcome["hypotheses"] == [] and "4971" in outcome["summary"]
+    # An unchecked predecessor prevents a 'first violated' claim downstream.
+    assert not engine.localise(contracts, {"later": dict(s["recon"]["staging"], boundary="later")}, ["staging", "rejection", "later"])[0]["first_violated"]

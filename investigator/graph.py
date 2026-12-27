@@ -133,7 +133,6 @@ def reconcile(s: State) -> State:
     sha = run["git_sha"] if run else (runs[-1]["git_sha"] if runs else None)
     try:
         r = engine.reconcile_all(tb, d, sha=sha, dataset=s["alert"].get("dataset"))
-        base = engine.healthy_baseline(tb, r["contracts"], d, runs)
     except (ToolError, duckdb.Error, yaml.YAMLError, ValueError, TypeError, KeyError, AttributeError) as exc:
         # A partial or unsupported contract investigation cannot clear an
         # alert or establish a causal claim. Retain already retrieved evidence
@@ -146,8 +145,16 @@ def reconcile(s: State) -> State:
                 "baseline": {"healthy_runs": [], "checked": [], "last_healthy": None, "previous_run": None},
                 "lineage": [], "contracts_ev": ev.id,
                 "contract_gaps": [{"gap": "reconciliation unavailable: " + detail, "evidence": ev.id}]}
+    try:
+        base = engine.healthy_baseline(tb, r["contracts"], d, runs)
+    except engine._BOUNDARY_ERRORS as exc:
+        # A failed historical comparison must not erase checked current rows.
+        gap = engine._boundary_gap(tb, "historical baseline", d, type(exc).__name__)
+        base = {"healthy_runs": [], "checked": [], "last_healthy": None,
+                "previous_run": next((r_ for r_ in reversed(runs) if r_["batch_date"] < d), None),
+                "gaps": [gap]}
     return {"contracts": r["contracts"], "recon": r["recon"], "runs": runs, "runs_ev": runs_ev, "baseline": base,
-            "lineage": r["lineage"], "contracts_ev": r["contracts_evidence"], "contract_gaps": []}
+            "lineage": r["lineage"], "contracts_ev": r["contracts_evidence"], "contract_gaps": r.get("gaps", [])}
 
 
 def localise(s: State) -> State:
@@ -159,10 +166,15 @@ def operational(s: State) -> State:
     missing telemetry, can never be cleared as a false alarm."""
     ops = engine.operational_checks(s["tb"], s["batch_date"], s["runs"], s["runs_ev"], s["baseline"], s["alert"])
     ops["gaps"].extend(s.get("contract_gaps") or [])
+    ops["gaps"].extend(s["baseline"].get("gaps") or [])
     for f in s.get("findings") or []:
         if f.get("invalid_identity_rows"):
             ops["gaps"].append({"gap": f"{f['boundary']} contains NULL or blank identity rows; these cannot be accounted for. "
                                       "Valid identity discrepancies are still checked independently.", "evidence": f["evidence"][0]})
+        if f.get("rejection_ambiguous"):
+            ops["gaps"].append({"gap": f"{f['boundary']} has ambiguous rejection multiplicity: rogue {f.get('rejection_rogue_ids', 0)}, "
+                                      f"over-count {f.get('rejection_over_ids', 0)}, partial-count {f.get('rejection_partial_ids', 0)} identities; "
+                                      "valid-copy discrepancies are counted, but causal attribution is unavailable.", "evidence": f["evidence"][0]})
     ds = s["alert"].get("dataset")
     if ds and not s.get("lineage") and not s.get("contract_gaps"):
         ops["gaps"].append({"gap": f"the alerting dataset {ds} is not covered by any event-id contract, so the alert "
@@ -178,13 +190,13 @@ def operational(s: State) -> State:
                 "evidence": ops["volume"]["evidence"][0],
             })
     return {"operational": ops["issues"], "gaps": ops["gaps"], "volume": ops["volume"],
-            "identity_evidence_gap": any(f.get("invalid_identity_rows") for f in s.get("findings") or [])}
+            "identity_evidence_gap": any(f.get("invalid_identity_rows") or f.get("rejection_ambiguous") for f in s.get("findings") or [])}
 
 
 def route_after_localise(s: State) -> str:
     if s.get("fatal_evidence_gap"):
         return "report"
-    if s.get("operational") or s.get("identity_evidence_gap"):
+    if s.get("operational") or s.get("identity_evidence_gap") or s.get("contract_gaps"):
         return "assess_operational"
     if s["findings"]:
         return "correlate"
@@ -203,7 +215,7 @@ def assess_operational(s: State) -> State:
         verdict, domain, severity = "insufficient_evidence", "telemetry", "high"
     elif "pipeline_run_missing" in kinds:
         verdict, domain, severity = "insufficient_evidence", "telemetry", "high"
-    elif s.get("identity_evidence_gap") and any(f.get("missing") or f.get("duplicated") or f.get("partial") or f.get("extra")
+    elif (s.get("identity_evidence_gap") or s.get("contract_gaps")) and any(f.get("missing") or f.get("duplicated") or f.get("partial") or f.get("extra")
                                                for f in s.get("findings") or []):
         # Valid-ID discrepancies are direct observations. Unknown identity rows
         # prevent causal attribution or a healthy verdict but must not erase
@@ -213,7 +225,7 @@ def assess_operational(s: State) -> State:
         verdict, domain, severity = "insufficient_evidence", "telemetry", "medium"
     parts = [i["statement"] for i in issues]
     if s.get("identity_evidence_gap"):
-        parts.append("NULL or blank identity rows cannot be accounted for; valid-identity discrepancies are independently observed. No causal explanation or remediation is established for the incomplete identity chain.")
+        parts.append("NULL or blank identity rows or ambiguous rejection multiplicity cannot establish a complete accounting; valid-identity discrepancies are independently observed. No causal explanation or remediation is established for the incomplete identity chain.")
     if not issues:
         parts.append(f"The {s['batch_date']} batch cannot be cleared as a false alarm: "
                      f"{'contract evidence is incomplete' if s.get('contract_gaps') else 'required evidence is missing'}.")
@@ -493,7 +505,10 @@ def _finding_summary(f: dict) -> str:
     return (f"{f['boundary']} lost {f['missing']} events and duplicated {f['duplicated']}; "
             f"partial multiplicity loss {f.get('partial', 0)}, unexpected identities {f.get('extra', 0)}; "
             f"unaccountable rows upstream NULL {f.get('upstream_null_ids', 0)}, blank {f.get('upstream_blank_ids', 0)}, "
-            f"downstream NULL {f.get('downstream_null_ids', 0)}, blank {f.get('downstream_blank_ids', 0)} "
+            f"downstream NULL {f.get('downstream_null_ids', 0)}, blank {f.get('downstream_blank_ids', 0)}; "
+            f"rejection NULL {f.get('rejection_null_ids', 0)}, blank {f.get('rejection_blank_ids', 0)}, "
+            f"rogue {f.get('rejection_rogue_ids', 0)}, over-count {f.get('rejection_over_ids', 0)}, "
+            f"partial-count {f.get('rejection_partial_ids', 0)} identities "
             f"[{f['evidence'][0]}].")
 
 
@@ -538,7 +553,7 @@ def report(s: State) -> State:
     store, llm = s["store"], s["llm"]
     summary = s["summary"]
     narrative = None
-    if llm.enabled and s["verdict"] != "false_alarm" and not s.get("fatal_evidence_gap") and not s.get("identity_evidence_gap"):
+    if llm.enabled and s["verdict"] != "false_alarm" and not s.get("fatal_evidence_gap") and not s.get("identity_evidence_gap") and not s.get("contract_gaps"):
         # The model only rewrites the verified summary for readability. Its text is kept beside the
         # deterministic summary (never instead of it) and only if every citation is in the store.
         text = llm.narrative(summary)

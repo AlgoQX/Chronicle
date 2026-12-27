@@ -283,40 +283,46 @@ class Toolbox:
         for rel in list(b["parents"]) + [b["downstream"]] + list(b["rejections"]):
             self.check_relation(rel)
 
-    def _check_batch_keys(self, b: dict, batch_date: str) -> None:
-        # Invalid ordinary source identities are independently counted, not
-        # joined as event IDs. A bad rejection record remains different: it
-        # cannot authorize the exclusion of any upstream identity.
-        rels = list(b["rejections"])
-        if rels:
-            invalid_query = " union all ".join(
-                f"select 1 as invalid from {r} where batch_date = ? and nullif(trim(cast(event_id as varchar)), '') is null" for r in rels)
-            if self._q(f"select invalid from ({invalid_query}) limit 1", [batch_date] * len(rels)):
-                raise ToolError("contract has NULL event identity or blank rejection identity; cannot establish reconciliation")
-        if b["rejections"]:
-            filtered = ["batch_date = ?"] + [f"not coalesce(({f}), false)" for f in b["filters"]]
-            rejection = " union all ".join(
-                f"select event_id from {r} where batch_date = ?" for r in b["rejections"])
-            # The exclusion is by identity; require all eligible copies of a
-            # rejected identity to be accounted for. Duplicated/rogue/partial
-            # rejects are ambiguous rather than silently forgiven.
-            invalid = (f"with eligible as (select event_id, count(*) n from {self._src(b)} "
-                       f"where {' and '.join(filtered)} group by 1), "
-                       f"rejected as (select event_id, count(*) n from ({rejection}) group by 1) "
-                       "select 1 as invalid from rejected left join eligible using(event_id) "
-                       "where eligible.n is null or eligible.n <> rejected.n limit 1")
-            if self._q(invalid, [batch_date] * (1 + len(b["rejections"]))):
-                raise ToolError("rejected identities do not exactly match eligible upstream multiplicity")
+    def _reconciliation_ctes(self, b: dict) -> str:
+        """Count copies, rather than dropping an entire ID on one rejection.
+
+        Null/blank rejections never credit any ID. Valid rejected copies
+        can reduce the expected multiplicity by at most the eligible copies;
+        duplicate/rogue/partial rejects remain an explicit uncertainty.
+        The proof/why-not path is not used for these ambiguous findings.
+        """
+        if not b["rejections"]:
+            return f"up as ({self._up_cte(b)})"
+        valid = "nullif(trim(cast(event_id as varchar)), '') is not null"
+        eligible = ["batch_date = $d", valid] + [f"not coalesce(({f}), false)" for f in b["filters"]]
+        rejection = " union all ".join(
+            f"select event_id from {r} where batch_date = $d" for r in b["rejections"])
+        return (f"eligible as (select event_id, count(*) n from {self._src(b)} where {' and '.join(eligible)} group by 1), "
+                f"rejection_rows as ({rejection}), "
+                f"rejected as (select event_id, count(*) n from rejection_rows where {valid} group by 1), "
+                "up as (select eligible.event_id, eligible.n - least(eligible.n, coalesce(rejected.n, 0)) n "
+                "from eligible left join rejected using(event_id) "
+                "where eligible.n > coalesce(rejected.n, 0))")
 
     def reconcile_sql(self, b: dict) -> str:
-        up = self._up_cte(b)
+        ctes = self._reconciliation_ctes(b)
         filt = ""
         if b["filters"]:
             filt = f"(select count(*) from {self._src(b)} where batch_date = $d and ({' or '.join(b['filters'])}))"
         else:
             filt = "0"
         rej = " + ".join(f"(select count(*) from {r} where batch_date = $d)" for r in b["rejections"]) or "0"
-        return f"""with up as ({up}),
+        # The same sealed SQL observation includes rejection-quality counts.
+        # No missing/invalid ID is guessed or added to the valid identity join.
+        if b["rejections"]:
+            rejection_null = "(select count(*) from rejection_rows where event_id is null)"
+            rejection_blank = "(select count(*) from rejection_rows where event_id is not null and trim(cast(event_id as varchar)) = '')"
+            rejection_rogue = "(select count(*) from rejected left join eligible using(event_id) where eligible.n is null)"
+            rejection_over = "(select count(*) from rejected join eligible using(event_id) where rejected.n > eligible.n)"
+            rejection_partial = "(select count(*) from rejected join eligible using(event_id) where rejected.n < eligible.n)"
+        else:
+            rejection_null = rejection_blank = rejection_rogue = rejection_over = rejection_partial = "0"
+        return f"""with {ctes},
 dn as (select event_id, count(*) as n from {b['downstream']} where batch_date = $d and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)
 select
   (select count(*) from {self._src(b)} where batch_date = $d)            as upstream_rows,
@@ -327,6 +333,11 @@ select
   (select count(*) from {b['downstream']} where batch_date = $d and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,
   {filt}                                                                  as declared_filtered,
   {rej}                                                                   as declared_rejected,
+  {rejection_null}                                                        as rejection_null_ids,
+  {rejection_blank}                                                       as rejection_blank_ids,
+  {rejection_rogue}                                                       as rejection_rogue_ids,
+  {rejection_over}                                                        as rejection_over_ids,
+  {rejection_partial}                                                     as rejection_partial_ids,
   (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,
   (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,
   (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,
@@ -336,22 +347,27 @@ select
     def _t_reconcile(self, boundary: str, batch_date: str):
         b = self.boundary(boundary)
         self._check_boundary(b)
-        self._check_batch_keys(b, batch_date)
         sql = self.reconcile_sql(b)
         row = self._q(sql.replace("$d", "?"), [batch_date] * sql.count("$d"))[0]
         row = {k: int(v or 0) for k, v in row.items()}
-        sample_sql = (f"with up as ({self._up_cte(b)}), dn as (select event_id, count(*) n from {b['downstream']} "
+        sample_sql = (f"with {self._reconciliation_ctes(b)}, dn as (select event_id, count(*) n from {b['downstream']} "
                       f"where batch_date = $d and nullif(trim(cast(event_id as varchar)), '') is not null group by 1) select up.event_id from up left join dn using (event_id) "
                       f"where dn.event_id is null order by 1 limit 5")
         row["sample_missing"] = [r["event_id"] for r in self._q(sample_sql.replace("$d", "?"), [batch_date] * sample_sql.count("$d"))]
-        row["invalid_identity_rows"] = sum(row[k] for k in ("upstream_null_ids", "upstream_blank_ids", "downstream_null_ids", "downstream_blank_ids"))
-        row["violated"] = bool(row["missing"] or row["duplicated"] or row["partial"] or row["extra"] or row["invalid_identity_rows"])
+        row["invalid_identity_rows"] = sum(row[k] for k in ("upstream_null_ids", "upstream_blank_ids", "downstream_null_ids", "downstream_blank_ids",
+                                                            "rejection_null_ids", "rejection_blank_ids"))
+        row["rejection_ambiguous"] = bool(any(row[k] for k in ("rejection_rogue_ids", "rejection_over_ids", "rejection_partial_ids")))
+        row["violated"] = bool(row["missing"] or row["duplicated"] or row["partial"] or row["extra"] or
+                               row["invalid_identity_rows"] or row["rejection_ambiguous"])
         row["boundary"] = f"{self._label(b)} -> {b['downstream']}"
         s = (f"{self._label(b)} -> {b['downstream']} on {batch_date}: {row['upstream_rows']} in, "
              f"{row['downstream_rows']} out, filtered {row['declared_filtered']}, rejected {row['declared_rejected']}, "
              f"missing {row['missing']}, duplicated {row['duplicated']}, partial {row['partial']}, extra {row['extra']}; "
              f"unaccountable identity rows: upstream NULL {row['upstream_null_ids']}, blank {row['upstream_blank_ids']}; "
-             f"downstream NULL {row['downstream_null_ids']}, blank {row['downstream_blank_ids']}")
+             f"downstream NULL {row['downstream_null_ids']}, blank {row['downstream_blank_ids']}; "
+             f"rejection NULL {row['rejection_null_ids']}, blank {row['rejection_blank_ids']}, "
+             f"rogue IDs {row['rejection_rogue_ids']}, over-count IDs {row['rejection_over_ids']}, "
+             f"partial-count IDs {row['rejection_partial_ids']} (ambiguous rejection attribution)")
         return sql.replace("$d", f"DATE '{batch_date}'"), row, s
 
     def _t_why_not(self, boundary: str, batch_date: str, event_id: str | None = None):

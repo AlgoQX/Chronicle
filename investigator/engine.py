@@ -11,6 +11,7 @@ import re
 from typing import Any
 
 import yaml
+import duckdb
 
 from .tools import Toolbox, ToolError
 
@@ -63,14 +64,29 @@ def parse_ts(s: str) -> dt.datetime:
 
 
 # --------------------------------------------------------------------------- reconcile / localise
+_BOUNDARY_ERRORS = (ToolError, duckdb.Error, yaml.YAMLError, ValueError, TypeError, KeyError, AttributeError)
+
+
+def _boundary_gap(tb: Toolbox, boundary: str, batch_date: str, error_type: str) -> dict:
+    """Seal absence separately from observed rows; no exception payload/PII."""
+    ev = tb.store.record("contract_evidence_gap", {"boundary": boundary, "batch_date": batch_date},
+                         "", {"boundary": boundary, "batch_date": batch_date, "failure_type": error_type},
+                         "Boundary reconciliation unavailable")
+    return {"gap": f"Boundary {ev.result['boundary']} on {ev.result['batch_date']} could not be reconciled ({ev.result['failure_type']}); "
+                   "no identity counts inferred", "evidence": ev.id}
+
+
 def reconcile_all(tb: Toolbox, batch_date: str, sha: str | None = None, dataset: str | None = None) -> dict:
     ev_c, contracts = tb.call("contracts", sha=sha)
-    recon = {}
+    recon, gaps = {}, []
     for c in contracts:
-        ev, row = tb.call("reconcile", boundary=c["name"], batch_date=batch_date)
-        recon[c["name"]] = {"evidence": ev, **row}
+        try:
+            ev, row = tb.call("reconcile", boundary=c["name"], batch_date=batch_date)
+            recon[c["name"]] = {"evidence": ev, **row}
+        except _BOUNDARY_ERRORS as exc:
+            gaps.append(_boundary_gap(tb, c["name"], batch_date, type(exc).__name__))
     lineage = [c["name"] for c in tb.lineage(dataset)] if dataset else [c["name"] for c in contracts]
-    return {"contracts": contracts, "contracts_evidence": ev_c, "recon": recon, "lineage": lineage}
+    return {"contracts": contracts, "contracts_evidence": ev_c, "recon": recon, "lineage": lineage, "gaps": gaps}
 
 
 def localise(contracts: list[dict], recon: dict, lineage: list[str] | None = None) -> list[dict]:
@@ -79,12 +95,20 @@ def localise(contracts: list[dict], recon: dict, lineage: list[str] | None = Non
     lineage = lineage or [c["name"] for c in contracts]
     findings, first = [], True
     for c in sorted(contracts, key=lambda c: (c["name"] not in lineage, c["depth"], c["name"])):
-        r = recon[c["name"]]
+        r = recon.get(c["name"])
+        if r is None:
+            # We can locate observed later discrepancies, but cannot claim
+            # they are the first on a lineage with an unchecked predecessor.
+            if c["name"] in lineage:
+                first = False
+            continue
         if r["violated"]:
             on = c["name"] in lineage
             findings.append({"boundary": r["boundary"], "stage": c["stage"], "missing": r["missing"],
                              "duplicated": r["duplicated"], "extra": r["extra"], "partial": r["partial"],
-                             **{k: r.get(k, 0) for k in ("upstream_null_ids", "upstream_blank_ids", "downstream_null_ids", "downstream_blank_ids", "invalid_identity_rows")},
+                             **{k: r.get(k, 0) for k in ("upstream_null_ids", "upstream_blank_ids", "downstream_null_ids", "downstream_blank_ids", "invalid_identity_rows",
+                                                            "rejection_null_ids", "rejection_blank_ids", "rejection_rogue_ids", "rejection_over_ids",
+                                                            "rejection_partial_ids", "rejection_ambiguous")},
                              "upstream_rows": r["upstream_rows"], "downstream_rows": r["downstream_rows"],
                              "first_violated": first and on, "on_alert_lineage": on, "depth": c["depth"],
                              "evidence": [r["evidence"]], "contract": c})
@@ -94,20 +118,33 @@ def localise(contracts: list[dict], recon: dict, lineage: list[str] | None = Non
 
 def healthy_baseline(tb: Toolbox, contracts: list[dict], batch_date: str, runs: list[dict]) -> dict:
     """Reconcile the same boundaries on earlier batches; the latest fully clean one is the healthy run."""
-    healthy, checked = [], []
+    healthy, checked, gaps = [], [], []
     for r in runs:
         if r["batch_date"] >= batch_date:
             continue
-        clean, evs = True, []
+        clean, evs = bool(contracts), []
+        # A damaged older landing day is not an observed empty batch.
+        if any(g.get("scope") == "landing" and g.get("batch_date") == r["batch_date"]
+               for g in getattr(tb, "snapshot_source_gaps", lambda: [])()):
+            gap = _boundary_gap(tb, "historical landing", r["batch_date"], "IncompleteLandingSource")
+            gaps.append(gap)
+            checked.append({"run": r, "clean": False, "evidence": [gap["evidence"]]})
+            continue
         for c in contracts:
-            ev, row = tb.call("reconcile", boundary=c["name"], batch_date=r["batch_date"])
-            evs.append(ev)
-            clean &= not row["violated"]
+            try:
+                ev, row = tb.call("reconcile", boundary=c["name"], batch_date=r["batch_date"])
+                evs.append(ev)
+                clean &= not row["violated"]
+            except _BOUNDARY_ERRORS as exc:
+                clean = False
+                gap = _boundary_gap(tb, c["name"], r["batch_date"], type(exc).__name__)
+                gaps.append(gap)
+                evs.append(gap["evidence"])
         checked.append({"run": r, "clean": clean, "evidence": evs})
         if clean:
             healthy.append(r)
     previous = [r for r in runs if r["batch_date"] < batch_date]
-    return {"healthy_runs": healthy, "checked": checked,
+    return {"healthy_runs": healthy, "checked": checked, "gaps": gaps,
             "last_healthy": healthy[-1] if healthy else None,
             "previous_run": previous[-1] if previous else None}
 
