@@ -1,5 +1,6 @@
 # Chronicle Level 2: reproduce, inspect, stop
 
+
 This is a runnable synthetic demonstration, not a claim of production integration. The framework
 plans, gathers and tests evidence without a model by default; an optional model may suggest
 investigation actions but cannot decide the verdict, confidence or human approval.
@@ -92,16 +93,24 @@ python scripts/judge.py seed 4242 --reveal
 python scripts/judge.py generate 4242
 python scripts/judge.py investigate RUN_ID
 python scripts/judge.py reveal RUN_ID
-# judge-supplied compatible platform:
+# judge-supplied independently reviewed immutable synthetic fixture ONLY:
 python scripts/judge.py snapshot /path/to/snapshot --batch-date 2026-12-20
 ```
 
 The generated judge workflow separates the truth before investigation and rechecks the report
-and proposal before the Level 1 oracle scores the diagnosis. A snapshot run rejects symlinks,
+and proposal before the Level 1 oracle scores the diagnosis. A snapshot run accepts independently reviewed immutable synthetic sources only, rejects symlinks/nonregular objects,
 works on a private copy, compares the complete original source tree digest before and afterwards,
 and creates the same verified Level 2 advisory package **only if an alert is present**. The original
 snapshot receives neither a report nor remediation writes. The judge output directory must not be
 inside the source snapshot. A no-alert run is not scored as a diagnosis or a recommended change.
+
+**Do not pass arbitrary third-party folders, imported Git repositories or DuckDB files to this command.**
+The preflight and locked settings are defense in depth for the reviewed synthetic schema only, not
+isolation against native database/object parser defects, concurrent writers, resource exhaustion,
+or data leakage. Use the built-in generator for unseen judge seeds. An independently approved
+sanitized fixture must be checked to the [supported boundary](IMPORT-TRUST-BOUNDARY.md) before any
+investigation; real production ingestion is a distinct, unevaluated integration scope. Retain the
+report digest and receipt independently: unsigned seals do not authenticate source or reviewer.
 
 ## Reproducibility and disclosure
 
@@ -114,7 +123,7 @@ each invocation produces its own sealed evidence and exact package.
 Historical performance and AI usage declarations are in [server validation](../bench/server_validation/README.md)
 and [AI usage](AI_USAGE.md). The historical runtime experiment SHAs may belong to a separate
 development archive. Do not treat those figures as measurements of a later integrated release.
-The final submission needs a fresh benchmark, test report and matching design PDF. The archived SQL witness remains validated, but lacks the exact sealed parent revision needed for approval under schema 2; the archive is for inspection, not approval.
+Historical verified evidence and exact revision results are documented in [release verification](Chronicle-Level2-Verification.md); the previous legacy archive lacks exact sealed parent evidence and remains a regression fixture, not a current approval.
 
 In a separately authorised model experiment, use the explicit exact model identifier,
 provider/version/build if exposed, pinned code and prompt templates, seed, bounded tool/call and
@@ -138,3 +147,13 @@ python scripts/make_deck.py --output /tmp/Chronicle_Level2_Draft.pptx
 
 The draft reads `docs/SLIDES.md`; refresh its outline and final references to the exact integrated
 release, inspect both PPTX and PDF render, and confirm the actual approved submission links.
+
+## Exact final executable verification
+
+Exact full regression: 703 collected IDs; 686 passed, 17 environment-dependent OS sandbox skips, 7 subtests passed, zero failures/errors, exit 0 in 2477.83 s. Skips do not establish retrieved-Python OS isolation.
+
+Exact same-seed regression 66873386100349984 (not fresh unseen): 20/20 exact, 20/20 safe, 20/20 unchanged; 15/15 applicable localisation; 0 wrong, 0 monitor misses, 0 false clears; 0/16 decoys and 0/7 misleading telemetry blamed. 789 local tools, 809 embedded evidence, zero model, median 14.13 s/max 24.13 s investigator. Embedded report evidence and envelopes independently verified 20/20; aggregate external sidecars/proofs not retained. Total replay command 35m55s; separate seed4 full-judge EXACT/safe, needs_review, recovered build not executed.
+
+Four named seed-1 synthetic examples on exact 9dffe5980fca248dc69a648d85eb43c2050c7e5d: 145 local tools, 149 evidence records, 6 referenced hashed artifacts. Report/sidecar/proof and advisory JSON/Markdown packages verified, unchanged input inventories, zero model calls/tokens, no decisions or execution.
+
+External final sign-off is separate; do not infer production readiness or submission.

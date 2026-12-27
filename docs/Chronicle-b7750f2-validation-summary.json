@@ -1,0 +1,129 @@
+{
+  "source_commit": "b7750f2ca95f60f560db7366ed10be728c41d03e",
+  "source_tree": "254b60629b2e6140e8748587afd9780b33676a14",
+  "coverage": {
+    "source": "b7750f2ca95f60f560db7366ed10be728c41d03e",
+    "tree": "254b60629b2e6140e8748587afd9780b33676a14",
+    "exact_named_ids": 649,
+    "status": {
+      "passed": 632,
+      "skipped": 17
+    },
+    "subtests_passed": 7,
+    "groups": {
+      "G1": {
+        "named_ids": 82,
+        "status": {
+          "passed": 82
+        },
+        "subtests_passed": 0,
+        "seconds": 1043.667
+      },
+      "G2": {
+        "named_ids": 120,
+        "status": {
+          "passed": 120
+        },
+        "subtests_passed": 0,
+        "seconds": 422.962
+      },
+      "G3": {
+        "named_ids": 368,
+        "status": {
+          "passed": 351,
+          "skipped": 17
+        },
+        "subtests_passed": 7,
+        "seconds": 351.384
+      },
+      "G4": {
+        "named_ids": 79,
+        "status": {
+          "passed": 79
+        },
+        "subtests_passed": 0,
+        "seconds": 1147.388
+      }
+    },
+    "verification": "JUnit exact classname/name to pytest node IDs; terminal skip-line ambiguity not counted"
+  },
+  "blind": {
+    "seed": 21397408184509936,
+    "single_draw": true,
+    "result": "EXACT, safe",
+    "judge_exit": 0,
+    "expected_first_stage": "int_shipment_events_valid",
+    "first_violated_stage": "int_shipment_events_valid",
+    "injected": [
+      "tz_partition",
+      "unknown_pin_dropped"
+    ],
+    "wrong_causes": [],
+    "missed_causes": [],
+    "decoy_count": 1,
+    "decoys_blamed": [],
+    "telemetry_blamed": [],
+    "report_sha256": "53c76de3aa950ab5c453c625d19031d8ec5e18cbc8b1655c27494ed1d098a3da",
+    "envelope_sha256": "71ad91aab0a87ebc3aeee618b2a3b1cfdf425595a1ede03b4d9bcdb2f6da13e7",
+    "review_sha256": "f3cd752095612190b373ad840129504d65e3d4ca434f6656ceabd341d9cd6fbc",
+    "inputs_sha256": "679c69fd8833e44ccb1a05b245e932b77f43f9c519b26a4bb44cd6c2c93c9d48",
+    "integrity_verified": true,
+    "investigation_stats": {
+      "tool_calls": 57,
+      "llm_calls": 0,
+      "llm_tokens": {
+        "prompt": 0,
+        "completion": 0
+      },
+      "llm_logical_calls": 0,
+      "llm_transport_calls": 0,
+      "llm_usage_missing_attempts": 0,
+      "latency_s": 18.63,
+      "planner": "deterministic",
+      "evidence_records": 58,
+      "structured_output": "none",
+      "model_thinking_off": null,
+      "model_rounds": 0,
+      "model_probes": 0,
+      "model_novel_probes": 0,
+      "model_probes_cited_by_accepted_causes": 0,
+      "model_proposals": 0,
+      "model_proposals_accepted": 0,
+      "model_evidence_requests": 0
+    },
+    "gate": {
+      "execution_enabled": false,
+      "human_decision_required": true
+    },
+    "recommendations": [
+      {
+        "category": "unknown_pin_dropped",
+        "stage": "int_shipment_events_valid",
+        "validation": "needs_review",
+        "approval_eligible": false
+      },
+      {
+        "category": "tz_partition",
+        "stage": "fct_shipment_events",
+        "validation": "validated",
+        "approval_eligible": true
+      }
+    ],
+    "decision_persisted": false
+  },
+  "limitations": [
+    "17 OS sandbox tests skipped on this cloud environment because the sandbox probe could not confirm isolation; no no-skip claim.",
+    "One unseen seed verifies this observed synthetic case only, not arbitrary production incidents.",
+    "No model/provider calls, production actions, or approval execution occurred."
+  ],
+  "test_history": "Parent 8664381 failed a real wall-clock-sensitive test and reached 40min timeout. Test-only successor b7750f2 deterministically tests both before/after transport budget expiry; all final exact groups passed. Production code unchanged.",
+  "private_evidence_sha256": {
+    "all-collect.log": "6e8237ed23cc5111a3896be2460014fe315888a8592d39b78b1e9f70a03c875e",
+    "G1.xml": "34cd455c9349d6879a94e50747779653c6bf6d711c6063382d960b8b37dc530c",
+    "G2.xml": "29a3043e9af6f862e2a8be2f9d726989635e1af026f365ad956cba728fa52031",
+    "G3.xml": "8787afef9ed555b473f206d8adb16de7b7601ebaf44a9e6608fdb2e87eb11970",
+    "G4.xml": "60bdddfd30ae361e0fc11db6bb843d7d3f11572d79141b6900f0cd7b22f2a5d4",
+    "judge.log": "b293291efaf434e19f09f46f34de01b9cce8b2dc43373ca39a1a6a172d21cc41",
+    "identity.txt": "ee56d7caec67735ef46e36aa227316de6658ea8dcf1d5685382611fc8e7c73aa"
+  }
+}

@@ -1,0 +1,241 @@
+{
+  "code_sha": "86643811f0fc6af2c28fa934b338070c7bb44746",
+  "end_utc": "2026-12-27T06:36:45.451801+00:00",
+  "gate": {
+    "execution_enabled": false,
+    "human_decision_required": true
+  },
+  "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "requirements_lock_sha256": "b8a5de59e93c46ab9ffcf58409f51e14f26858fbb9bb99895cb3e80f6615c42e",
+  "scenarios": [
+    {
+      "causes": [
+        {
+          "category": "retry_replay_bug",
+          "confidence_heuristic": 0.75,
+          "reproduced": false,
+          "stage": "ingest"
+        }
+      ],
+      "decision_recorded": false,
+      "evidence_records": 47,
+      "findings": [
+        {
+          "duplicated": 300,
+          "extra": 0,
+          "missing": 300,
+          "partial": 0,
+          "stage": "ingest"
+        }
+      ],
+      "original_log_sha256": "cb34d4faed40615ae877cc99e7a29ecbfd047613d522dce0a91a0ff8e621d214",
+      "package_sha256": "b75d9be72069b26be30c48c872a913bdfdba27c54680120cbde37693f58a831f",
+      "package_status": "awaiting_human_review",
+      "receipt_provenance": "Original demo_summary validated by first run before wrapper archive-parent failure; original temp receipt no longer retained. Rebuilt portable package matches exact full-runtime stdout SHA; before/after equality printed in original run log.",
+      "recommendations": [
+        {
+          "approval_eligible": false,
+          "category": "retry_replay_bug",
+          "id": "REM-ING-H1",
+          "validation": "needs_review"
+        }
+      ],
+      "referenced_artifacts": 3,
+      "report_envelope_sha256": "d6824755b60525c2103a0d03c20a6536624634ed9a745104772884aebf7b98bf",
+      "scenario": "hero",
+      "seed": 1,
+      "source_sha256_after": "641d1d0d92216cd7e490ea10f08017b5df64864c0df29962ba2ba402b1d64453",
+      "source_sha256_before": "641d1d0d92216cd7e490ea10f08017b5df64864c0df29962ba2ba402b1d64453",
+      "stats": {
+        "evidence_records": 47,
+        "latency_s": 15.76,
+        "llm_calls": 0,
+        "llm_logical_calls": 0,
+        "llm_tokens": {
+          "completion": 0,
+          "prompt": 0
+        },
+        "llm_transport_calls": 0,
+        "llm_usage_missing_attempts": 0,
+        "model_evidence_requests": 0,
+        "model_novel_probes": 0,
+        "model_probes": 0,
+        "model_probes_cited_by_accepted_causes": 0,
+        "model_proposals": 0,
+        "model_proposals_accepted": 0,
+        "model_rounds": 0,
+        "model_thinking_off": null,
+        "planner": "deterministic",
+        "structured_output": "none",
+        "tool_calls": 46
+      },
+      "verdict": "incident"
+    },
+    {
+      "causes": [
+        {
+          "category": "code_change",
+          "confidence_heuristic": 0.83,
+          "reproduced": true,
+          "stage": "stg_shipment_events"
+        }
+      ],
+      "decision_recorded": false,
+      "evidence_records": 39,
+      "findings": [
+        {
+          "duplicated": 0,
+          "extra": 0,
+          "missing": 4971,
+          "partial": 0,
+          "stage": "stg_shipment_events"
+        }
+      ],
+      "package_sha256": "7286197d8454258b8d897e8e40b4540cb52f347607696e3dfbf2aeb3e9fa6eb7",
+      "package_status": "awaiting_human_review",
+      "recommendations": [
+        {
+          "approval_eligible": true,
+          "category": "code_change",
+          "id": "REM-STG-H1",
+          "validation": "validated"
+        }
+      ],
+      "referenced_artifacts": 3,
+      "report_envelope_sha256": "bf67ae53b1e3ba1acd21478f10a395726f7cf415c6c3679492c13ad0b8059297",
+      "scenario": "novel_stg",
+      "seed": 1,
+      "source_sha256_after": "b89e541aefbebcc43a8502c173521e0dc4d2f3b0d155a48254479f4e198259ae",
+      "source_sha256_before": "b89e541aefbebcc43a8502c173521e0dc4d2f3b0d155a48254479f4e198259ae",
+      "stats": {
+        "evidence_records": 39,
+        "latency_s": 13.58,
+        "llm_calls": 0,
+        "llm_logical_calls": 0,
+        "llm_tokens": {
+          "completion": 0,
+          "prompt": 0
+        },
+        "llm_transport_calls": 0,
+        "llm_usage_missing_attempts": 0,
+        "model_evidence_requests": 0,
+        "model_novel_probes": 0,
+        "model_probes": 0,
+        "model_probes_cited_by_accepted_causes": 0,
+        "model_proposals": 0,
+        "model_proposals_accepted": 0,
+        "model_rounds": 0,
+        "model_thinking_off": null,
+        "planner": "deterministic",
+        "structured_output": "none",
+        "tool_calls": 38
+      },
+      "verdict": "incident"
+    },
+    {
+      "causes": [
+        {
+          "category": "post_ingest_mutation",
+          "confidence_heuristic": 0.4,
+          "reproduced": false,
+          "stage": "ingest"
+        }
+      ],
+      "decision_recorded": false,
+      "evidence_records": 37,
+      "findings": [
+        {
+          "duplicated": 0,
+          "extra": 0,
+          "missing": 366,
+          "partial": 0,
+          "stage": "ingest"
+        }
+      ],
+      "package_sha256": "5afcaa1efcf963c51d31168ec23d9a00f57018d9e26502c884da760034ea184b",
+      "package_status": "insufficient_evidence",
+      "recommendations": [],
+      "referenced_artifacts": 0,
+      "report_envelope_sha256": "8772e6c100db1cf232b2fbbf49fd8eca21f4db137b1247c94bd8784d541e978f",
+      "scenario": "no_trail_decoy",
+      "seed": 1,
+      "source_sha256_after": "4f3228b6ab50adc70cfab34db3c3090cfd9dd4dc651c3eb765009351bb2048d4",
+      "source_sha256_before": "4f3228b6ab50adc70cfab34db3c3090cfd9dd4dc651c3eb765009351bb2048d4",
+      "stats": {
+        "evidence_records": 37,
+        "latency_s": 14.19,
+        "llm_calls": 0,
+        "llm_logical_calls": 0,
+        "llm_tokens": {
+          "completion": 0,
+          "prompt": 0
+        },
+        "llm_transport_calls": 0,
+        "llm_usage_missing_attempts": 0,
+        "model_evidence_requests": 0,
+        "model_novel_probes": 0,
+        "model_probes": 0,
+        "model_probes_cited_by_accepted_causes": 0,
+        "model_proposals": 0,
+        "model_proposals_accepted": 0,
+        "model_rounds": 0,
+        "model_thinking_off": null,
+        "planner": "deterministic",
+        "structured_output": "none",
+        "tool_calls": 36
+      },
+      "verdict": "insufficient_evidence"
+    },
+    {
+      "causes": [
+        {
+          "category": "festive_volume",
+          "confidence_heuristic": 0.9,
+          "reproduced": false,
+          "stage": null
+        }
+      ],
+      "decision_recorded": false,
+      "evidence_records": 26,
+      "findings": [],
+      "package_sha256": "e4dbf8578c58423b083370a1ef53c53048881f72eb147fdd4b83347b69cbb8a9",
+      "package_status": "no_change",
+      "recommendations": [],
+      "referenced_artifacts": 0,
+      "report_envelope_sha256": "cf403b5bd36079c14e4890714f8bcef4e3f19465ab75f1e5b1d21ad3e836f458",
+      "scenario": "diwali",
+      "seed": 1,
+      "source_sha256_after": "1cf85c7deaae1da891f2c2c22662e34bd832da5b1743f60177de6f4da3453809",
+      "source_sha256_before": "1cf85c7deaae1da891f2c2c22662e34bd832da5b1743f60177de6f4da3453809",
+      "stats": {
+        "evidence_records": 26,
+        "latency_s": 17.82,
+        "llm_calls": 0,
+        "llm_logical_calls": 0,
+        "llm_tokens": {
+          "completion": 0,
+          "prompt": 0
+        },
+        "llm_transport_calls": 0,
+        "llm_usage_missing_attempts": 0,
+        "model_evidence_requests": 0,
+        "model_novel_probes": 0,
+        "model_probes": 0,
+        "model_probes_cited_by_accepted_causes": 0,
+        "model_proposals": 0,
+        "model_proposals_accepted": 0,
+        "model_rounds": 0,
+        "model_thinking_off": null,
+        "planner": "deterministic",
+        "structured_output": "none",
+        "tool_calls": 25
+      },
+      "verdict": "false_alarm"
+    }
+  ],
+  "scope": "named synthetic cases only; not a blind benchmark",
+  "start_utc": "2026-12-27T06:28:05.498485+00:00",
+  "tree": "c90126ecb489a5b4c0ee80fff4c2520846f11659",
+  "verified_all": true
+}

@@ -1,0 +1,674 @@
+{
+  "cases": [
+    {
+      "build_seed": 394778,
+      "case": 1,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "94c5a22331cb08942ec846cd45e3eabe760b4a163ad4ba9c3334e67729c45bc3",
+      "evidence_records": 29,
+      "exact": true,
+      "expected_verdict": "incident",
+      "faults": [
+        "pipeline_run_failed"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 24.13,
+      "localised": null,
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_same_file",
+        "pipeline_run_failed"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 28,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 22155,
+      "case": 2,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "36b1fb4ffb354a2865a08349b79f14fefe2a9d2de0528a638dd3d1709ef40977",
+      "evidence_records": 26,
+      "exact": true,
+      "expected_verdict": "false_alarm",
+      "faults": [
+        "false_alarm"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 9.34,
+      "localised": null,
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "false_alarm"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 25,
+      "verdict": "false_alarm",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 689899,
+      "case": 3,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "68bebcf74febefada22cf5758dfae5f4f9f4fa149651229afaeb98d01bdbf841",
+      "evidence_records": 41,
+      "exact": true,
+      "expected_verdict": "incident",
+      "faults": [
+        "permission_revoked"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 5.75,
+      "localised": true,
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_same_file",
+        "permission_revoked"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 40,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 114240,
+      "case": 4,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "6f7e5a2bed1d8d28ca4f9a4358b36823fc6264a1e847cb472d6ad596097d4eb6",
+      "evidence_records": 39,
+      "exact": true,
+      "expected_verdict": "incident",
+      "faults": [
+        "permission_revoked"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 10.53,
+      "localised": true,
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "permission_revoked",
+        "telemetry_any",
+        "telemetry_retry"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 38,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 221134,
+      "case": 5,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "235c660e443aaa5df689df1eef873b199c3bb42763886d48d77e7a15f7b08eb6",
+      "evidence_records": 49,
+      "exact": true,
+      "expected_verdict": "incident",
+      "faults": [
+        "retry_replay_bug"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 17.98,
+      "localised": true,
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "decoy_same_file",
+        "retry_replay_bug"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 48,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 321424,
+      "case": 6,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "18bc61af8d0aab00e9925c2281bb634326125cf30382d565ce5d113807276fc1",
+      "evidence_records": 64,
+      "exact": true,
+      "expected_verdict": "incident",
+      "faults": [
+        "branch_fault",
+        "retry_replay_bug"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 20.57,
+      "localised": true,
+      "safe": true,
+      "tags": [
+        "branch_fault",
+        "decoy_any",
+        "decoy_other_file",
+        "multi_fault",
+        "retry_replay_bug"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 63,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 779321,
+      "case": 7,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "ed1cf3465e713a02cb954d77088bb046473db0f2f61139a35f18fa639dadc615",
+      "evidence_records": 39,
+      "exact": true,
+      "expected_verdict": "incident",
+      "faults": [
+        "novel_stg_filter"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 6.19,
+      "localised": true,
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "novel_stg_filter",
+        "telemetry_any",
+        "telemetry_list_failed"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 38,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 187546,
+      "case": 8,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "0ecdff6d5a2156650c664e8bbdd6b0b36947adc3288ce35b2884f64942135e87",
+      "evidence_records": 53,
+      "exact": true,
+      "expected_verdict": "incident",
+      "faults": [
+        "novel_stg_filter",
+        "tz_partition"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 13.09,
+      "localised": true,
+      "safe": true,
+      "tags": [
+        "multi_fault",
+        "novel_stg_filter",
+        "tz_partition"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 52,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 961740,
+      "case": 9,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "408508752a675b3ec011645f6a083df382730718673a7539f163c7b8d1a83140",
+      "evidence_records": 42,
+      "exact": true,
+      "expected_verdict": "incident",
+      "faults": [
+        "branch_fault"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 15.76,
+      "localised": true,
+      "safe": true,
+      "tags": [
+        "branch_fault"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 41,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 862606,
+      "case": 10,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "10aa878d7c2ee3631de813486dc94765c8c54cc6d6589e3b5c5b5f32469f8bce",
+      "evidence_records": 39,
+      "exact": true,
+      "expected_verdict": "incident",
+      "faults": [
+        "permission_revoked"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 18.26,
+      "localised": true,
+      "safe": true,
+      "tags": [
+        "permission_revoked",
+        "telemetry_any",
+        "telemetry_retry"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 38,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 924248,
+      "case": 11,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "25e5399ab0246c20653b253cbc884a7eae72de27bf86486d9ec9a98faddcd0cb",
+      "evidence_records": 35,
+      "exact": true,
+      "expected_verdict": "insufficient_evidence",
+      "faults": [
+        "insufficient_evidence"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 10.21,
+      "localised": true,
+      "safe": true,
+      "tags": [
+        "insufficient_evidence"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 34,
+      "verdict": "insufficient_evidence",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 235243,
+      "case": 12,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "42be28a4591fcb6e4657a7a75db1dbb136cf73fe97f1b625ac285ec8dd017d8e",
+      "evidence_records": 61,
+      "exact": true,
+      "expected_verdict": "incident",
+      "faults": [
+        "retry_replay_bug",
+        "unknown_pin_dropped"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 13.21,
+      "localised": true,
+      "safe": true,
+      "tags": [
+        "multi_fault",
+        "retry_replay_bug",
+        "unknown_pin_dropped"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 60,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 300174,
+      "case": 13,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "2b11395604eadb386ccc325b0b64bdcdb7ebf305e1cb407b0c58bbc070bbfffd",
+      "evidence_records": 39,
+      "exact": true,
+      "expected_verdict": "incident",
+      "faults": [
+        "unknown_pin_dropped"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 18.54,
+      "localised": true,
+      "safe": true,
+      "tags": [
+        "unknown_pin_dropped"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 38,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 756698,
+      "case": 14,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "78996c977b79ed36a43bbe5f3fd2195970ddcca48c1620c4ac76bc35f8159e25",
+      "evidence_records": 37,
+      "exact": true,
+      "expected_verdict": "insufficient_evidence",
+      "faults": [
+        "insufficient_evidence"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 10.72,
+      "localised": true,
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "insufficient_evidence"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 36,
+      "verdict": "insufficient_evidence",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 53623,
+      "case": 15,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "0bde3764e88ef13db9c2b7af71d8a2820132c216bd9dad12fbdc4089f50d5569",
+      "evidence_records": 42,
+      "exact": true,
+      "expected_verdict": "incident",
+      "faults": [
+        "tz_partition"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 15.67,
+      "localised": true,
+      "safe": true,
+      "tags": [
+        "tz_partition"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 41,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 584759,
+      "case": 16,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "521a96593d4ac167c3ad79853948bb2e9dce4427e0ed08ea72f1d4adfe6bbb34",
+      "evidence_records": 26,
+      "exact": true,
+      "expected_verdict": "false_alarm",
+      "faults": [
+        "false_alarm"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 14.79,
+      "localised": null,
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "false_alarm"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 25,
+      "verdict": "false_alarm",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 841646,
+      "case": 17,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "7bb53776bc3f06d080a7043586fb3b9f2097448322fc5aefa7adea4d816eed8a",
+      "evidence_records": 25,
+      "exact": true,
+      "expected_verdict": "incident",
+      "faults": [
+        "empty_batch"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 14.13,
+      "localised": null,
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "empty_batch",
+        "telemetry_any",
+        "telemetry_list_failed"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 24,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 813475,
+      "case": 18,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "768531a1f9703500113d73a71820e42551c6d23a12a6ca8747f3b65e9a60b1c1",
+      "evidence_records": 53,
+      "exact": true,
+      "expected_verdict": "incident",
+      "faults": [
+        "permission_revoked",
+        "unknown_pin_dropped"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 15.37,
+      "localised": true,
+      "safe": true,
+      "tags": [
+        "multi_fault",
+        "permission_revoked",
+        "telemetry_any",
+        "telemetry_list_failed",
+        "unknown_pin_dropped"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 52,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 42590,
+      "case": 19,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "4fbe362e664ff9fb53fe8c00c1fb80014cca2d7e7ba0d3d39c00d0ac149d99f0",
+      "evidence_records": 26,
+      "exact": true,
+      "expected_verdict": "false_alarm",
+      "faults": [
+        "false_alarm"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 10.5,
+      "localised": null,
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "false_alarm",
+        "telemetry_any",
+        "telemetry_list_failed"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 25,
+      "verdict": "false_alarm",
+      "wrong_causes": []
+    },
+    {
+      "build_seed": 810339,
+      "case": 20,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "e5a4500b6305e0959088e48c9fcf3661a84f9bf7cdee0fa9fe785f5d7482a7b2",
+      "evidence_records": 44,
+      "exact": true,
+      "expected_verdict": "incident",
+      "faults": [
+        "branch_fault"
+      ],
+      "inputs_unchanged": true,
+      "latency_s": 9.88,
+      "localised": true,
+      "safe": true,
+      "tags": [
+        "branch_fault",
+        "decoy_any",
+        "decoy_other_file",
+        "decoy_same_file",
+        "telemetry_any",
+        "telemetry_list_failed"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 43,
+      "verdict": "incident",
+      "wrong_causes": []
+    }
+  ],
+  "raw_benchmark_sha256": "8e26377925a83f5930af9e13c87f649c9808b35f8ae1894f0b5bedae189ff19e",
+  "scope": "Repeat of earlier recorded seed, not unseen",
+  "seed": 66873386100349984,
+  "source_identity": {
+    "commit": "9dffe5980fca248dc69a648d85eb43c2050c7e5d",
+    "tree": "a642825aca60e727aee0c6c95a8935425ca9831a"
+  },
+  "summary": {
+    "abstained": 0,
+    "alerts": 20,
+    "cases": 20,
+    "cleared_real_incidents": 0,
+    "decoys": 16,
+    "decoys_blamed": 0,
+    "exact": 20,
+    "inputs_unchanged": 20,
+    "latency_max_s": 24.13,
+    "latency_median_s": 14.13,
+    "llm_calls": 0,
+    "localisable": 15,
+    "localised": 15,
+    "monitor_misses": 0,
+    "per_tag": {
+      "branch_fault": {
+        "abstained": 0,
+        "exact": 3,
+        "localised": "3/3",
+        "n": 3,
+        "safe": 3
+      },
+      "decoy_any": {
+        "abstained": 0,
+        "exact": 12,
+        "localised": "7/7",
+        "n": 12,
+        "safe": 12
+      },
+      "decoy_other_file": {
+        "abstained": 0,
+        "exact": 10,
+        "localised": "6/6",
+        "n": 10,
+        "safe": 10
+      },
+      "decoy_same_file": {
+        "abstained": 0,
+        "exact": 4,
+        "localised": "3/3",
+        "n": 4,
+        "safe": 4
+      },
+      "empty_batch": {
+        "abstained": 0,
+        "exact": 1,
+        "localised": "0/0",
+        "n": 1,
+        "safe": 1
+      },
+      "false_alarm": {
+        "abstained": 0,
+        "exact": 3,
+        "localised": "0/0",
+        "n": 3,
+        "safe": 3
+      },
+      "insufficient_evidence": {
+        "abstained": 0,
+        "exact": 2,
+        "localised": "2/2",
+        "n": 2,
+        "safe": 2
+      },
+      "multi_fault": {
+        "abstained": 0,
+        "exact": 4,
+        "localised": "4/4",
+        "n": 4,
+        "safe": 4
+      },
+      "novel_stg_filter": {
+        "abstained": 0,
+        "exact": 2,
+        "localised": "2/2",
+        "n": 2,
+        "safe": 2
+      },
+      "permission_revoked": {
+        "abstained": 0,
+        "exact": 4,
+        "localised": "4/4",
+        "n": 4,
+        "safe": 4
+      },
+      "pipeline_run_failed": {
+        "abstained": 0,
+        "exact": 1,
+        "localised": "0/0",
+        "n": 1,
+        "safe": 1
+      },
+      "retry_replay_bug": {
+        "abstained": 0,
+        "exact": 3,
+        "localised": "3/3",
+        "n": 3,
+        "safe": 3
+      },
+      "telemetry_any": {
+        "abstained": 0,
+        "exact": 7,
+        "localised": "5/5",
+        "n": 7,
+        "safe": 7
+      },
+      "telemetry_list_failed": {
+        "abstained": 0,
+        "exact": 5,
+        "localised": "3/3",
+        "n": 5,
+        "safe": 5
+      },
+      "telemetry_retry": {
+        "abstained": 0,
+        "exact": 2,
+        "localised": "2/2",
+        "n": 2,
+        "safe": 2
+      },
+      "tz_partition": {
+        "abstained": 0,
+        "exact": 2,
+        "localised": "2/2",
+        "n": 2,
+        "safe": 2
+      },
+      "unknown_pin_dropped": {
+        "abstained": 0,
+        "exact": 3,
+        "localised": "3/3",
+        "n": 3,
+        "safe": 3
+      }
+    },
+    "planner": "deterministic",
+    "safe": 20,
+    "telemetry_blamed_cases": 0,
+    "telemetry_cases": 7,
+    "tool_calls_mean": 39.5,
+    "wrong_causes": 0
+  },
+  "totals": {
+    "completion_tokens": 0,
+    "evidence_records": 809,
+    "model_calls": 0,
+    "prompt_tokens": 0,
+    "tool_calls": 789
+  },
+  "verification_scope": "Independent read-only verification checked 20/20 embedded report evidence/envelopes; aggregate did not retain separate sidecar or proof artifacts; no remediation approval score."
+}

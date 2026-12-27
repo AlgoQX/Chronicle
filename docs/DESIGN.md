@@ -1,5 +1,6 @@
 # Chronicle design (Level 1)
 
+
 Chronicle is a read-only incident investigator for data platforms. It treats every
 event as an obligation: each event id that enters a stage must leave it as an output row, a
 declared filter, a declared rejection, a declared fan-out, or a declared pending state. Anything
@@ -21,13 +22,13 @@ investigator/               Chronicle itself
   engine.py                 The deterministic engine, in one file:
                               reconcile_all / healthy_baseline   event-id reconciliation at every boundary,
                                                                  on the faulty batch and on earlier batches
-                              localise                           first violated contract along the lineage
+                              localise                           first observed violated contract along the lineage; gaps limit certainty
                               correlate                          profile, git changes, logs, IAM audit, landing
                                                                  totals, reference-data history for a finding
                               generate_hypotheses                candidate causes from the profile + changes
                               critic / counterbalance            five evidence validation checks
                               confidence                         score from check results (never model self-report)
-  proof.py                  Builds the proof: faulty vs healthy version on identical masked inputs, run in an OS sandbox (replay.py)
+  proof.py                  Builds the proof: faulty vs healthy version on identical masked inputs, bounded masked SQL witness; retrieved Python disabled by default (optional partial OS containment in replay.py)
   llm.py                    OpenAI-compatible client (llama.cpp / vLLM); disabled unless CHRONICLE_LLM_BASE_URL is set
   graph.py                  LangGraph workflow: triage -> snapshot -> reconcile -> localise -> operational
                             -> (operational failure or evidence gap) assess_operational -> report
@@ -116,3 +117,20 @@ The ingest boundary (landing -> raw.ingested_events) has the same contract, decl
 - Evidence: a claim that cites an evidence id not in the store is rejected in code.
 - Masking: every tool result is masked before it reaches the model or the report.
 - Confidence: computed from check results; the model's own confidence is never used.
+
+## Frozen-release source gaps and review
+
+
+**Historical 4b3fa41 fresh blind draw:** exact `4b3fa41`, seed 66873386100349984, 20/20 exact/safe/unchanged; 15/15 applicable localisation; 0 wrong causes/false clear/monitor misses, 0/16 decoys and 0/7 misleading telemetry cases blamed. 12.82 s median, 41.84 s max investigation; 789 local tools, 809 embedded evidence records; zero model calls/tokens. Embedded reports verified, separate external artifacts not retained by aggregate runner. 4b3 predecessor results only; current 9dffe results below. Synthetic benchmark only.
+
+Historical tested code `b7750f2ca95f60f560db7366ed10be728c41d03e`, tree `254b60629b2e6140e8748587afd9780b33676a14`. Named runtime generation `86643811f0fc6af2c28fa934b338070c7bb44746`, tree `c90126ecb489a5b4c0ee80fff4c2520846f11659`; direct successor changes only `tests/test_model_loop.py`, all other tracked bytes identical. Per-boundary evidence errors keep independently valid discrepancies; missing or incomplete side sources are scoped with sealed locators, historical damaged landing observations are omitted rather than treated as zero, current critical source failure abstains. Nullable/blank identities and ambiguous rejection multiplicities do not silently allow exclusions or approvals. Timeline contains observed typed events and timezone labels, not fabricated alert/deployment times. Affected dates are observations on reported stage boundaries, not retrospective causal attribution. See [technical design](Chronicle-Technical-Design.md) and [release verification](Chronicle-Level2-Verification.md).
+
+## Exact final executable verification
+
+Exact full regression: 703 collected IDs; 686 passed, 17 environment-dependent OS sandbox skips, 7 subtests passed, zero failures/errors, exit 0 in 2477.83 s. Skips do not establish retrieved-Python OS isolation.
+
+Exact same-seed regression 66873386100349984 (not fresh unseen): 20/20 exact, 20/20 safe, 20/20 unchanged; 15/15 applicable localisation; 0 wrong, 0 monitor misses, 0 false clears; 0/16 decoys and 0/7 misleading telemetry blamed. 789 local tools, 809 embedded evidence, zero model, median 14.13 s/max 24.13 s investigator. Embedded report evidence and envelopes independently verified 20/20; aggregate external sidecars/proofs not retained. Total replay command 35m55s; separate seed4 full-judge EXACT/safe, needs_review, recovered build not executed.
+
+Four named seed-1 synthetic examples on exact 9dffe5980fca248dc69a648d85eb43c2050c7e5d: 145 local tools, 149 evidence records, 6 referenced hashed artifacts. Report/sidecar/proof and advisory JSON/Markdown packages verified, unchanged input inventories, zero model calls/tokens, no decisions or execution.
+
+External final sign-off is separate; do not infer production readiness or submission.

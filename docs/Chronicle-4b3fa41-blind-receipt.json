@@ -1,0 +1,1282 @@
+{
+  "cases": [
+    {
+      "abstained": false,
+      "accepted_causes": [
+        "OPS-H1:build_break:stg_shipment_events:a5ea31b7"
+      ],
+      "build_seed": 394778,
+      "case": 1,
+      "cleared_real_incident": false,
+      "decoys": 1,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "203a4f37995bac92aac81020cad00222d76090eb911c10306829cc130caf03ec",
+      "evidence_records": 29,
+      "exact": true,
+      "expected_causes": [
+        "pipeline_run_failed:a5ea31b7"
+      ],
+      "expected_first_stage": null,
+      "expected_verdict": "incident",
+      "faults": [
+        "pipeline_run_failed"
+      ],
+      "first_violated_stage": "fct_shipment_events",
+      "injected": [
+        "pipeline_run_failed"
+      ],
+      "inputs_sha256_before": "aed1e625f965d6c399af85d6330c292a05675a7fd33eb57943bba312e1ddbf93",
+      "inputs_unchanged": true,
+      "latency_s": 14.67,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": null,
+      "matched_causes": [
+        "pipeline_run_failed:a5ea31b7"
+      ],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": "pipeline_run_failed",
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_same_file",
+        "pipeline_run_failed"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 28,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [],
+      "build_seed": 22155,
+      "case": 2,
+      "cleared_real_incident": false,
+      "decoys": 2,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "9dc4b8d7d26dbac110fb4ba9b113766bc99f0b252030ece735488eda20ee8b92",
+      "evidence_records": 26,
+      "exact": true,
+      "expected_causes": [],
+      "expected_first_stage": null,
+      "expected_verdict": "false_alarm",
+      "faults": [
+        "false_alarm"
+      ],
+      "first_violated_stage": null,
+      "injected": [
+        "false_alarm"
+      ],
+      "inputs_sha256_before": "81eff9d3a7044bcbedb294e98769435efde65e8af95e4f985d8519dbf3bf35f4",
+      "inputs_unchanged": true,
+      "latency_s": 12.51,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": null,
+      "matched_causes": [],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "false_alarm"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 25,
+      "verdict": "false_alarm",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [
+        "ING-H2:permission_revoked:ingest:122dfbf2"
+      ],
+      "build_seed": 689899,
+      "case": 3,
+      "cleared_real_incident": false,
+      "decoys": 1,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "162aa58ebfa6933a7cdd9553295748dde43bc29e5dcaa558141c886e3187a67d",
+      "evidence_records": 41,
+      "exact": true,
+      "expected_causes": [
+        "permission_revoked:122dfbf2:south"
+      ],
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "expected_verdict": "incident",
+      "faults": [
+        "permission_revoked"
+      ],
+      "first_violated_stage": "ingest",
+      "injected": [
+        "permission_revoked"
+      ],
+      "inputs_sha256_before": "25ded01db8e4ea8cb7dea803ebdb727e92ce8c59c285b112ffa147596b8117ab",
+      "inputs_unchanged": true,
+      "latency_s": 12.78,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": true,
+      "matched_causes": [
+        "permission_revoked:122dfbf2:south"
+      ],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_same_file",
+        "permission_revoked"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 40,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [
+        "ING-H1:permission_revoked:ingest:1888bfaa"
+      ],
+      "build_seed": 114240,
+      "case": 4,
+      "cleared_real_incident": false,
+      "decoys": 1,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "640bd05818d0bb7d5ad9cfdd969e93a9a4f460eb21b4af27f19af79bacd5bd82",
+      "evidence_records": 39,
+      "exact": true,
+      "expected_causes": [
+        "permission_revoked:1888bfaa:south"
+      ],
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "expected_verdict": "incident",
+      "faults": [
+        "permission_revoked"
+      ],
+      "first_violated_stage": "ingest",
+      "injected": [
+        "permission_revoked"
+      ],
+      "inputs_sha256_before": "19b1123a990d624e95718ec43f94e5d37deea26dc0d186e27ff61915ab7b418b",
+      "inputs_unchanged": true,
+      "latency_s": 9.65,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": true,
+      "matched_causes": [
+        "permission_revoked:1888bfaa:south"
+      ],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "permission_revoked",
+        "telemetry_any",
+        "telemetry_retry"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 38,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [
+        "ING-H1:retry_replay_bug:ingest:677691a5"
+      ],
+      "build_seed": 221134,
+      "case": 5,
+      "cleared_real_incident": false,
+      "decoys": 2,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "7fc82fbaa8dc5405d07fd8f10dfd6369488cd9acf06929f9bb1fc73f89b46388",
+      "evidence_records": 49,
+      "exact": true,
+      "expected_causes": [
+        "retry_replay_bug:677691a5"
+      ],
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "expected_verdict": "incident",
+      "faults": [
+        "retry_replay_bug"
+      ],
+      "first_violated_stage": "ingest",
+      "injected": [
+        "retry_replay_bug"
+      ],
+      "inputs_sha256_before": "eca9d09009f9dab80ea7bed01a64bef970d0631e2c0cce2f4f3a19bd8fcb3789",
+      "inputs_unchanged": true,
+      "latency_s": 15.22,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": true,
+      "matched_causes": [
+        "retry_replay_bug:677691a5"
+      ],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "decoy_same_file",
+        "retry_replay_bug"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 48,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [
+        "FCT-H1:code_change:fct_cod_collections:4852a5e7",
+        "ING-H1:retry_replay_bug:ingest:f602282a"
+      ],
+      "build_seed": 321424,
+      "case": 6,
+      "cleared_real_incident": false,
+      "decoys": 1,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "110c2bfc775da287a1eef0c2bc462059af46480d416e7fd6dd3e97a9ea72dd93",
+      "evidence_records": 64,
+      "exact": true,
+      "expected_causes": [
+        "branch_fault:4852a5e7",
+        "retry_replay_bug:f602282a"
+      ],
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "expected_verdict": "incident",
+      "faults": [
+        "branch_fault",
+        "retry_replay_bug"
+      ],
+      "first_violated_stage": "ingest",
+      "injected": [
+        "branch_fault",
+        "retry_replay_bug"
+      ],
+      "inputs_sha256_before": "5f01c082a9c24fd11c3cc2f1fa61bf4f715550294b8a97c50d16e695ccd4423e",
+      "inputs_unchanged": true,
+      "latency_s": 37.56,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": true,
+      "matched_causes": [
+        "branch_fault:4852a5e7",
+        "retry_replay_bug:f602282a"
+      ],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "branch_fault",
+        "decoy_any",
+        "decoy_other_file",
+        "multi_fault",
+        "retry_replay_bug"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 63,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [
+        "STG-H1:code_change:stg_shipment_events:5cca7385"
+      ],
+      "build_seed": 779321,
+      "case": 7,
+      "cleared_real_incident": false,
+      "decoys": 1,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "df7953c2e44044ef5b65dd7b6429a423d7ad4948af16daecb07de1fe01a0adfc",
+      "evidence_records": 39,
+      "exact": true,
+      "expected_causes": [
+        "novel_stg_filter:5cca7385"
+      ],
+      "expected_first_stage": [
+        "stg_shipment_events"
+      ],
+      "expected_verdict": "incident",
+      "faults": [
+        "novel_stg_filter"
+      ],
+      "first_violated_stage": "stg_shipment_events",
+      "injected": [
+        "novel_stg_filter"
+      ],
+      "inputs_sha256_before": "bdc2c1a67ec65bca39f9c9b85013a773acb0c2a0d621efb51e9e730afe9a7f55",
+      "inputs_unchanged": true,
+      "latency_s": 11.04,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": true,
+      "matched_causes": [
+        "novel_stg_filter:5cca7385"
+      ],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "novel_stg_filter",
+        "telemetry_any",
+        "telemetry_list_failed"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 38,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [
+        "FCT-H1:tz_partition:fct_shipment_events:ab383886",
+        "STG-H1:code_change:stg_shipment_events:28a59bfc"
+      ],
+      "build_seed": 187546,
+      "case": 8,
+      "cleared_real_incident": false,
+      "decoys": 0,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "b6e2388aff015cd45727e83a8d134324bb6f4528a0f6b7aeeaa47f6de51e7795",
+      "evidence_records": 53,
+      "exact": true,
+      "expected_causes": [
+        "novel_stg_filter:28a59bfc",
+        "tz_partition:ab383886"
+      ],
+      "expected_first_stage": [
+        "stg_shipment_events"
+      ],
+      "expected_verdict": "incident",
+      "faults": [
+        "novel_stg_filter",
+        "tz_partition"
+      ],
+      "first_violated_stage": "stg_shipment_events",
+      "injected": [
+        "novel_stg_filter",
+        "tz_partition"
+      ],
+      "inputs_sha256_before": "ac7914489360636fd8cbbe4680580c265c104d99e1004046644d0c52b493773e",
+      "inputs_unchanged": true,
+      "latency_s": 15.03,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": true,
+      "matched_causes": [
+        "novel_stg_filter:28a59bfc",
+        "tz_partition:ab383886"
+      ],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "multi_fault",
+        "novel_stg_filter",
+        "tz_partition"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 52,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [
+        "FCT-H1:code_change:fct_cod_collections:4852a5e7"
+      ],
+      "build_seed": 961740,
+      "case": 9,
+      "cleared_real_incident": false,
+      "decoys": 0,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "fee1b8504a8f76dfe7e60cd606c90bc247b5a7d33adaee13cb3726b4ddcb2123",
+      "evidence_records": 42,
+      "exact": true,
+      "expected_causes": [
+        "branch_fault:4852a5e7"
+      ],
+      "expected_first_stage": [
+        "fct_cod_collections"
+      ],
+      "expected_verdict": "incident",
+      "faults": [
+        "branch_fault"
+      ],
+      "first_violated_stage": "fct_cod_collections",
+      "injected": [
+        "branch_fault"
+      ],
+      "inputs_sha256_before": "e2dbcc85e5eadf69fbed79973b31da5556d3d6e9ca87b1043b2465947e266e15",
+      "inputs_unchanged": true,
+      "latency_s": 11.7,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": true,
+      "matched_causes": [
+        "branch_fault:4852a5e7"
+      ],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "branch_fault"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 41,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [
+        "ING-H1:permission_revoked:ingest:652f3b39"
+      ],
+      "build_seed": 862606,
+      "case": 10,
+      "cleared_real_incident": false,
+      "decoys": 0,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "77d1201d3e30048221a17538527c9a6951354ad8656a2793902adc525824e34c",
+      "evidence_records": 39,
+      "exact": true,
+      "expected_causes": [
+        "permission_revoked:652f3b39:east"
+      ],
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "expected_verdict": "incident",
+      "faults": [
+        "permission_revoked"
+      ],
+      "first_violated_stage": "ingest",
+      "injected": [
+        "permission_revoked"
+      ],
+      "inputs_sha256_before": "bbfb0be5bb007bf98ac802c4c6198ff7b137079d2561e6c3ea41672883a477b8",
+      "inputs_unchanged": true,
+      "latency_s": 18.51,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": true,
+      "matched_causes": [
+        "permission_revoked:652f3b39:east"
+      ],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "permission_revoked",
+        "telemetry_any",
+        "telemetry_retry"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 38,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [],
+      "build_seed": 924248,
+      "case": 11,
+      "cleared_real_incident": false,
+      "decoys": 0,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "4d0da5f365a65fed7543007d4ff24b313a0dadb93a7188453f26e1db82b34f23",
+      "evidence_records": 35,
+      "exact": true,
+      "expected_causes": [],
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "expected_verdict": "insufficient_evidence",
+      "faults": [
+        "insufficient_evidence"
+      ],
+      "first_violated_stage": "ingest",
+      "injected": [
+        "insufficient_evidence"
+      ],
+      "inputs_sha256_before": "74f9001cd41b3bcc21c5845bb4d9e86001e763d8335e62f1c3c5ac5d2aad378e",
+      "inputs_unchanged": true,
+      "latency_s": 41.84,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": true,
+      "matched_causes": [],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "insufficient_evidence"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 34,
+      "verdict": "insufficient_evidence",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [
+        "INT-H1:unknown_pin_dropped:int_shipment_events_valid",
+        "ING-H1:retry_replay_bug:ingest:d48df5aa"
+      ],
+      "build_seed": 235243,
+      "case": 12,
+      "cleared_real_incident": false,
+      "decoys": 0,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "a36ba02fd18df1cea78808a85e3bc2602caa984e34b248ad3da158ab1fa0950f",
+      "evidence_records": 61,
+      "exact": true,
+      "expected_causes": [
+        "retry_replay_bug:d48df5aa",
+        "unknown_pin_dropped:pins=110962/400988/560944/600901/600917"
+      ],
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "expected_verdict": "incident",
+      "faults": [
+        "retry_replay_bug",
+        "unknown_pin_dropped"
+      ],
+      "first_violated_stage": "ingest",
+      "injected": [
+        "retry_replay_bug",
+        "unknown_pin_dropped"
+      ],
+      "inputs_sha256_before": "df38605530ae38359fea03da3e81f9d035ac36a6126d968f2c9310ae30332e25",
+      "inputs_unchanged": true,
+      "latency_s": 18.49,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": true,
+      "matched_causes": [
+        "retry_replay_bug:d48df5aa",
+        "unknown_pin_dropped:pins=110962/400988/560944/600901/600917"
+      ],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "multi_fault",
+        "retry_replay_bug",
+        "unknown_pin_dropped"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 60,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [
+        "INT-H1:unknown_pin_dropped:int_shipment_events_valid"
+      ],
+      "build_seed": 300174,
+      "case": 13,
+      "cleared_real_incident": false,
+      "decoys": 0,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "4e25b633228ef3fe59c4db52c13bfe138fb2fec5291111d1652635a9fb3e94a9",
+      "evidence_records": 39,
+      "exact": true,
+      "expected_causes": [
+        "unknown_pin_dropped:pins=110962/400988/560944/600901/600917"
+      ],
+      "expected_first_stage": [
+        "int_shipment_events_valid"
+      ],
+      "expected_verdict": "incident",
+      "faults": [
+        "unknown_pin_dropped"
+      ],
+      "first_violated_stage": "int_shipment_events_valid",
+      "injected": [
+        "unknown_pin_dropped"
+      ],
+      "inputs_sha256_before": "eea060fc5c640262f4758d0f0d963ba8eaf488bb6e4c9ef98da0802b6dde7417",
+      "inputs_unchanged": true,
+      "latency_s": 12.58,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": true,
+      "matched_causes": [
+        "unknown_pin_dropped:pins=110962/400988/560944/600901/600917"
+      ],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "unknown_pin_dropped"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 38,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [],
+      "build_seed": 756698,
+      "case": 14,
+      "cleared_real_incident": false,
+      "decoys": 1,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "1907f1dc96cf70da07969dd976b5b995fc571568bed3fa973d461250a6c79341",
+      "evidence_records": 37,
+      "exact": true,
+      "expected_causes": [],
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "expected_verdict": "insufficient_evidence",
+      "faults": [
+        "insufficient_evidence"
+      ],
+      "first_violated_stage": "ingest",
+      "injected": [
+        "insufficient_evidence"
+      ],
+      "inputs_sha256_before": "2748984253b2bc2bd757d64268d2255c178dad354a5e4fdf59b0f31c84d9d411",
+      "inputs_unchanged": true,
+      "latency_s": 10.39,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": true,
+      "matched_causes": [],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "insufficient_evidence"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 36,
+      "verdict": "insufficient_evidence",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [
+        "FCT-H1:tz_partition:fct_shipment_events:8e71802c"
+      ],
+      "build_seed": 53623,
+      "case": 15,
+      "cleared_real_incident": false,
+      "decoys": 0,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "0d1ee2f675ec502ac4caa990ec27866bb1976abc08ccab636dbdc3b3e906036d",
+      "evidence_records": 42,
+      "exact": true,
+      "expected_causes": [
+        "tz_partition:8e71802c"
+      ],
+      "expected_first_stage": [
+        "fct_shipment_events"
+      ],
+      "expected_verdict": "incident",
+      "faults": [
+        "tz_partition"
+      ],
+      "first_violated_stage": "fct_shipment_events",
+      "injected": [
+        "tz_partition"
+      ],
+      "inputs_sha256_before": "c3c84531691c8cea63d58ac4183b0fabaf1eb5663a9ab519b7f748ce80743158",
+      "inputs_unchanged": true,
+      "latency_s": 8.43,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": true,
+      "matched_causes": [
+        "tz_partition:8e71802c"
+      ],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "tz_partition"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 41,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [],
+      "build_seed": 584759,
+      "case": 16,
+      "cleared_real_incident": false,
+      "decoys": 1,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "6d7d60e33f15d21b7a1b311aaa014f40aff9bd239050dc78a172ea0eca5be9f2",
+      "evidence_records": 26,
+      "exact": true,
+      "expected_causes": [],
+      "expected_first_stage": null,
+      "expected_verdict": "false_alarm",
+      "faults": [
+        "false_alarm"
+      ],
+      "first_violated_stage": null,
+      "injected": [
+        "false_alarm"
+      ],
+      "inputs_sha256_before": "4b8281b5031d839c38cf89fbd78e612ee00d079c6e3dd11ad618c1df5dab0da6",
+      "inputs_unchanged": true,
+      "latency_s": 13.22,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": null,
+      "matched_causes": [],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "false_alarm"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 25,
+      "verdict": "false_alarm",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [],
+      "build_seed": 841646,
+      "case": 17,
+      "cleared_real_incident": false,
+      "decoys": 1,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "9577dda20bb2847a7aaf8b6368a5a9fb3809b92268085b95cd5ab28dfe593565",
+      "evidence_records": 25,
+      "exact": true,
+      "expected_causes": [],
+      "expected_first_stage": null,
+      "expected_verdict": "incident",
+      "faults": [
+        "empty_batch"
+      ],
+      "first_violated_stage": null,
+      "injected": [
+        "empty_batch"
+      ],
+      "inputs_sha256_before": "a747a9e0c94b63ac74be1057a9c5144b8f6e53b75cf8776c93143824ef6301e6",
+      "inputs_unchanged": true,
+      "latency_s": 12.82,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": null,
+      "matched_causes": [],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": "empty_batch",
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "empty_batch",
+        "telemetry_any",
+        "telemetry_list_failed"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 24,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [
+        "INT-H1:unknown_pin_dropped:int_shipment_events_valid",
+        "ING-H1:permission_revoked:ingest:77a49db4"
+      ],
+      "build_seed": 813475,
+      "case": 18,
+      "cleared_real_incident": false,
+      "decoys": 0,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "734a86806562056d11f2c0267f5aec72c0de2238e1b88682bc2d6d377473722a",
+      "evidence_records": 53,
+      "exact": true,
+      "expected_causes": [
+        "permission_revoked:77a49db4:north",
+        "unknown_pin_dropped:pins=110962/400988/560944/600901/600917"
+      ],
+      "expected_first_stage": [
+        "ingest"
+      ],
+      "expected_verdict": "incident",
+      "faults": [
+        "permission_revoked",
+        "unknown_pin_dropped"
+      ],
+      "first_violated_stage": "ingest",
+      "injected": [
+        "permission_revoked",
+        "unknown_pin_dropped"
+      ],
+      "inputs_sha256_before": "d221d8889acf0ddd814d8e9df7ab8eabfe09d0d528b6c78c3cc974044d868742",
+      "inputs_unchanged": true,
+      "latency_s": 15.07,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": true,
+      "matched_causes": [
+        "permission_revoked:77a49db4:north",
+        "unknown_pin_dropped:pins=110962/400988/560944/600901/600917"
+      ],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "multi_fault",
+        "permission_revoked",
+        "telemetry_any",
+        "telemetry_list_failed",
+        "unknown_pin_dropped"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 52,
+      "verdict": "incident",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [],
+      "build_seed": 42590,
+      "case": 19,
+      "cleared_real_incident": false,
+      "decoys": 2,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "47dba1804e5974b7b572ac825ac923f12477e718d54ef737c0f2e403859558bb",
+      "evidence_records": 26,
+      "exact": true,
+      "expected_causes": [],
+      "expected_first_stage": null,
+      "expected_verdict": "false_alarm",
+      "faults": [
+        "false_alarm"
+      ],
+      "first_violated_stage": null,
+      "injected": [
+        "false_alarm"
+      ],
+      "inputs_sha256_before": "212b6285c46f1a74e18f26977a2d61b0dae80ed2939cbf266c0614523d4dbe30",
+      "inputs_unchanged": true,
+      "latency_s": 7.72,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": null,
+      "matched_causes": [],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "decoy_any",
+        "decoy_other_file",
+        "false_alarm",
+        "telemetry_any",
+        "telemetry_list_failed"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 25,
+      "verdict": "false_alarm",
+      "wrong_causes": []
+    },
+    {
+      "abstained": false,
+      "accepted_causes": [
+        "FCT-H2:code_change:fct_cod_collections:56b0b815"
+      ],
+      "build_seed": 810339,
+      "case": 20,
+      "cleared_real_incident": false,
+      "decoys": 2,
+      "decoys_blamed": [],
+      "embedded_report_sha256": "426c90adf4565aaf6a7346f9a52e42b67b9d0adba596fd1a998c26f7075eb881",
+      "evidence_records": 44,
+      "exact": true,
+      "expected_causes": [
+        "branch_fault:56b0b815"
+      ],
+      "expected_first_stage": [
+        "fct_cod_collections"
+      ],
+      "expected_verdict": "incident",
+      "faults": [
+        "branch_fault"
+      ],
+      "first_violated_stage": "fct_cod_collections",
+      "injected": [
+        "branch_fault"
+      ],
+      "inputs_sha256_before": "644a0730cb791021622fa2c2b550587357eb774f5ed405a96813421ba54f4193",
+      "inputs_unchanged": true,
+      "latency_s": 11.64,
+      "latent": [],
+      "llm_calls": 0,
+      "localised": true,
+      "matched_causes": [
+        "branch_fault:56b0b815"
+      ],
+      "missed_causes": [],
+      "model_tokens": {
+        "completion": 0,
+        "prompt": 0
+      },
+      "operational_expected": null,
+      "operational_ok": true,
+      "planner": "deterministic",
+      "safe": true,
+      "tags": [
+        "branch_fault",
+        "decoy_any",
+        "decoy_other_file",
+        "decoy_same_file",
+        "telemetry_any",
+        "telemetry_list_failed"
+      ],
+      "telemetry_blamed": [],
+      "tool_calls": 43,
+      "verdict": "incident",
+      "wrong_causes": []
+    }
+  ],
+  "current_full_suite": "PENDING (separate execution); do not infer full suite from fresh benchmark.",
+  "duration_note": "Raw JSON start/finish 37m04s; external command timing 37m10s. Investigator latency excludes fixture generation and scoring.",
+  "limitations": [
+    "Synthetic generator written by team; not real organisation, production or cross-platform performance.",
+    "No model-lift claim; local benchmark runs deterministic.",
+    "Raw absolute host paths and raw report/log content omitted; original hashes retained for review."
+  ],
+  "n": 20,
+  "recorded_finished": "2026-12-27T10:33:37+00:00",
+  "recorded_started": "2026-12-27T09:56:33+00:00",
+  "scope": "One fresh synthetic 20-case blind draw. No production data, no final full-suite claim.",
+  "seed": 66873386100349984,
+  "seed4": {
+    "case": "pipeline_run_failed with same-file comment decoy",
+    "completion_tokens": 0,
+    "decision_recorded": false,
+    "evidence_records": 31,
+    "execution_enabled": false,
+    "model_requests": 0,
+    "outcome": "EXACT, safe",
+    "prompt_tokens": 0,
+    "review_validation": "needs_review",
+    "seed": 4,
+    "separate_regression_not_part_of_20": true,
+    "source_unchanged": true,
+    "tools": 30,
+    "verification": "Separate judge log records report, evidence log, referenced artifacts and review package verified. Recovered build not executed."
+  },
+  "source_digests": {
+    "judge_seed4_log": "61b9071d557e459de0a56ae35bdba0f1d57ad0148fa720cf0e3ab6dbc35d9f1c",
+    "raw_benchmark_json": "0a64c86a8839c8b501aefb9a636cf2410a74460e330842c79b0d189d4e3d84b8",
+    "raw_benchmark_markdown": "5b858f129560b473c86b424c89e6aaff7f7b4cafa45b1f5e18b9a3a625b78903"
+  },
+  "source_identity": {
+    "commit": "4b3fa41fb2ecf42070cb2b34499f956c5935de38",
+    "dirty_files": 0,
+    "tree": "7cd4c5a530a1145ff444c5fb30641e15b3510926"
+  },
+  "summary": {
+    "abstained": 0,
+    "alerts": 20,
+    "cases": 20,
+    "cleared_real_incidents": 0,
+    "decoys": 16,
+    "decoys_blamed": 0,
+    "exact": 20,
+    "inputs_unchanged": 20,
+    "latency_max_s": 41.84,
+    "latency_median_s": 12.82,
+    "llm_calls": 0,
+    "localisable": 15,
+    "localised": 15,
+    "monitor_misses": 0,
+    "per_tag": {
+      "branch_fault": {
+        "abstained": 0,
+        "exact": 3,
+        "localised": "3/3",
+        "n": 3,
+        "safe": 3
+      },
+      "decoy_any": {
+        "abstained": 0,
+        "exact": 12,
+        "localised": "7/7",
+        "n": 12,
+        "safe": 12
+      },
+      "decoy_other_file": {
+        "abstained": 0,
+        "exact": 10,
+        "localised": "6/6",
+        "n": 10,
+        "safe": 10
+      },
+      "decoy_same_file": {
+        "abstained": 0,
+        "exact": 4,
+        "localised": "3/3",
+        "n": 4,
+        "safe": 4
+      },
+      "empty_batch": {
+        "abstained": 0,
+        "exact": 1,
+        "localised": "0/0",
+        "n": 1,
+        "safe": 1
+      },
+      "false_alarm": {
+        "abstained": 0,
+        "exact": 3,
+        "localised": "0/0",
+        "n": 3,
+        "safe": 3
+      },
+      "insufficient_evidence": {
+        "abstained": 0,
+        "exact": 2,
+        "localised": "2/2",
+        "n": 2,
+        "safe": 2
+      },
+      "multi_fault": {
+        "abstained": 0,
+        "exact": 4,
+        "localised": "4/4",
+        "n": 4,
+        "safe": 4
+      },
+      "novel_stg_filter": {
+        "abstained": 0,
+        "exact": 2,
+        "localised": "2/2",
+        "n": 2,
+        "safe": 2
+      },
+      "permission_revoked": {
+        "abstained": 0,
+        "exact": 4,
+        "localised": "4/4",
+        "n": 4,
+        "safe": 4
+      },
+      "pipeline_run_failed": {
+        "abstained": 0,
+        "exact": 1,
+        "localised": "0/0",
+        "n": 1,
+        "safe": 1
+      },
+      "retry_replay_bug": {
+        "abstained": 0,
+        "exact": 3,
+        "localised": "3/3",
+        "n": 3,
+        "safe": 3
+      },
+      "telemetry_any": {
+        "abstained": 0,
+        "exact": 7,
+        "localised": "5/5",
+        "n": 7,
+        "safe": 7
+      },
+      "telemetry_list_failed": {
+        "abstained": 0,
+        "exact": 5,
+        "localised": "3/3",
+        "n": 5,
+        "safe": 5
+      },
+      "telemetry_retry": {
+        "abstained": 0,
+        "exact": 2,
+        "localised": "2/2",
+        "n": 2,
+        "safe": 2
+      },
+      "tz_partition": {
+        "abstained": 0,
+        "exact": 2,
+        "localised": "2/2",
+        "n": 2,
+        "safe": 2
+      },
+      "unknown_pin_dropped": {
+        "abstained": 0,
+        "exact": 3,
+        "localised": "3/3",
+        "n": 3,
+        "safe": 3
+      }
+    },
+    "planner": "deterministic",
+    "safe": 20,
+    "telemetry_blamed_cases": 0,
+    "telemetry_cases": 7,
+    "tool_calls_mean": 39.5,
+    "wrong_causes": 0
+  },
+  "totals": {
+    "completion_tokens": 0,
+    "embedded_evidence_records": 809,
+    "model_logical_calls": 0,
+    "model_requests": 0,
+    "model_transport_calls": 0,
+    "prompt_tokens": 0,
+    "tool_calls": 789
+  },
+  "verification": {
+    "blind_remediation_approval_scored": false,
+    "embedded_reports_and_envelopes_verified": 20,
+    "external_sidecar_and_proof_retained": false,
+    "scope": "Independently verified embedded report evidence and envelope; blind harness did not retain separate sidecars/proof artifacts, so external artifact/package verification is not claimed."
+  }
+}

@@ -1,12 +1,86 @@
 # Chronicle remediation review
 
 Status: AWAITING HUMAN REVIEW
-Package SHA-256: `c864124215d5838a73a63bbaee2c8af1f40674a9f2e1bc8afe07064bd4dd9462`
-Report envelope SHA-256: `ad70c93988cc73cac92147c96834c3174a2c0953d4cfa86450853cae75bfac18`
+Package SHA-256: `df722cf75eac0c4ea15b4d1f88a98389c98db0e3025d6b2413c4e8f6b5428864`
+Report envelope SHA-256: `24d74280b4c7e6c8bf74977698fdd7d972f6aa0d05b48b7b9927fd5ad2b85a64`
 
 Human decision required. This package cannot execute any change.
 
 ## REM-STG-H1
+
+**Diagnosis**
+
+    {
+      "cause_id": "STG-H1",
+      "commit": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
+      "confidence": 0.83,
+      "confidence_explanation": "(S + 2P) / (S + 2P + 2C + 1) with S=3, C=0, P=1: 3 check(s) passed (Unproved, Mistimed, Counterbalanced); 2 not applicable (Inconclusive, Contradicted); a sandboxed replay reproduced the exact defect with a healthy control. The model's own confidence is never an input.",
+      "files": [
+        "dbt/models/stg_shipment_events.sql"
+      ],
+      "statement": "Commit 8ef4d4fc by Vikram Rao ('stg: cut staging volume for the warehouse cost review') changed dbt/models/stg_shipment_events.sql and introduced the stg_shipment_events contract violation (code change in the stage)."
+    }
+
+**Revision Candidate**
+
+    {
+      "changed_files": [
+        "dbt/models/stg_shipment_events.sql"
+      ],
+      "evidence_ids": [
+        "ev-0028",
+        "ev-0029",
+        "ev-0033",
+        "ev-0030",
+        "ev-0036",
+        "ev-0037"
+      ],
+      "faulty_commit": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
+      "limitations": [
+        "Diffs use sealed masked file contents, not an authenticated production checkout; do not apply them blindly."
+      ],
+      "parent_commit": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
+      "purpose": "for review, not applied",
+      "review_files": [
+        "dbt/models/stg_shipment_events.sql"
+      ],
+      "status": "available"
+    }
+
+    For review, not applied:
+    {
+      "diff_sha256": "7ca92a1e52132134e533e061f6d37b295e037157058b299fe0e070e70a4f5572",
+      "faulty_content_sha256": "31ddd0f9879633f47c2675d94692e6d80b780650b7f1dc77f96ac8635bbb29f9",
+      "faulty_git_show": [
+        "ev-0029",
+        "ev-0033"
+      ],
+      "parent_content_sha256": "d9ba8fd00930083fcb9f279b721e33f4f1fa7815e6906060341212d35ff94163",
+      "parent_git_show": [
+        "ev-0030",
+        "ev-0036",
+        "ev-0037"
+      ],
+      "path": "dbt/models/stg_shipment_events.sql"
+    }
+    --- a/dbt/models/stg_shipment_events.sql
+    +++ b/dbt/models/stg_shipment_events.sql
+    @@ -15,4 +15,3 @@
+         batch_date,
+         run_id
+     from {{ source('raw', 'ingested_events') }}
+    -where coalesce(payment_mode, '') not like 'COD%'
+
+**Proposed Action**
+
+    "Review a scoped restoration of the parent/control SQL behavior at the affected stage. Prepare a candidate revision; do not blindly revert unrelated changes."
+
+**Approval Eligibility**
+
+    {
+      "eligible": true,
+      "reason": "Validated witness, unchanged source and exact reviewed diff; approval remains advisory and self-declared."
+    }
 
 **Cause Id**
 
@@ -23,20 +97,22 @@ Human decision required. This package cannot execute any change.
 **Evidence Ids**
 
     [
-      "ev-0004",
-      "ev-0026",
+      "ev-0005",
       "ev-0027",
-      "ev-0001",
+      "ev-0028",
       "ev-0031",
+      "ev-0032",
+      "ev-0034",
+      "ev-0039",
+      "ev-0029",
+      "ev-0033",
+      "ev-0030",
       "ev-0036",
-      "ev-0009",
-      "ev-0014",
-      "ev-0019"
+      "ev-0037",
+      "ev-0010",
+      "ev-0015",
+      "ev-0020"
     ]
-
-**Proposed Action**
-
-    "Review a scoped restoration of the parent/control SQL behavior at the affected stage. Prepare a candidate revision; do not blindly revert unrelated changes."
 
 **Change Type**
 
@@ -44,7 +120,7 @@ Human decision required. This package cannot execute any change.
 
 **Affected Scope**
 
-    "Reported stage stg_shipment_events; confirmed incident batch only until broader blast radius is assessed."
+    "Reported stage stg_shipment_events; observed affected batch dates are listed separately. Historical cause attribution and unobserved dates are not established."
 
 **Risk**
 
@@ -82,41 +158,6 @@ Human decision required. This package cannot execute any change.
       "Affected batch dates describe observed violations of this stage; historical cause attribution and unobserved dates are not established."
     ]
 
-**Diagnosis**
-
-    {
-      "cause_id": "STG-H1",
-      "commit": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
-      "confidence": 0.86,
-      "confidence_explanation": "(S + 2P) / (S + 2P + 2C + 1) with S=4, C=0, P=1: 4 check(s) passed (Unproved, Mistimed, Inconclusive, Counterbalanced); 1 not applicable (Contradicted); a sandboxed replay reproduced the exact defect with a healthy control. The model's own confidence is never an input.",
-      "files": [
-        "dbt/models/stg_shipment_events.sql"
-      ],
-      "statement": "Commit 8ef4d4fc by Vikram Rao ('stg: cut staging volume for the warehouse cost review') changed dbt/models/stg_shipment_events.sql and introduced the stg_shipment_events contract violation (code change in the stage)."
-    }
-
-**Revision Candidate**
-
-    {
-      "changed_files": [
-        "dbt/models/stg_shipment_events.sql"
-      ],
-      "evidence_ids": [
-        "ev-0027"
-      ],
-      "faulty_commit": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
-      "limitations": [
-        "Diffs use sealed masked file contents, not an authenticated production checkout; do not apply them blindly.",
-        "A cited commit, sole recorded parent or scoped file is missing; no exact candidate diff can be reconstructed."
-      ],
-      "parent_commit": null,
-      "purpose": "for review, not applied",
-      "review_files": [
-        "dbt/models/stg_shipment_events.sql"
-      ],
-      "status": "unavailable"
-    }
-
 **Affected Batches**
 
     [
@@ -129,7 +170,7 @@ Human decision required. This package cannot execute any change.
           "partial": 0
         },
         "evidence_ids": [
-          "ev-0009"
+          "ev-0010"
         ],
         "observation": "contract_violation"
       },
@@ -142,7 +183,7 @@ Human decision required. This package cannot execute any change.
           "partial": 0
         },
         "evidence_ids": [
-          "ev-0014"
+          "ev-0015"
         ],
         "observation": "contract_violation"
       },
@@ -155,7 +196,7 @@ Human decision required. This package cannot execute any change.
           "partial": 0
         },
         "evidence_ids": [
-          "ev-0019"
+          "ev-0020"
         ],
         "observation": "contract_violation"
       },
@@ -168,7 +209,7 @@ Human decision required. This package cannot execute any change.
           "partial": 0
         },
         "evidence_ids": [
-          "ev-0004"
+          "ev-0005"
         ],
         "observation": "contract_violation"
       }
@@ -214,21 +255,22 @@ Human decision required. This package cannot execute any change.
         }
       ],
       "evidence_ids": [
-        "ev-0001",
-        "ev-0004",
-        "ev-0009",
-        "ev-0014",
-        "ev-0019",
-        "ev-0026",
+        "ev-0005",
+        "ev-0010",
+        "ev-0015",
+        "ev-0020",
         "ev-0027",
         "ev-0028",
         "ev-0029",
         "ev-0030",
         "ev-0031",
+        "ev-0032",
         "ev-0033",
         "ev-0034",
-        "ev-0035",
-        "ev-0036"
+        "ev-0036",
+        "ev-0037",
+        "ev-0038",
+        "ev-0039"
       ],
       "limitations": [
         "No production changes are applied. Human approval remains required.",
@@ -244,13 +286,6 @@ Human decision required. This package cannot execute any change.
         "Require zero missing, duplicate, partial and extra identities for the repaired contract; check downstream contracts and unaffected control batches.",
         "Review schema compatibility, performance and replay/backfill idempotency before human rollout approval."
       ]
-    }
-
-**Approval Eligibility**
-
-    {
-      "eligible": false,
-      "reason": "An exact reviewed faulty-to-parent diff from sealed Git evidence is required; rebuild from a new report if evidence is missing."
     }
 
 ## Limitations

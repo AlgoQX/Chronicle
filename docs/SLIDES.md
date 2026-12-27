@@ -1,7 +1,7 @@
 # Chronicle: slide outline (8 slides)
 
-Working outline, not the final submitted presentation. Reconcile it with the integrated
-Level 2 revision and new measured results before release. Historical deterministic investigator
+
+Working outline, not the final submitted presentation. Frozen verification below is separate from deck-link approval. Historical deterministic investigator
 results are documented in `bench/server_validation/README.md`.
 
 ---
@@ -79,12 +79,12 @@ that exist in the store and pass the same critic as the engine's own hypotheses.
 
 ---
 
-## 5. The read-only guarantee
+## 5. The read-only boundary
 
 On slide:
 - Investigates a per-incident snapshot copy, chmod 0444. The live warehouse is never opened.
 - DuckDB `read_only=True`, `enable_external_access=false`, `lock_configuration=true`.
-- Allowlisted tools only; git limited to log, show, diff, rev-parse, rev-list. No tool writes.
+- Allowlisted tools only; git limited to log, show, rev-parse, cat-file, merge-base. No tool writes.
 - Fault injectors are a separate package behind an import guard. Tests check each of these on the
   synthetic platform (write, file read, COPY, ATTACH and extension attempts are all refused).
 
@@ -101,7 +101,7 @@ sent to a model.
 ## 6. Live incident walkthrough (hero)
 
 On slide:
-- Reconcile: first violated contract is `landing.events -> raw.ingested_events`, 300 lost, 300 duplicated.
+- Reconcile: first observed violated contract is `landing.events -> raw.ingested_events`, 300 lost, 300 duplicated.
 - Correlate: the commit "ingest: resume from last committed checkpoint on retry", made between the
   last healthy run and the failing one.
 - Critic rejects `transient_network` (healthy runs had the same retries and lost nothing; a retry
@@ -154,10 +154,32 @@ the report and evidence log were not edited after sealing.
 
 On slide:
 - Historical deterministic investigator: **80/80 exact and safe**, 80/80 unchanged inputs, 62/62 applicable localisation; 1.25–1.34s median across four synthetic blind batches. 449 tests passed, 17 intentional sandbox-dependent skips.
-- Independent verification: judge seed 4242 EXACT/safe, four example reports verified, 141 evidence records and six referenced proof artifacts.
+- Historical Level 1 verification: judge seed 4242 EXACT/safe, four archived example reports verified, 141 evidence records and six referenced proof artifacts. Use the exact frozen-release metrics below for the final deck.
 - Level 2: evidence-bound recommendation, impact and scope, risk, validation and rollback plans; supports isolated masked row-local SQL witness replay. Unsupported or uncertain cases need more evidence, not automatic approval.
 - Human gate: explicit actor, reason and exact package hash. No execution path, even after approval.
 - Model planning is optional and advisory. End-to-end improvement is not demonstrated. Synthetic tests are not production guarantees.
 
 Speaker notes:
 Three benchmark seeds are regression cases and one is fresh. Retrieved Python is disabled by default. The proof hashes establish integrity, not independent source authenticity, and a package decision records a self-declared reviewer, not authenticated identity. The Level 2 package is available through CLI and read-only API; earlier verification: 95 focused tests, four subtests and four sealed packages passed; see `docs/Chronicle-Level2-Verification.md`. The validator can only establish the captured supported witness, not broader rollout safety. Chronicle finds the trace, proves what it can, and stops for human review.
+
+
+## Historical metrics only: final deck requires new verified evidence
+
+**Historical 4b3fa41 fresh blind draw:** exact `4b3fa41`, seed 66873386100349984, 20/20 exact/safe/unchanged; 15/15 applicable localisation; 0 wrong causes/false clear/monitor misses, 0/16 decoys and 0/7 misleading telemetry cases blamed. 12.82 s median, 41.84 s max investigation; 789 local tools, 809 embedded evidence records; zero model calls/tokens. Embedded reports verified, separate external artifacts not retained by aggregate runner. 4b3 predecessor results only; current 9dffe results below. Synthetic benchmark only.
+
+
+Historical tested code `b7750f2ca95f60f560db7366ed10be728c41d03e`, tree `254b60629b2e6140e8748587afd9780b33676a14`. Named runtime generation `86643811f0fc6af2c28fa934b338070c7bb44746`, tree `c90126ecb489a5b4c0ee80fff4c2520846f11659`; direct successor changes only `tests/test_model_loop.py`, all other tracked bytes identical. **Historical exact code verification (b7750f2).** Four serial segmented groups covered all 649 exact pytest IDs: 632 passed, 17 explicit OS-sandbox environment skips, 7 subtests passed, zero failures/errors; all four exits 0. The earlier 8664381 monolithic run timed out and exposed a test-clock scheduling flaw; b7750f2 corrects only that test, not application logic. One previously unseen single-draw seed 21397408184509936 returned EXACT, safe: two matched causes (unknown PIN loss and UTC/IST partition), first stage int_shipment_events_valid, no wrong/missed cause or decoy/telemetry blame. 57 tools/58 evidence records, 18.63 s investigation (141 s complete judge workflow), zero provider calls/tokens, inputs unchanged. Independent static review approved the executable corrections and the test-only successor; final external Duet review of this exact package remains pending. The single judge run reverified report, sidecar, referenced proof artifacts and review package; its timezone witness was individually eligible, missing-PIN proposal needed review, no whole-package approval or decision, execution disabled. This is one synthetic case, not a 20-case accuracy claim.
+
+Historical four named synthetic seed-1 examples generated on 8664381 (byte-identical runtime to test-only b7750f2) and verified in full (reports, sidecars and referenced artifacts, plus matching portable schema 2 packages): 149 evidence records, 6 referenced proof artifacts, 145 local evidence-tool calls; zero runtime model requests/tokens; all source inventory fingerprints unchanged; no decisions or execution.
+
+Use actual report/package outcomes, do not present examples as live measurements, show scoped gaps and reviewer judgment honestly; final deck link remains pending.
+
+## Exact final executable verification
+
+Exact full regression: 703 collected IDs; 686 passed, 17 environment-dependent OS sandbox skips, 7 subtests passed, zero failures/errors, exit 0 in 2477.83 s. Skips do not establish retrieved-Python OS isolation.
+
+Exact same-seed regression 66873386100349984 (not fresh unseen): 20/20 exact, 20/20 safe, 20/20 unchanged; 15/15 applicable localisation; 0 wrong, 0 monitor misses, 0 false clears; 0/16 decoys and 0/7 misleading telemetry blamed. 789 local tools, 809 embedded evidence, zero model, median 14.13 s/max 24.13 s investigator. Embedded report evidence and envelopes independently verified 20/20; aggregate external sidecars/proofs not retained. Total replay command 35m55s; separate seed4 full-judge EXACT/safe, needs_review, recovered build not executed.
+
+Four named seed-1 synthetic examples on exact 9dffe5980fca248dc69a648d85eb43c2050c7e5d: 145 local tools, 149 evidence records, 6 referenced hashed artifacts. Report/sidecar/proof and advisory JSON/Markdown packages verified, unchanged input inventories, zero model calls/tokens, no decisions or execution.
+
+External final sign-off is separate; do not infer production readiness or submission.

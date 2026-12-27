@@ -3,7 +3,7 @@
 Faulty version:   d48df5aab2 (ingest: resume from last committed checkpoint on retry (faster recovery))
 Previous version: a091262ba3
 Sample: 600 masked event ids, ingest offsets 5100-5699 of batch 2026-12-20, with the transient
-write error replayed at offset 5400 exactly as the run log recorded it (ev-0028).
+write error replayed at offset 5400 exactly as the run log recorded it (ev-0029).
 
 Run:  CHRONICLE_HOME=<path to the CHRONICLE repo> pytest proofs/INC-20261220-hero/ING-H1_test_proof.py
 Expected: test_contract_faulty FAILS (this reproduces the incident), test_contract_control passes,

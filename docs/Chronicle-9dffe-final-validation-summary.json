@@ -1,0 +1,44 @@
+{
+  "code_sha": "9dffe5980fca248dc69a648d85eb43c2050c7e5d",
+  "coverage": {
+    "collected": 703,
+    "failed": 0,
+    "passed": 686,
+    "skipped": 17,
+    "subtests_passed": 7
+  },
+  "example_compatibility": {
+    "archive_fixture_changes": 0,
+    "exit": 0,
+    "failures": 0,
+    "packages_verified": 4,
+    "passed": 70,
+    "portable_verification_log_sha256": "be4ee3a0fb01cf60a75e228c49c6efac7e8faf11f5883a9aa66182988d837034",
+    "reports_verified": 4,
+    "subtests_passed": 7,
+    "test_log_sha256": "7ddf8ec679f18bd3f1412e22506085aa5bee946022f3cb3049603dac4c040d34",
+    "wall_seconds": 15.86
+  },
+  "final_regression_raw_json_sha256": "8e26377925a83f5930af9e13c87f649c9808b35f8ae1894f0b5bedae189ff19e",
+  "final_regression_raw_md_sha256": "991020dd2c47801be7fb3c313c844be0a07deef9920e734ea1396a2e1bbfb8e3",
+  "historical_4b3_blind_receipt_sha256": "e11ba745cd4a8a5a122ab9776a1cdeff5e505c38de37fcdaf706e1a687ab35fb",
+  "named_receipt_sha256": "085b3bfeb5c8c9deaf548cc6bec940b4595250f761a11144fbf7b701ca279efe",
+  "review_artifacts": {
+    "deck_pdf_sha256": "1f686928f649af2038c89da97fd7967e2208ede6c360450f953f5319d40ff836",
+    "deck_slides": 10,
+    "editable_deck_sha256": "c77d000d4a43a82e684ba824700580ad94a22690e877d86ce9e4709fc84426d4",
+    "technical_design_pages": 4,
+    "technical_design_sha256": "c3ffc791fbcfe9e401c95f3392ffcdca0998d289c30d2dd4b0420a0180e3e0ef",
+    "visibility": "Private review copies; hosted judge access and submission require team authorization."
+  },
+  "skip_category": "OS sandbox environment unavailable",
+  "source_digests": {
+    "collect.log": "a54aa64ba27fe69d30816aa2f9abd4c55b1f2d0ea437ce3b6a20ac8154350721",
+    "coverage.json": "14f1117cc05fb905273b07b4fdc1eed4bfdfc4bf320ae9961128c335b2f0e4ff",
+    "identity.txt": "e882fd5726e5dd2c6427e29f9ac36ace69fc76b7e07cb56719b19fdbcbe6c1fe",
+    "suite.log": "7b980501f24baff996b9b71f0619c7f13e0b850572331991cd6ea4c864054e10",
+    "suite.xml": "c275e1004032c95781c8ed0a6997b1a450f4342b9569642108e0eca114d35278"
+  },
+  "suite_exit": 0,
+  "tree": "a642825aca60e727aee0c6c95a8935425ca9831a"
+}

@@ -1,8 +1,14 @@
 # Chronicle
 
+
 > Chronicle is Team Maattraan’s evidence-driven incident investigator and advisory remediation system for the Shaastra FedEx Hackathon 2027. See [AI usage declaration](docs/AI_USAGE.md).
 
 **Every failure leaves a trace. Chronicle finds it, follows it and proves the cause.**
+
+## Verified exact executable candidate
+
+`9dffe5980fca248dc69a648d85eb43c2050c7e5d`: 686 of 703 collected test IDs passed, 17 OS-sandbox environment skips, seven subtests passed, no failures/errors. Same previously recorded seed: 20/20 exact, safe and unchanged; 15/15 applicable localisation. Four exact named reports and review packages verified; no decision or execution. These are synthetic results only, not new unseen accuracy or production certification. See [exact verification](docs/Chronicle-Level2-Verification.md) and [synthetic import limits](docs/IMPORT-TRUST-BOUNDARY.md).
+
 
 The alert says something is off; Chronicle says which stage, why, and proves it.
 
@@ -98,8 +104,7 @@ log, chain and envelope, any proof artifact, the sealed oracle or the platform i
 was recorded, and exits 0 with the Level 1 oracle score otherwise, right or wrong. New investigate runs also
 verify a sealed Level 2 proposal in a sibling `review/` directory; `reveal` re-verifies its JSON,
 Markdown and recorded seal before scoring the Level 1 diagnosis. This does not establish the accuracy
-of remediation on hidden cases. `snapshot` refuses a tree with
-symlinks, investigates a private copy and checks that the judge's runtime is byte-identical
+of remediation on hidden cases. `snapshot` accepts only independently reviewed immutable synthetic inputs and refuses symlinks/nonregular objects, investigates a private copy and checks that the judge's runtime is byte-identical
 afterwards, and produces the same Level 2 review when an alert is present. Without an alert,
 there is no incident or proposal. The sealed folder is protected by file mode and separate processes under the same OS
 user, which is not an OS-enforced boundary; a judge who needs one should run `investigate` as a
@@ -254,34 +259,39 @@ Each proof writes `<id>_bundle.json` (inputs hash, both versions, expected and o
 outcome), `<id>_discrepancy.sql` and `<id>_test_proof.py`, which reruns both versions through the same sandbox (set `CHRONICLE_HOME` to this repo; without a sandbox it skips as discrepancy-only). The SHA-256 of
 each artifact is recorded in the hash-chained evidence store. Comment-only, docstring, layout and
 docs changes are recognised as behaviour-neutral (AST, parsed YAML, comment-stripped SQL) and are
-never blamed.
+not attributed solely to inert text changes; earlier behaviorally meaningful deployed revisions may still be supported by ancestry and exact line evidence.
 
-## Guarantees
+## Controls and supported trust boundary
 
-- **Read-only.** The investigator never opens the live warehouse. It works on a per-incident copy,
-  chmod 0444, opened with `duckdb.connect(read_only=True)`, `enable_external_access=false` and
-  `lock_configuration=true` (extension autoload off). DuckDB enforces this, not a SQL parser. Tools
-  are allowlisted (`investigator/tools/__init__.py`), git access is limited to `log`, `show`,
-  `diff`, `rev-parse` and `rev-list`, and there is no tool that writes. `tests/test_readonly.py`
-  shows that INSERT, UPDATE, DELETE, CREATE, DROP, COPY, ATTACH, file reads, extension installs and
-  re-enabling external access all fail, and that an investigation leaves the live warehouse
-  unchanged.
+- **Read-only for the reviewed synthetic fixture.** The monitor reads the source warehouse with
+  DuckDB external access, extension auto-install/load disabled. The investigator works on a
+  separate per-incident copy: landing JSON is projected into the declared schema, while the source warehouse is separately copied and opened under locked read-only access. This does not provide warehouse column-level authorization. The final snapshot
+  is chmod 0444 and opened read-only. All relevant sessions set instance UTC then lock configuration, or verify already locked exact UTC/security settings
+  before source queries. The dispatcher permits Git `log`, `show`, `rev-parse`, `cat-file` and
+  `merge-base` only; local config/layout is preflighted, external programs, transports and lazy
+  fetch disabled. `tests/test_readonly.py` checks write, file-read and configuration refusals.
+  These controls are not arbitrary hostile repository/native-database isolation.
+  See [supported synthetic import boundary](docs/IMPORT-TRUST-BOUNDARY.md).
 - **Isolation.** Fault injection is a separate package. `investigator/__init__.py` installs an
   import guard that refuses `chronicle_platform.faults` and `chronicle_platform.scenarios` from any
   investigator module; `tests/test_isolation.py` checks the guard and scans the investigator source.
 - **Evidence.** Every tool call is stored with an id, tool, arguments, query, timestamp and a SHA-256
-  of its content. A claim that cites an id not in the store, or a record whose hash no longer
-  verifies, is rejected in code, whoever wrote the claim.
+  of its content. A claim citing a missing or internally inconsistent stored record is rejected. A matching unsigned report/evidence chain can still be regenerated; retain independent digests and provenance.
 - **Masking.** Aadhaar numbers, PAN, GSTIN, Indian mobile numbers, email addresses and credentials
   (bearer tokens, api_key/token/password values, sk-/ghp_/AKIA keys) are masked before anything
   reaches the evidence store, the model or a report, by pattern and by field name (dict keys too),
-  including values stored as numbers. Masked values carry a scoped pseudonym such as
+  including values stored as numbers. Only documented patterns/keys are covered; unreviewed inputs can leak private values. Masked values carry a scoped pseudonym such as
   `[MOBILE#dpakmc...]` (128 bits, letters only): an HMAC under a per-process secret and the incident id, so equal values stay
   equal inside one investigation without being reversible or linkable across incidents
   (`investigator/masking.py`, `tests/test_masking.py`).
-- **Plain data only.** Reconciliation refuses a view that reads files, URLs, settings or the clock,
-  and a generated `event_id`/`batch_date` column (`tests/test_relation_guard.py`). The blind
-  benchmark hashes every platform input before and after each investigation.
+- **Reviewed synthetic sources only.** Monitor/snapshot source checks reject user-defined
+  catalog macros, unexpected non-native raw/operational/mart relations and generated source
+  columns. Expected dbt stage views are retained under locked read-only access; reconciliation
+  rejects known external/volatile view forms and generated identity/date columns. Source JSON
+  uses explicit typed field projection; unexpected landing fields and nonregular paths are
+  refused or produce scoped gaps. This is defense in depth, not native-object sandboxing, a
+  comprehensive privacy filter or a guarantee against concurrent writes/resource exhaustion.
+  The judge compares original source-tree digests before and after investigation.
 - **Tamper evidence.** Evidence records are hash-chained (each covers the previous record's hash) and
   the report is sealed with an envelope hash over all evidence plus the report body
   (`scripts/verify_report.py`, `tests/test_tamper.py`).
@@ -349,7 +359,7 @@ Two benchmarks, both scored against ground truth the investigator never sees:
   keywords. See [historical benchmark reports](bench/server_validation/README.md).
 - `bench/run_benchmark.py` is the scenario generator, kept as a regression check.
 
-A historical deterministic investigator evaluation covers 80 blind cases across four 20-case seeds: **80/80 exact and safe, 80/80 unchanged inputs, 62/62 applicable first-stage localisations**, and median investigation latencies of 1.25–1.34 seconds. The suite passed 449 tests with 17 intentional sandbox-dependent skips. Judge seed 4242 scored EXACT/safe. Four verified examples contain 141 evidence records and six referenced proof artifacts. These retained metrics apply only to that historical Level 1 runtime snapshot, with model calls disabled; they are not a new measurement of the Level 2 release. See [verification report and hashes](bench/server_validation/README.md).
+A historical deterministic investigator evaluation covers 80 blind cases across four 20-case seeds: **80/80 exact and safe, 80/80 unchanged inputs, 62/62 applicable first-stage localisations**, and median investigation latencies of 1.25–1.34 seconds. The suite passed 449 tests with 17 intentional sandbox-dependent skips. Judge seed 4242 scored EXACT/safe. Those historical examples (now stable regression fixtures) contained 141 evidence records and six referenced proof artifacts. These retained metrics apply only to that historical Level 1 runtime snapshot, with model calls disabled; they are not a new measurement of the Level 2 release. See [verification report and hashes](bench/server_validation/README.md).
 
 These are synthetic tests, not a production accuracy or latency guarantee. Three seeds are regression cases and one is fresh; a generator written by the team does not establish cross-platform generalisation. Model contribution to end-to-end diagnosis is not demonstrated; the deterministic engine makes decisions and the optional model is advisory. The measured model experiments and limitations are in [AI usage](docs/AI_USAGE.md). Permission changes cannot be replayed read-only; unsupported mechanisms remain leads or abstentions, not fabricated conclusions.
 
@@ -372,23 +382,32 @@ docs/              LEVEL2-DEMO.md, technical design PDF/Markdown, verification, 
                    DESIGN.md, SLIDES.md, AI_USAGE.md
 ```
 
+## Frozen-release verification
+
+
+**Historical 4b3fa41 fresh blind draw:** exact `4b3fa41`, seed 66873386100349984, 20/20 exact/safe/unchanged; 15/15 applicable localisation; 0 wrong causes/false clear/monitor misses, 0/16 decoys and 0/7 misleading telemetry cases blamed. 12.82 s median, 41.84 s max investigation; 789 local tools, 809 embedded evidence records; zero model calls/tokens. Embedded reports verified, separate external artifacts not retained by aggregate runner. 4b3 predecessor results only; current 9dffe results below. Synthetic benchmark only.
+
+Historical tested code `b7750f2ca95f60f560db7366ed10be728c41d03e`, tree `254b60629b2e6140e8748587afd9780b33676a14`. Named runtime generation `86643811f0fc6af2c28fa934b338070c7bb44746`, tree `c90126ecb489a5b4c0ee80fff4c2520846f11659`; direct successor changes only `tests/test_model_loop.py`, all other tracked bytes identical. **Historical exact code verification (b7750f2).** Four serial segmented groups covered all 649 exact pytest IDs: 632 passed, 17 explicit OS-sandbox environment skips, 7 subtests passed, zero failures/errors; all four exits 0. The earlier 8664381 monolithic run timed out and exposed a test-clock scheduling flaw; b7750f2 corrects only that test, not application logic. One previously unseen single-draw seed 21397408184509936 returned EXACT, safe: two matched causes (unknown PIN loss and UTC/IST partition), first stage int_shipment_events_valid, no wrong/missed cause or decoy/telemetry blame. 57 tools/58 evidence records, 18.63 s investigation (141 s complete judge workflow), zero provider calls/tokens, inputs unchanged. Independent static review approved the executable corrections and the test-only successor; final external Duet review of this exact package remains pending. The single judge run reverified report, sidecar, referenced proof artifacts and review package; its timezone witness was individually eligible, missing-PIN proposal needed review, no whole-package approval or decision, execution disabled. This is one synthetic case, not a 20-case accuracy claim.
+
+Historical four named synthetic seed-1 examples generated on 8664381 (byte-identical runtime to test-only b7750f2) and verified in full (reports, sidecars and referenced artifacts, plus matching portable schema 2 packages): 149 evidence records, 6 referenced proof artifacts, 145 local evidence-tool calls; zero runtime model requests/tokens; all source inventory fingerprints unchanged; no decisions or execution. See [verification record](docs/Chronicle-Level2-Verification.md).
+
 ## Level 2: evidence-bound remediation review
 
 Recommendations are built from a verified Level 1 report. The deterministic planner ties each proposal to evidence IDs and includes affected scope, risk, impact, validation criteria, rollback and limitations. The reviewer verifies the package seal, the report/evidence log, and artifact hashes before a decision. For supported identical-input, row-local SQL witnesses, the validator replays the faulty and control SQL against masked data in an isolated in-memory DuckDB, without executing retrieved Python. This checks the captured witness only, not a production patch.
 
-Code or access changes without executable validation, counterfactual reference-data proposals, discrepancy-only retry evidence, unsupported SQL and uncertain diagnoses require further review; they cannot pass the approval gate. False alarms require no change. Approval is permitted only when all recommendations have validated status, unchanged source inputs and their exact sealed review revision is bound to the replay; exact source diffs are reconstructed only from cited, retrieved before/after evidence. A missing parent or file makes the revision unavailable, even if an archived witness validates. Schema 1 packages must be rebuilt from their original sealed reports and reviewed under schema 2. Decisions bind the exact package SHA-256, require an explicit actor and reason, and are written separately; actor identity is self-declared, not authenticated. **Nothing is executed, even after approval.**
+Code or access changes without executable validation, counterfactual reference-data proposals, discrepancy-only retry evidence, unsupported SQL and uncertain diagnoses require further review; they cannot pass the approval gate. False alarms require no change. Approval is permitted only when all recommendations have validated status, unchanged source inputs during validation and their exact sealed review revision is bound to the replay; exact source diffs are reconstructed only from cited, retrieved before/after evidence. A missing parent or file makes the revision unavailable, even if an archived witness validates. Schema 1 packages must be rebuilt from their original sealed reports and reviewed under schema 2. Decisions bind the exact package SHA-256, require an explicit actor and reason, and are written separately; actor identity is self-declared, not authenticated. **Nothing is executed, even after approval.**
 
 ```bash
 python scripts/remediation.py --root examples/novel_stg build examples/novel_stg/reports/INC-20261220-novel_stg.json --output /tmp/chronicle-review
 python scripts/remediation.py --root examples/novel_stg verify /tmp/chronicle-review/package.json
 # The operator independently reviews the package and supplies its exact printed hash.
-# Archived SQL witness validates but its exact revision is unavailable; approval is blocked.
-python scripts/remediation.py --root examples/novel_stg decide /tmp/chronicle-review/package.json request_changes --actor 'Reviewer' --reason 'Retrieve the exact review revision'  --sha256 REVIEWED_HASH --output /tmp/chronicle-decision
+# A current eligible witness is still advisory; this rehearsal requests changes, never executes.
+python scripts/remediation.py --root examples/novel_stg decide /tmp/chronicle-review/package.json request_changes --actor 'Reviewer' --reason 'Rehearse a non-executing review decision'  --sha256 REVIEWED_HASH --output /tmp/chronicle-decision
 ```
 
 Output directories must be new and outside the source proof root. Use `reject` or `request_changes` instead of approval if validation is insufficient. The read-only API `GET /api/incidents/{incident_id}/remediation?format=json` (or `?format=markdown`) builds a package for the selected runtime (`run` query parameter when needed); there is no API execution or approval endpoint. Files and API responses are advisory artifacts, not authorisation to edit production infrastructure.
 
-Historical Level 2 verification: **95 focused tests and 4 subtests passed; all four example packages verified** at the documented implementation snapshot. Re-run the current tests and examples before claiming release-level verification. The novel SQL witness validated, the retry proposal required review, the uncertain incident abstained, and the healthy case required no change. Under that earlier policy, synthetic approval of the SQL witness succeeded; this is historical only. Schema 2 rejects approval of every archived package, including that witness, because the exact review revision is unavailable. See [Level 2 verification](docs/Chronicle-Level2-Verification.md).
+Historical Level 2 verification: **95 focused tests and 4 subtests passed; all four example packages verified** at the documented implementation snapshot. Re-run the current tests and examples before claiming release-level verification. The novel SQL witness validated, the retry proposal required review, the uncertain incident abstained, and the healthy case required no change. Under that earlier policy, synthetic approval of the SQL witness succeeded; this is historical only. The legacy archived witness lacks the exact review revision required by schema 2; the freshly generated current staging witness is separate. See [Level 2 verification](docs/Chronicle-Level2-Verification.md).
 
 ## Team
 
@@ -404,7 +423,7 @@ Team Maattraan owns the project direction, design choices, acceptance criteria a
 
 ## Submission materials
 
-- [Technical design (previous PDF, 4 pages)](docs/Chronicle-Technical-Design.pdf) and [editable Markdown](docs/Chronicle-Technical-Design.md); regenerate the PDF against the final integrated release.
+- [Technical design PDF (four pages)](docs/Chronicle-Technical-Design.pdf) and [editable Markdown](docs/Chronicle-Technical-Design.md).
 - [Live demo, judge snapshot mode and reproducibility](docs/LEVEL2-DEMO.md).
 - [Submission checklist and scope](docs/Chronicle-Submission-Manifest.md).
 - [AI usage declaration with measured runtime tokens](docs/AI_USAGE.md).
@@ -412,3 +431,13 @@ Team Maattraan owns the project direction, design choices, acceptance criteria a
 - [Sealed Level 1 evidence examples](examples/README.md).
 
 Level 1 supplies diagnosis and reproducible evidence. Level 2 supplies scoped remediation recommendations, validation and an explicit human decision record. No changes are applied by Chronicle. The presentation is prepared separately.
+
+## Exact final executable verification
+
+Exact full regression: 703 collected IDs; 686 passed, 17 environment-dependent OS sandbox skips, 7 subtests passed, zero failures/errors, exit 0 in 2477.83 s. Skips do not establish retrieved-Python OS isolation.
+
+Exact same-seed regression 66873386100349984 (not fresh unseen): 20/20 exact, 20/20 safe, 20/20 unchanged; 15/15 applicable localisation; 0 wrong, 0 monitor misses, 0 false clears; 0/16 decoys and 0/7 misleading telemetry blamed. 789 local tools, 809 embedded evidence, zero model, median 14.13 s/max 24.13 s investigator. Embedded report evidence and envelopes independently verified 20/20; aggregate external sidecars/proofs not retained. Total replay command 35m55s; separate seed4 full-judge EXACT/safe, needs_review, recovered build not executed.
+
+Four named seed-1 synthetic examples on exact 9dffe5980fca248dc69a648d85eb43c2050c7e5d: 145 local tools, 149 evidence records, 6 referenced hashed artifacts. Report/sidecar/proof and advisory JSON/Markdown packages verified, unchanged input inventories, zero model calls/tokens, no decisions or execution.
+
+External final sign-off is separate; do not infer production readiness or submission.

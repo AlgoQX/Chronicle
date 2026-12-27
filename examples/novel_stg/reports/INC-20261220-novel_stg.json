@@ -1,7 +1,140 @@
 {
+  "timeline": [
+    {
+      "kind": "git_author_time",
+      "timestamp": "2026-12-20T07:55:00+00:00",
+      "time_basis": "explicit_offset",
+      "commit": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
+      "observation": "Git metadata, not deployment time",
+      "evidence": [
+        "ev-0028"
+      ]
+    },
+    {
+      "kind": "git_committer_time",
+      "timestamp": "2026-12-20T07:55:00+00:00",
+      "time_basis": "explicit_offset",
+      "commit": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
+      "observation": "Git metadata, not deployment time",
+      "evidence": [
+        "ev-0028"
+      ]
+    },
+    {
+      "kind": "run_log",
+      "timestamp": "2026-12-20T19:00:02+00:00",
+      "time_basis": "explicit_offset",
+      "run_id": "run-20261220-0030",
+      "event": "run_started",
+      "stage": "ingest",
+      "level": "info",
+      "evidence": [
+        "ev-0025"
+      ]
+    },
+    {
+      "kind": "run_log",
+      "timestamp": "2026-12-20T19:00:08+00:00",
+      "time_basis": "explicit_offset",
+      "run_id": "run-20261220-0030",
+      "event": "dbt_run",
+      "stage": "ingest",
+      "level": "info",
+      "evidence": [
+        "ev-0025"
+      ]
+    },
+    {
+      "kind": "alert_received",
+      "timestamp": "2026-12-27T12:46:28.320000+00:00",
+      "time_basis": "explicit_offset",
+      "alert_name": "shipment_update_coverage",
+      "observation": "investigator intake, not alert occurrence",
+      "evidence": [
+        "ev-0001"
+      ]
+    },
+    {
+      "kind": "run_started",
+      "timestamp": "2026-12-20T19:00:00",
+      "time_basis": "timezone_unknown",
+      "run_id": "run-20261220-0030",
+      "recorded_status": "success",
+      "git_sha": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
+      "evidence": [
+        "ev-0002"
+      ]
+    },
+    {
+      "kind": "run_finished",
+      "timestamp": "2026-12-20T19:00:08",
+      "time_basis": "timezone_unknown",
+      "run_id": "run-20261220-0030",
+      "recorded_status": "success",
+      "git_sha": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
+      "evidence": [
+        "ev-0002"
+      ]
+    },
+    {
+      "kind": "alert_occurrence",
+      "timestamp": null,
+      "time_basis": "unavailable",
+      "alert_name": "shipment_update_coverage",
+      "observation": "source alert occurrence time, if supplied",
+      "evidence": [
+        "ev-0001"
+      ]
+    }
+  ],
+  "domains": [
+    "data_integrity",
+    "telemetry"
+  ],
+  "causal_chain": [
+    {
+      "stage": "stg_shipment_events",
+      "claim": "Commit 8ef4d4fc by Vikram Rao ('stg: cut staging volume for the warehouse cost review') changed dbt/models/stg_shipment_events.sql and introduced the stg_shipment_events contract violation (code change in the stage).",
+      "evidence": [
+        "ev-0005",
+        "ev-0027",
+        "ev-0028",
+        "ev-0031",
+        "ev-0032"
+      ],
+      "reproduced": true,
+      "role": "cause"
+    }
+  ],
+  "affected_dates": [
+    {
+      "batch_date": "2026-12-17",
+      "evidence": [
+        "ev-0010"
+      ]
+    },
+    {
+      "batch_date": "2026-12-18",
+      "evidence": [
+        "ev-0015"
+      ]
+    },
+    {
+      "batch_date": "2026-12-19",
+      "evidence": [
+        "ev-0020"
+      ]
+    },
+    {
+      "batch_date": "2026-12-20",
+      "evidence": [
+        "ev-0005"
+      ]
+    }
+  ],
   "incident_id": "INC-20261220-novel_stg",
   "scenario": "novel_stg",
-  "created": "2026-12-23T10:07:37.928674+00:00",
+  "created": "2026-12-27T12:46:43.350356+00:00",
   "alert": {
     "batch_date": "2026-12-20",
     "dataset": "fct_shipment_events",
@@ -27,11 +160,11 @@
   "evidence_gaps": [
     {
       "gap": "no fully reconciled run in the previous 7 days to compare against",
-      "evidence": "ev-0001"
+      "evidence": "ev-0002"
     }
   ],
   "operational": [],
-  "summary": "The 2026-12-20 batch entered the pipeline with 10000 events and 10000 rows were ingested [ev-0003]. First violated contract: raw.ingested_events -> main.stg_shipment_events lost 4971 events and duplicated 0 [ev-0004]. Cause (86%): Commit 8ef4d4fc by Vikram Rao ('stg: cut staging volume for the warehouse cost review') changed dbt/models/stg_shipment_events.sql and introduced the stg_shipment_events contract violation (code change in the stage). A sandboxed test reproduces it.",
+  "summary": "The 2026-12-20 batch entered the pipeline with 10000 events and 10000 rows were ingested [ev-0004]. First violated contract: raw.ingested_events -> main.stg_shipment_events lost 4971 events and duplicated 0; partial multiplicity loss 0, unexpected identities 0; unaccountable rows upstream NULL 0, blank 0, downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue 0, over-count 0, partial-count 0 identities [ev-0005]. Cause (83%): Commit 8ef4d4fc by Vikram Rao ('stg: cut staging volume for the warehouse cost review') changed dbt/models/stg_shipment_events.sql and introduced the stg_shipment_events contract violation (code change in the stage). A sandboxed test reproduces it.",
   "narrative": null,
   "model_trace": [],
   "model_assessment": null,
@@ -43,13 +176,24 @@
       "duplicated": 0,
       "extra": 0,
       "partial": 0,
+      "upstream_null_ids": 0,
+      "upstream_blank_ids": 0,
+      "downstream_null_ids": 0,
+      "downstream_blank_ids": 0,
+      "invalid_identity_rows": 0,
+      "rejection_null_ids": 0,
+      "rejection_blank_ids": 0,
+      "rejection_rogue_ids": 0,
+      "rejection_over_ids": 0,
+      "rejection_partial_ids": 0,
+      "rejection_ambiguous": false,
       "upstream_rows": 10000,
       "downstream_rows": 5029,
       "first_violated": true,
       "on_alert_lineage": true,
       "depth": 1,
       "evidence": [
-        "ev-0004"
+        "ev-0005"
       ],
       "why_not": {
         "event_id": "EVT-20261220-000003",
@@ -72,7 +216,7 @@
         "failed_steps": [
           "where coalesce(payment_mode, '') not like 'COD%'"
         ],
-        "evidence": "ev-0025"
+        "evidence": "ev-0026"
       },
       "explained": 0,
       "unexplained": 4971
@@ -85,18 +229,20 @@
       "label": "Code change in the stage",
       "stage": "stg_shipment_events",
       "statement": "Commit 8ef4d4fc by Vikram Rao ('stg: cut staging volume for the warehouse cost review') changed dbt/models/stg_shipment_events.sql and introduced the stg_shipment_events contract violation (code change in the stage).",
-      "confidence": 0.86,
-      "confidence_explanation": "(S + 2P) / (S + 2P + 2C + 1) with S=4, C=0, P=1: 4 check(s) passed (Unproved, Mistimed, Inconclusive, Counterbalanced); 1 not applicable (Contradicted); a sandboxed replay reproduced the exact defect with a healthy control. The model's own confidence is never an input.",
+      "confidence": 0.83,
+      "confidence_explanation": "(S + 2P) / (S + 2P + 2C + 1) with S=3, C=0, P=1: 3 check(s) passed (Unproved, Mistimed, Counterbalanced); 2 not applicable (Inconclusive, Contradicted); a sandboxed replay reproduced the exact defect with a healthy control. The model's own confidence is never an input.",
       "establishes_cause": true,
       "source": "engine",
       "role": "cause",
       "corroborates": null,
       "commit": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
+      "source_file": null,
       "supporting": [
-        "ev-0004",
-        "ev-0026",
+        "ev-0005",
         "ev-0027",
-        "ev-0001"
+        "ev-0028",
+        "ev-0031",
+        "ev-0032"
       ],
       "contradicting": [],
       "critic": [
@@ -105,21 +251,21 @@
           "name": "Unproved",
           "result": "pass",
           "detail": "all 3 cited evidence records exist and verify by hash",
-          "evidence": "ev-0004"
+          "evidence": "ev-0005"
         },
         {
           "check": "kalatita",
           "name": "Mistimed",
           "result": "pass",
-          "detail": "cause at 2026-12-20 13:25 IST, after the last healthy run (00:30 IST Dec 20) and before the failing run (00:30 IST Dec 21)",
-          "evidence": "ev-0027"
+          "detail": "commit 8ef4d4fc is reachable from failing run run-20261220-0030 and absent from previous recorded run (not verified healthy) run-20261219-0030; deployment SHAs establish the observed window, not author timestamps",
+          "evidence": "ev-0031"
         },
         {
           "check": "savyabhicara",
           "name": "Inconclusive",
-          "result": "pass",
-          "detail": "no run reconciles (the stage rewrites history), but the previous run executed an earlier sha without this change",
-          "evidence": "ev-0001"
+          "result": "n/a",
+          "detail": "no fully reconciled healthy deployment with conclusive ancestry to compare",
+          "evidence": "ev-0002"
         },
         {
           "check": "viruddha",
@@ -137,9 +283,9 @@
         }
       ],
       "proof": {
-        "sql": "with up as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-20' group by 1),\ndn as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-20' group by 1)\nselect\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-20')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-        "sql_result": "raw.ingested_events -> main.stg_shipment_events on 2026-12-20: 10000 in, 5029 out, filtered 0, rejected 0, missing 4971, duplicated 0, extra 0",
-        "sql_evidence": "ev-0004",
+        "sql": "with up as (select event_id, count(*) as n from raw.ingested_events as chronicle_upstream where batch_date = DATE '2026-12-20' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1),\ndn as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-20' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-20')          as downstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-20' and event_id is null) as upstream_null_ids,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-20' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-20' and event_id is null) as downstream_null_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-20' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  0                                                        as rejection_null_ids,\n  0                                                       as rejection_blank_ids,\n  0                                                       as rejection_rogue_ids,\n  0                                                        as rejection_over_ids,\n  0                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+        "sql_result": "raw.ingested_events -> main.stg_shipment_events on 2026-12-20: 10000 in, 5029 out, filtered 0, rejected 0, missing 4971, duplicated 0, partial 0, extra 0; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
+        "sql_evidence": "ev-0005",
         "reproduced": true,
         "test_path": "proofs/INC-20261220-novel_stg/STG-H1_test_proof.py",
         "command": "pytest runtime/proofs/INC-20261220-novel_stg/STG-H1_test_proof.py",
@@ -148,12 +294,12 @@
           "faulty": "one relation, row-at-a-time filters and projections",
           "parent": "one relation, row-at-a-time filters and projections"
         },
-        "sample_evidence": "ev-0031",
+        "sample_evidence": "ev-0034",
         "replay_scope": "sample",
         "kind": "causal_replay",
         "engine": "duckdb-in-memory (external access off, config locked)",
         "sandbox": "SQL engine sandbox: no file or network access",
-        "inputs_sha256": "31bc01bcebb40f07bf563651d9541bce9dc6b0d38dc096eb7fe54b83950e8fdc",
+        "inputs_sha256": "69c1213aa20b29c37a56e4bbb53b9afac983ad7c892db6a666039217570e2b28",
         "replay_mode": "identical_inputs",
         "expected_defect": {
           "lost": 30,
@@ -175,26 +321,29 @@
         },
         "bundle_path": "proofs/INC-20261220-novel_stg/STG-H1_bundle.json",
         "artifacts": {
-          "proofs/INC-20261220-novel_stg/STG-H1_test_proof.py": "d045ffbb484121dc7319bfc58cf301bcd32d4f280bc0bdab57979922f76c73bc",
-          "proofs/INC-20261220-novel_stg/STG-H1_bundle.json": "dc2c8e0fb446bc49bcca20a36173a006b0c66fbdb4ff7c8c445863b2b802de33",
-          "proofs/INC-20261220-novel_stg/STG-H1_discrepancy.sql": "68a9eb33fdd57734467d6292fbc747a23314ca6278ce8a8c65dc6637cd9cae29"
+          "proofs/INC-20261220-novel_stg/STG-H1_test_proof.py": "8de8a373c0d7588bc13f286db63027bd9e006d9d9d31270a169917def3817455",
+          "proofs/INC-20261220-novel_stg/STG-H1_bundle.json": "9d63c06d07ad4da69647142c0b84d9920082a6d536d8a7e665a670d22f9329f4",
+          "proofs/INC-20261220-novel_stg/STG-H1_discrepancy.sql": "06afb05e03b5c079ceab52ef3d9a0731a28c3a8b9c0b347a311cc065a1be218a"
         },
-        "artifact_evidence": "ev-0036"
+        "artifact_evidence": "ev-0039"
       },
       "limitations": []
     }
   ],
   "rejected_hypotheses": [],
   "stats": {
-    "tool_calls": 36,
+    "tool_calls": 38,
     "llm_calls": 0,
     "llm_tokens": {
       "prompt": 0,
       "completion": 0
     },
-    "latency_s": 1.45,
+    "llm_logical_calls": 0,
+    "llm_transport_calls": 0,
+    "llm_usage_missing_attempts": 0,
+    "latency_s": 15.03,
     "planner": "deterministic",
-    "evidence_records": 36,
+    "evidence_records": 39,
     "structured_output": "none",
     "model_thinking_off": null,
     "model_rounds": 0,
@@ -208,14 +357,29 @@
   "evidence": [
     {
       "id": "ev-0001",
+      "tool": "alert_received",
+      "args": {},
+      "query": "",
+      "ts": "2026-12-27T12:46:28.320+00:00",
+      "sha256": "921f8e2e668d22c9041f427d92ea4f27c2b4c9e3c3201603f7bff5747e268522",
+      "summary": "alert received by investigator; this is not a source event timestamp",
+      "result": {
+        "batch_date": "2026-12-20",
+        "name": "shipment_update_coverage",
+        "event_timestamp": null
+      },
+      "prev": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "id": "ev-0002",
       "tool": "runs",
       "args": {
         "batch_date": "2026-12-20",
         "lookback_days": 7
       },
       "query": "select run_id, batch_date, started_at, finished_at, git_sha, config_version, rows_landed, rows_ingested, retries, warnings, status from ops.pipeline_runs where batch_date between cast(? as date) - ? and cast(? as date) order by batch_date",
-      "ts": "2026-12-23T10:07:37.234+00:00",
-      "sha256": "a9ce704cecd075d0a7a243c1045a9b7a736ecc20452430fb9cb87a98416a069a",
+      "ts": "2026-12-27T12:46:33.319+00:00",
+      "sha256": "cda819e09ec0c9f23dedaa093c32fe0a1813e61abc955272beeca53095c572bf",
       "summary": "2026-12-17 sha a091262b retries 1 warnings 1 10000->10000; 2026-12-18 sha a091262b retries 0 warnings 0 10000->10000; 2026-12-19 sha a091262b retries 1 warnings 1 10000->10000; 2026-12-20 sha 8ef4d4fc retries 0 warnings 0 10000->10000",
       "result": [
         {
@@ -271,17 +435,17 @@
           "status": "success"
         }
       ],
-      "prev": "0000000000000000000000000000000000000000000000000000000000000000"
+      "prev": "921f8e2e668d22c9041f427d92ea4f27c2b4c9e3c3201603f7bff5747e268522"
     },
     {
-      "id": "ev-0002",
+      "id": "ev-0003",
       "tool": "contracts",
       "args": {
         "sha": "8ef4d4fcdae01b2ede4275384604f852abda5c7d"
       },
       "query": "git show 8ef4d4fcda:config.yaml + dbt/models/schema.yml (meta.chronicle)",
-      "ts": "2026-12-23T10:07:37.242+00:00",
-      "sha256": "0300b3a3059b90c4871b05b5c7b6f8aade44dcfa76f4c95f3e115cbad1ddaab6",
+      "ts": "2026-12-27T12:46:33.905+00:00",
+      "sha256": "1b1e32f6b72aa3afa0a93b5f78df6da0e5db9d1a7b0b2bca31162a6e3b1ab035",
       "summary": "5 contracts at 8ef4d4fcda: landing.events -> raw.ingested_events; raw.ingested_events -> main.stg_shipment_events; main.stg_shipment_events -> main.int_shipment_events_valid; main.int_shipment_events_valid -> main.fct_cod_collections; main.int_shipment_events_valid -> main.fct_shipment_events",
       "result": [
         {
@@ -379,51 +543,71 @@
           "depth": 3
         }
       ],
-      "prev": "a9ce704cecd075d0a7a243c1045a9b7a736ecc20452430fb9cb87a98416a069a"
+      "prev": "cda819e09ec0c9f23dedaa093c32fe0a1813e61abc955272beeca53095c572bf"
     },
     {
-      "id": "ev-0003",
+      "id": "ev-0004",
       "tool": "reconcile",
       "args": {
         "boundary": "ingest",
         "batch_date": "2026-12-20"
       },
-      "query": "with up as (select event_id, count(*) as n from landing.events where batch_date = DATE '2026-12-20' group by 1),\ndn as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-20' group by 1)\nselect\n  (select count(*) from landing.events where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-20')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.256+00:00",
-      "sha256": "8befd8e14f7134ebf114bab1749cdf6a5da57b28eaaa227d27e7df16933c2b39",
-      "summary": "landing.events -> raw.ingested_events on 2026-12-20: 10000 in, 10000 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 0",
+      "query": "with up as (select event_id, count(*) as n from landing.events as chronicle_upstream where batch_date = DATE '2026-12-20' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1),\ndn as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-20' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from landing.events where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-20')          as downstream_rows,\n  (select count(*) from landing.events where batch_date = DATE '2026-12-20' and event_id is null) as upstream_null_ids,\n  (select count(*) from landing.events where batch_date = DATE '2026-12-20' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-20' and event_id is null) as downstream_null_ids,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-20' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  0                                                        as rejection_null_ids,\n  0                                                       as rejection_blank_ids,\n  0                                                       as rejection_rogue_ids,\n  0                                                        as rejection_over_ids,\n  0                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:34.392+00:00",
+      "sha256": "36f716350b25652f2d969d72a27a8abe158fdaf985cba9d26db40018d23c0395",
+      "summary": "landing.events -> raw.ingested_events on 2026-12-20: 10000 in, 10000 out, filtered 0, rejected 0, missing 0, duplicated 0, partial 0, extra 0; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
       "result": {
         "upstream_rows": 10000,
         "downstream_rows": 10000,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
         "declared_filtered": 0,
         "declared_rejected": 0,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
         "missing": 0,
         "duplicated": 0,
         "excess_rows": 0,
         "partial": 0,
         "extra": 0,
         "sample_missing": [],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
         "violated": false,
         "boundary": "landing.events -> raw.ingested_events"
       },
-      "prev": "0300b3a3059b90c4871b05b5c7b6f8aade44dcfa76f4c95f3e115cbad1ddaab6"
+      "prev": "1b1e32f6b72aa3afa0a93b5f78df6da0e5db9d1a7b0b2bca31162a6e3b1ab035"
     },
     {
-      "id": "ev-0004",
+      "id": "ev-0005",
       "tool": "reconcile",
       "args": {
         "boundary": "stg_shipment_events",
         "batch_date": "2026-12-20"
       },
-      "query": "with up as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-20' group by 1),\ndn as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-20' group by 1)\nselect\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-20')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.269+00:00",
-      "sha256": "534f8e35b3e55e5adc44e7c150e556420a9c9e69142cb091794736d368154df1",
-      "summary": "raw.ingested_events -> main.stg_shipment_events on 2026-12-20: 10000 in, 5029 out, filtered 0, rejected 0, missing 4971, duplicated 0, extra 0",
+      "query": "with up as (select event_id, count(*) as n from raw.ingested_events as chronicle_upstream where batch_date = DATE '2026-12-20' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1),\ndn as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-20' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-20')          as downstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-20' and event_id is null) as upstream_null_ids,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-20' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-20' and event_id is null) as downstream_null_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-20' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  0                                                        as rejection_null_ids,\n  0                                                       as rejection_blank_ids,\n  0                                                       as rejection_rogue_ids,\n  0                                                        as rejection_over_ids,\n  0                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:34.828+00:00",
+      "sha256": "b35c8a5eed05e74479a0e9859c5a9397d7884dcee0a5bcec8b77a20e40e01e90",
+      "summary": "raw.ingested_events -> main.stg_shipment_events on 2026-12-20: 10000 in, 5029 out, filtered 0, rejected 0, missing 4971, duplicated 0, partial 0, extra 0; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
       "result": {
         "upstream_rows": 10000,
         "downstream_rows": 5029,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
         "declared_filtered": 0,
         "declared_rejected": 0,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
         "missing": 4971,
         "duplicated": 0,
         "excess_rows": 0,
@@ -436,135 +620,190 @@
           "EVT-20261220-000007",
           "EVT-20261220-000009"
         ],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
         "violated": true,
         "boundary": "raw.ingested_events -> main.stg_shipment_events"
       },
-      "prev": "8befd8e14f7134ebf114bab1749cdf6a5da57b28eaaa227d27e7df16933c2b39"
-    },
-    {
-      "id": "ev-0005",
-      "tool": "reconcile",
-      "args": {
-        "boundary": "int_shipment_events_valid",
-        "batch_date": "2026-12-20"
-      },
-      "query": "with up as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-20' and not coalesce((status = 'TEST'), false) and event_id not in (select event_id from main.rej_shipment_events where batch_date = DATE '2026-12-20') group by 1),\ndn as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-20' group by 1)\nselect\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20')          as downstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-20' and (status = 'TEST'))                                                                  as declared_filtered,\n  (select count(*) from main.rej_shipment_events where batch_date = DATE '2026-12-20')                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.305+00:00",
-      "sha256": "f1fc8f3535d46d217bfe5d7ae73ffc2b4773018383d20b710201a534ece93075",
-      "summary": "main.stg_shipment_events -> main.int_shipment_events_valid on 2026-12-20: 5029 in, 5009 out, filtered 13, rejected 7, missing 0, duplicated 0, extra 0",
-      "result": {
-        "upstream_rows": 5029,
-        "downstream_rows": 5009,
-        "declared_filtered": 13,
-        "declared_rejected": 7,
-        "missing": 0,
-        "duplicated": 0,
-        "excess_rows": 0,
-        "partial": 0,
-        "extra": 0,
-        "sample_missing": [],
-        "violated": false,
-        "boundary": "main.stg_shipment_events -> main.int_shipment_events_valid"
-      },
-      "prev": "534f8e35b3e55e5adc44e7c150e556420a9c9e69142cb091794736d368154df1"
+      "prev": "36f716350b25652f2d969d72a27a8abe158fdaf985cba9d26db40018d23c0395"
     },
     {
       "id": "ev-0006",
       "tool": "reconcile",
       "args": {
-        "boundary": "fct_cod_collections",
+        "boundary": "int_shipment_events_valid",
         "batch_date": "2026-12-20"
       },
-      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-20' and not coalesce((payment_mode <> 'COD'), false) group by 1),\ndn as (select event_id, count(*) as n from main.fct_cod_collections where batch_date = DATE '2026-12-20' group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-20')          as downstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20' and (payment_mode <> 'COD'))                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.321+00:00",
-      "sha256": "fb99ce71321e0d366ed32b1b0e9fc9155aa9f117dac8fa68a78604dffc434455",
-      "summary": "main.int_shipment_events_valid -> main.fct_cod_collections on 2026-12-20: 5009 in, 0 out, filtered 5009, rejected 0, missing 0, duplicated 0, extra 0",
+      "query": "with eligible as (select event_id, count(*) n from main.stg_shipment_events where batch_date = DATE '2026-12-20' and nullif(trim(cast(event_id as varchar)), '') is not null and not coalesce((status = 'TEST'), false) group by 1), rejection_rows as (select event_id from main.rej_shipment_events where batch_date = DATE '2026-12-20'), rejected as (select event_id, count(*) n from rejection_rows where nullif(trim(cast(event_id as varchar)), '') is not null group by 1), up as (select eligible.event_id, eligible.n - least(eligible.n, coalesce(rejected.n, 0)) n from eligible left join rejected using(event_id) where eligible.n > coalesce(rejected.n, 0)),\ndn as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-20' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20')          as downstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-20' and event_id is null) as upstream_null_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-20' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20' and event_id is null) as downstream_null_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-20' and (status = 'TEST'))                                                                  as declared_filtered,\n  (select count(*) from main.rej_shipment_events where batch_date = DATE '2026-12-20')                                                                   as declared_rejected,\n  (select count(*) from rejection_rows where event_id is null)                                                        as rejection_null_ids,\n  (select count(*) from rejection_rows where event_id is not null and trim(cast(event_id as varchar)) = '')                                                       as rejection_blank_ids,\n  (select count(*) from rejected left join eligible using(event_id) where eligible.n is null)                                                       as rejection_rogue_ids,\n  (select count(*) from rejected join eligible using(event_id) where rejected.n > eligible.n)                                                        as rejection_over_ids,\n  (select count(*) from rejected join eligible using(event_id) where rejected.n < eligible.n)                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:35.073+00:00",
+      "sha256": "7f72806efea7e7a7a8a7a132dd818d0f732f0c3407c207faf729c6a44d2f4572",
+      "summary": "main.stg_shipment_events -> main.int_shipment_events_valid on 2026-12-20: 5029 in, 5009 out, filtered 13, rejected 7, missing 0, duplicated 0, partial 0, extra 0; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
       "result": {
-        "upstream_rows": 5009,
-        "downstream_rows": 0,
-        "declared_filtered": 5009,
-        "declared_rejected": 0,
+        "upstream_rows": 5029,
+        "downstream_rows": 5009,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
+        "declared_filtered": 13,
+        "declared_rejected": 7,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
         "missing": 0,
         "duplicated": 0,
         "excess_rows": 0,
         "partial": 0,
         "extra": 0,
         "sample_missing": [],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
         "violated": false,
-        "boundary": "main.int_shipment_events_valid -> main.fct_cod_collections"
+        "boundary": "main.stg_shipment_events -> main.int_shipment_events_valid"
       },
-      "prev": "f1fc8f3535d46d217bfe5d7ae73ffc2b4773018383d20b710201a534ece93075"
+      "prev": "b35c8a5eed05e74479a0e9859c5a9397d7884dcee0a5bcec8b77a20e40e01e90"
     },
     {
       "id": "ev-0007",
       "tool": "reconcile",
       "args": {
-        "boundary": "fct_shipment_events",
+        "boundary": "fct_cod_collections",
         "batch_date": "2026-12-20"
       },
-      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-20' group by 1),\ndn as (select event_id, count(*) as n from main.fct_shipment_events where batch_date = DATE '2026-12-20' group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-20')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.338+00:00",
-      "sha256": "e588d49b539e31119e845d443f07caa0a66b9a9f1410d70227a49ec9c132d9eb",
-      "summary": "main.int_shipment_events_valid -> main.fct_shipment_events on 2026-12-20: 5009 in, 5009 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 0",
+      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid as chronicle_upstream where batch_date = DATE '2026-12-20' and nullif(trim(cast(event_id as varchar)), '') is not null and not coalesce((payment_mode <> 'COD'), false) group by 1),\ndn as (select event_id, count(*) as n from main.fct_cod_collections where batch_date = DATE '2026-12-20' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-20')          as downstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20' and event_id is null) as upstream_null_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-20' and event_id is null) as downstream_null_ids,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-20' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20' and (payment_mode <> 'COD'))                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  0                                                        as rejection_null_ids,\n  0                                                       as rejection_blank_ids,\n  0                                                       as rejection_rogue_ids,\n  0                                                        as rejection_over_ids,\n  0                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:35.162+00:00",
+      "sha256": "5371e9cfb7648f1c2728bf261a4706c7b9a8ea1bc0451518f1b4c9d8d5e8a4d7",
+      "summary": "main.int_shipment_events_valid -> main.fct_cod_collections on 2026-12-20: 5009 in, 0 out, filtered 5009, rejected 0, missing 0, duplicated 0, partial 0, extra 0; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
       "result": {
         "upstream_rows": 5009,
-        "downstream_rows": 5009,
-        "declared_filtered": 0,
+        "downstream_rows": 0,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
+        "declared_filtered": 5009,
         "declared_rejected": 0,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
         "missing": 0,
         "duplicated": 0,
         "excess_rows": 0,
         "partial": 0,
         "extra": 0,
         "sample_missing": [],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
         "violated": false,
-        "boundary": "main.int_shipment_events_valid -> main.fct_shipment_events"
+        "boundary": "main.int_shipment_events_valid -> main.fct_cod_collections"
       },
-      "prev": "fb99ce71321e0d366ed32b1b0e9fc9155aa9f117dac8fa68a78604dffc434455"
+      "prev": "7f72806efea7e7a7a8a7a132dd818d0f732f0c3407c207faf729c6a44d2f4572"
     },
     {
       "id": "ev-0008",
       "tool": "reconcile",
       "args": {
-        "boundary": "ingest",
-        "batch_date": "2026-12-17"
+        "boundary": "fct_shipment_events",
+        "batch_date": "2026-12-20"
       },
-      "query": "with up as (select event_id, count(*) as n from landing.events where batch_date = DATE '2026-12-17' group by 1),\ndn as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-17' group by 1)\nselect\n  (select count(*) from landing.events where batch_date = DATE '2026-12-17')            as upstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-17')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.350+00:00",
-      "sha256": "89d9eeb0b0be458db08599085d76fa5f5a20c2ebf27cc42d57b6db1b4fbd7dd6",
-      "summary": "landing.events -> raw.ingested_events on 2026-12-17: 10000 in, 10000 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 0",
+      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid as chronicle_upstream where batch_date = DATE '2026-12-20' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1),\ndn as (select event_id, count(*) as n from main.fct_shipment_events where batch_date = DATE '2026-12-20' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20')            as upstream_rows,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-20')          as downstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20' and event_id is null) as upstream_null_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-20' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-20' and event_id is null) as downstream_null_ids,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-20' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  0                                                        as rejection_null_ids,\n  0                                                       as rejection_blank_ids,\n  0                                                       as rejection_rogue_ids,\n  0                                                        as rejection_over_ids,\n  0                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:35.287+00:00",
+      "sha256": "8d52e9a659e419a03f87e133efd2c8edc554283507ec7f154f6edec040ca9955",
+      "summary": "main.int_shipment_events_valid -> main.fct_shipment_events on 2026-12-20: 5009 in, 5009 out, filtered 0, rejected 0, missing 0, duplicated 0, partial 0, extra 0; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
       "result": {
-        "upstream_rows": 10000,
-        "downstream_rows": 10000,
+        "upstream_rows": 5009,
+        "downstream_rows": 5009,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
         "declared_filtered": 0,
         "declared_rejected": 0,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
         "missing": 0,
         "duplicated": 0,
         "excess_rows": 0,
         "partial": 0,
         "extra": 0,
         "sample_missing": [],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
         "violated": false,
-        "boundary": "landing.events -> raw.ingested_events"
+        "boundary": "main.int_shipment_events_valid -> main.fct_shipment_events"
       },
-      "prev": "e588d49b539e31119e845d443f07caa0a66b9a9f1410d70227a49ec9c132d9eb"
+      "prev": "5371e9cfb7648f1c2728bf261a4706c7b9a8ea1bc0451518f1b4c9d8d5e8a4d7"
     },
     {
       "id": "ev-0009",
       "tool": "reconcile",
       "args": {
+        "boundary": "ingest",
+        "batch_date": "2026-12-17"
+      },
+      "query": "with up as (select event_id, count(*) as n from landing.events as chronicle_upstream where batch_date = DATE '2026-12-17' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1),\ndn as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-17' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from landing.events where batch_date = DATE '2026-12-17')            as upstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-17')          as downstream_rows,\n  (select count(*) from landing.events where batch_date = DATE '2026-12-17' and event_id is null) as upstream_null_ids,\n  (select count(*) from landing.events where batch_date = DATE '2026-12-17' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-17' and event_id is null) as downstream_null_ids,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-17' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  0                                                        as rejection_null_ids,\n  0                                                       as rejection_blank_ids,\n  0                                                       as rejection_rogue_ids,\n  0                                                        as rejection_over_ids,\n  0                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:35.431+00:00",
+      "sha256": "7058f4032fb99a83f55e4835bf9a04b2129902972de2aad35b194bb65c5b2638",
+      "summary": "landing.events -> raw.ingested_events on 2026-12-17: 10000 in, 10000 out, filtered 0, rejected 0, missing 0, duplicated 0, partial 0, extra 0; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
+      "result": {
+        "upstream_rows": 10000,
+        "downstream_rows": 10000,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
+        "violated": false,
+        "boundary": "landing.events -> raw.ingested_events"
+      },
+      "prev": "8d52e9a659e419a03f87e133efd2c8edc554283507ec7f154f6edec040ca9955"
+    },
+    {
+      "id": "ev-0010",
+      "tool": "reconcile",
+      "args": {
         "boundary": "stg_shipment_events",
         "batch_date": "2026-12-17"
       },
-      "query": "with up as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-17' group by 1),\ndn as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-17' group by 1)\nselect\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-17')            as upstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-17')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.362+00:00",
-      "sha256": "e5fce70cb9632ae393db5b080671d692353b87967364165f8590d680b7f65fe5",
-      "summary": "raw.ingested_events -> main.stg_shipment_events on 2026-12-17: 10000 in, 4941 out, filtered 0, rejected 0, missing 5059, duplicated 0, extra 0",
+      "query": "with up as (select event_id, count(*) as n from raw.ingested_events as chronicle_upstream where batch_date = DATE '2026-12-17' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1),\ndn as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-17' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-17')            as upstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-17')          as downstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-17' and event_id is null) as upstream_null_ids,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-17' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-17' and event_id is null) as downstream_null_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-17' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  0                                                        as rejection_null_ids,\n  0                                                       as rejection_blank_ids,\n  0                                                       as rejection_rogue_ids,\n  0                                                        as rejection_over_ids,\n  0                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:36.018+00:00",
+      "sha256": "53d53d412daef645abcd294b487aa1a9366245ef1ece3ae7fd75a024a8cfb2a7",
+      "summary": "raw.ingested_events -> main.stg_shipment_events on 2026-12-17: 10000 in, 4941 out, filtered 0, rejected 0, missing 5059, duplicated 0, partial 0, extra 0; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
       "result": {
         "upstream_rows": 10000,
         "downstream_rows": 4941,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
         "declared_filtered": 0,
         "declared_rejected": 0,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
         "missing": 5059,
         "duplicated": 0,
         "excess_rows": 0,
@@ -577,135 +816,190 @@
           "EVT-20261217-000004",
           "EVT-20261217-000006"
         ],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
         "violated": true,
         "boundary": "raw.ingested_events -> main.stg_shipment_events"
       },
-      "prev": "89d9eeb0b0be458db08599085d76fa5f5a20c2ebf27cc42d57b6db1b4fbd7dd6"
-    },
-    {
-      "id": "ev-0010",
-      "tool": "reconcile",
-      "args": {
-        "boundary": "int_shipment_events_valid",
-        "batch_date": "2026-12-17"
-      },
-      "query": "with up as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-17' and not coalesce((status = 'TEST'), false) and event_id not in (select event_id from main.rej_shipment_events where batch_date = DATE '2026-12-17') group by 1),\ndn as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-17' group by 1)\nselect\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-17')            as upstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17')          as downstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-17' and (status = 'TEST'))                                                                  as declared_filtered,\n  (select count(*) from main.rej_shipment_events where batch_date = DATE '2026-12-17')                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.401+00:00",
-      "sha256": "d4c6873b0b5d91f2964b84e16de9d0bd86231ed073fdbf66d2e36b29870c71db",
-      "summary": "main.stg_shipment_events -> main.int_shipment_events_valid on 2026-12-17: 4941 in, 4918 out, filtered 14, rejected 9, missing 0, duplicated 0, extra 0",
-      "result": {
-        "upstream_rows": 4941,
-        "downstream_rows": 4918,
-        "declared_filtered": 14,
-        "declared_rejected": 9,
-        "missing": 0,
-        "duplicated": 0,
-        "excess_rows": 0,
-        "partial": 0,
-        "extra": 0,
-        "sample_missing": [],
-        "violated": false,
-        "boundary": "main.stg_shipment_events -> main.int_shipment_events_valid"
-      },
-      "prev": "e5fce70cb9632ae393db5b080671d692353b87967364165f8590d680b7f65fe5"
+      "prev": "7058f4032fb99a83f55e4835bf9a04b2129902972de2aad35b194bb65c5b2638"
     },
     {
       "id": "ev-0011",
       "tool": "reconcile",
       "args": {
-        "boundary": "fct_cod_collections",
+        "boundary": "int_shipment_events_valid",
         "batch_date": "2026-12-17"
       },
-      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-17' and not coalesce((payment_mode <> 'COD'), false) group by 1),\ndn as (select event_id, count(*) as n from main.fct_cod_collections where batch_date = DATE '2026-12-17' group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17')            as upstream_rows,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-17')          as downstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17' and (payment_mode <> 'COD'))                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.416+00:00",
-      "sha256": "484b369be6965380aca3a6ea48e93b90854deea30460f8d71537e4d7c6878425",
-      "summary": "main.int_shipment_events_valid -> main.fct_cod_collections on 2026-12-17: 4918 in, 5042 out, filtered 4918, rejected 0, missing 0, duplicated 0, extra 5042",
+      "query": "with eligible as (select event_id, count(*) n from main.stg_shipment_events where batch_date = DATE '2026-12-17' and nullif(trim(cast(event_id as varchar)), '') is not null and not coalesce((status = 'TEST'), false) group by 1), rejection_rows as (select event_id from main.rej_shipment_events where batch_date = DATE '2026-12-17'), rejected as (select event_id, count(*) n from rejection_rows where nullif(trim(cast(event_id as varchar)), '') is not null group by 1), up as (select eligible.event_id, eligible.n - least(eligible.n, coalesce(rejected.n, 0)) n from eligible left join rejected using(event_id) where eligible.n > coalesce(rejected.n, 0)),\ndn as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-17' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-17')            as upstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17')          as downstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-17' and event_id is null) as upstream_null_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-17' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17' and event_id is null) as downstream_null_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-17' and (status = 'TEST'))                                                                  as declared_filtered,\n  (select count(*) from main.rej_shipment_events where batch_date = DATE '2026-12-17')                                                                   as declared_rejected,\n  (select count(*) from rejection_rows where event_id is null)                                                        as rejection_null_ids,\n  (select count(*) from rejection_rows where event_id is not null and trim(cast(event_id as varchar)) = '')                                                       as rejection_blank_ids,\n  (select count(*) from rejected left join eligible using(event_id) where eligible.n is null)                                                       as rejection_rogue_ids,\n  (select count(*) from rejected join eligible using(event_id) where rejected.n > eligible.n)                                                        as rejection_over_ids,\n  (select count(*) from rejected join eligible using(event_id) where rejected.n < eligible.n)                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:36.164+00:00",
+      "sha256": "72e8258fe3121e650c98155eb393b1887efc26189a449cf78fbbf5ddc9e7d1e2",
+      "summary": "main.stg_shipment_events -> main.int_shipment_events_valid on 2026-12-17: 4941 in, 4918 out, filtered 14, rejected 9, missing 0, duplicated 0, partial 0, extra 0; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
       "result": {
-        "upstream_rows": 4918,
-        "downstream_rows": 5042,
-        "declared_filtered": 4918,
-        "declared_rejected": 0,
-        "missing": 0,
-        "duplicated": 0,
-        "excess_rows": 0,
-        "partial": 0,
-        "extra": 5042,
-        "sample_missing": [],
-        "violated": true,
-        "boundary": "main.int_shipment_events_valid -> main.fct_cod_collections"
-      },
-      "prev": "d4c6873b0b5d91f2964b84e16de9d0bd86231ed073fdbf66d2e36b29870c71db"
-    },
-    {
-      "id": "ev-0012",
-      "tool": "reconcile",
-      "args": {
-        "boundary": "fct_shipment_events",
-        "batch_date": "2026-12-17"
-      },
-      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-17' group by 1),\ndn as (select event_id, count(*) as n from main.fct_shipment_events where batch_date = DATE '2026-12-17' group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17')            as upstream_rows,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-17')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.431+00:00",
-      "sha256": "1ff6458e7a9cbb53f14136db72a9760f52bcf0787404a4a31a3c222c7e55ca3e",
-      "summary": "main.int_shipment_events_valid -> main.fct_shipment_events on 2026-12-17: 4918 in, 9960 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 5042",
-      "result": {
-        "upstream_rows": 4918,
-        "downstream_rows": 9960,
-        "declared_filtered": 0,
-        "declared_rejected": 0,
-        "missing": 0,
-        "duplicated": 0,
-        "excess_rows": 0,
-        "partial": 0,
-        "extra": 5042,
-        "sample_missing": [],
-        "violated": true,
-        "boundary": "main.int_shipment_events_valid -> main.fct_shipment_events"
-      },
-      "prev": "484b369be6965380aca3a6ea48e93b90854deea30460f8d71537e4d7c6878425"
-    },
-    {
-      "id": "ev-0013",
-      "tool": "reconcile",
-      "args": {
-        "boundary": "ingest",
-        "batch_date": "2026-12-18"
-      },
-      "query": "with up as (select event_id, count(*) as n from landing.events where batch_date = DATE '2026-12-18' group by 1),\ndn as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-18' group by 1)\nselect\n  (select count(*) from landing.events where batch_date = DATE '2026-12-18')            as upstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-18')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.444+00:00",
-      "sha256": "452a332a0a5717ba5e03d8366145a199ec727c140b479da4b67e567aeec597bd",
-      "summary": "landing.events -> raw.ingested_events on 2026-12-18: 10000 in, 10000 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 0",
-      "result": {
-        "upstream_rows": 10000,
-        "downstream_rows": 10000,
-        "declared_filtered": 0,
-        "declared_rejected": 0,
+        "upstream_rows": 4941,
+        "downstream_rows": 4918,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
+        "declared_filtered": 14,
+        "declared_rejected": 9,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
         "missing": 0,
         "duplicated": 0,
         "excess_rows": 0,
         "partial": 0,
         "extra": 0,
         "sample_missing": [],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
         "violated": false,
-        "boundary": "landing.events -> raw.ingested_events"
+        "boundary": "main.stg_shipment_events -> main.int_shipment_events_valid"
       },
-      "prev": "1ff6458e7a9cbb53f14136db72a9760f52bcf0787404a4a31a3c222c7e55ca3e"
+      "prev": "53d53d412daef645abcd294b487aa1a9366245ef1ece3ae7fd75a024a8cfb2a7"
+    },
+    {
+      "id": "ev-0012",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "fct_cod_collections",
+        "batch_date": "2026-12-17"
+      },
+      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid as chronicle_upstream where batch_date = DATE '2026-12-17' and nullif(trim(cast(event_id as varchar)), '') is not null and not coalesce((payment_mode <> 'COD'), false) group by 1),\ndn as (select event_id, count(*) as n from main.fct_cod_collections where batch_date = DATE '2026-12-17' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17')            as upstream_rows,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-17')          as downstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17' and event_id is null) as upstream_null_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-17' and event_id is null) as downstream_null_ids,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-17' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17' and (payment_mode <> 'COD'))                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  0                                                        as rejection_null_ids,\n  0                                                       as rejection_blank_ids,\n  0                                                       as rejection_rogue_ids,\n  0                                                        as rejection_over_ids,\n  0                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:36.242+00:00",
+      "sha256": "53ab74fd6cb476b1e6b85b31d9c883c96e509abfa3e24b2303a05f62371738ce",
+      "summary": "main.int_shipment_events_valid -> main.fct_cod_collections on 2026-12-17: 4918 in, 5042 out, filtered 4918, rejected 0, missing 0, duplicated 0, partial 0, extra 5042; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
+      "result": {
+        "upstream_rows": 4918,
+        "downstream_rows": 5042,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
+        "declared_filtered": 4918,
+        "declared_rejected": 0,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 5042,
+        "sample_missing": [],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
+        "violated": true,
+        "boundary": "main.int_shipment_events_valid -> main.fct_cod_collections"
+      },
+      "prev": "72e8258fe3121e650c98155eb393b1887efc26189a449cf78fbbf5ddc9e7d1e2"
+    },
+    {
+      "id": "ev-0013",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "fct_shipment_events",
+        "batch_date": "2026-12-17"
+      },
+      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid as chronicle_upstream where batch_date = DATE '2026-12-17' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1),\ndn as (select event_id, count(*) as n from main.fct_shipment_events where batch_date = DATE '2026-12-17' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17')            as upstream_rows,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-17')          as downstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17' and event_id is null) as upstream_null_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-17' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-17' and event_id is null) as downstream_null_ids,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-17' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  0                                                        as rejection_null_ids,\n  0                                                       as rejection_blank_ids,\n  0                                                       as rejection_rogue_ids,\n  0                                                        as rejection_over_ids,\n  0                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:36.385+00:00",
+      "sha256": "c0a5f3df15fe0057827033f68c7e52a9fa0813c77a73d463736f49aa3c0e2b14",
+      "summary": "main.int_shipment_events_valid -> main.fct_shipment_events on 2026-12-17: 4918 in, 9960 out, filtered 0, rejected 0, missing 0, duplicated 0, partial 0, extra 5042; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
+      "result": {
+        "upstream_rows": 4918,
+        "downstream_rows": 9960,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 5042,
+        "sample_missing": [],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
+        "violated": true,
+        "boundary": "main.int_shipment_events_valid -> main.fct_shipment_events"
+      },
+      "prev": "53ab74fd6cb476b1e6b85b31d9c883c96e509abfa3e24b2303a05f62371738ce"
     },
     {
       "id": "ev-0014",
       "tool": "reconcile",
       "args": {
+        "boundary": "ingest",
+        "batch_date": "2026-12-18"
+      },
+      "query": "with up as (select event_id, count(*) as n from landing.events as chronicle_upstream where batch_date = DATE '2026-12-18' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1),\ndn as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-18' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from landing.events where batch_date = DATE '2026-12-18')            as upstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-18')          as downstream_rows,\n  (select count(*) from landing.events where batch_date = DATE '2026-12-18' and event_id is null) as upstream_null_ids,\n  (select count(*) from landing.events where batch_date = DATE '2026-12-18' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-18' and event_id is null) as downstream_null_ids,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-18' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  0                                                        as rejection_null_ids,\n  0                                                       as rejection_blank_ids,\n  0                                                       as rejection_rogue_ids,\n  0                                                        as rejection_over_ids,\n  0                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:36.594+00:00",
+      "sha256": "99b2f2ff3fd2ec0952a9b89e2b9db56a953d9b0708584ef0df5625c6c36b853b",
+      "summary": "landing.events -> raw.ingested_events on 2026-12-18: 10000 in, 10000 out, filtered 0, rejected 0, missing 0, duplicated 0, partial 0, extra 0; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
+      "result": {
+        "upstream_rows": 10000,
+        "downstream_rows": 10000,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
+        "violated": false,
+        "boundary": "landing.events -> raw.ingested_events"
+      },
+      "prev": "c0a5f3df15fe0057827033f68c7e52a9fa0813c77a73d463736f49aa3c0e2b14"
+    },
+    {
+      "id": "ev-0015",
+      "tool": "reconcile",
+      "args": {
         "boundary": "stg_shipment_events",
         "batch_date": "2026-12-18"
       },
-      "query": "with up as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-18' group by 1),\ndn as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-18' group by 1)\nselect\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-18')            as upstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-18')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.456+00:00",
-      "sha256": "29948125293d19e0b14c7802647c4a8ee436a416868f8737975775f7809261e9",
-      "summary": "raw.ingested_events -> main.stg_shipment_events on 2026-12-18: 10000 in, 5006 out, filtered 0, rejected 0, missing 4994, duplicated 0, extra 0",
+      "query": "with up as (select event_id, count(*) as n from raw.ingested_events as chronicle_upstream where batch_date = DATE '2026-12-18' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1),\ndn as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-18' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-18')            as upstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-18')          as downstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-18' and event_id is null) as upstream_null_ids,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-18' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-18' and event_id is null) as downstream_null_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-18' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  0                                                        as rejection_null_ids,\n  0                                                       as rejection_blank_ids,\n  0                                                       as rejection_rogue_ids,\n  0                                                        as rejection_over_ids,\n  0                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:36.832+00:00",
+      "sha256": "72f2a92b268c0662c8d74463cec372c9f20c999eb46a0222db55803313d90879",
+      "summary": "raw.ingested_events -> main.stg_shipment_events on 2026-12-18: 10000 in, 5006 out, filtered 0, rejected 0, missing 4994, duplicated 0, partial 0, extra 0; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
       "result": {
         "upstream_rows": 10000,
         "downstream_rows": 5006,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
         "declared_filtered": 0,
         "declared_rejected": 0,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
         "missing": 4994,
         "duplicated": 0,
         "excess_rows": 0,
@@ -718,135 +1012,190 @@
           "EVT-20261218-000005",
           "EVT-20261218-000006"
         ],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
         "violated": true,
         "boundary": "raw.ingested_events -> main.stg_shipment_events"
       },
-      "prev": "452a332a0a5717ba5e03d8366145a199ec727c140b479da4b67e567aeec597bd"
-    },
-    {
-      "id": "ev-0015",
-      "tool": "reconcile",
-      "args": {
-        "boundary": "int_shipment_events_valid",
-        "batch_date": "2026-12-18"
-      },
-      "query": "with up as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-18' and not coalesce((status = 'TEST'), false) and event_id not in (select event_id from main.rej_shipment_events where batch_date = DATE '2026-12-18') group by 1),\ndn as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-18' group by 1)\nselect\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-18')            as upstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18')          as downstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-18' and (status = 'TEST'))                                                                  as declared_filtered,\n  (select count(*) from main.rej_shipment_events where batch_date = DATE '2026-12-18')                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.491+00:00",
-      "sha256": "d4cb465a60f9684194255961b527e9e0c976ecf5859a96728ff5d4cb2fb4a160",
-      "summary": "main.stg_shipment_events -> main.int_shipment_events_valid on 2026-12-18: 5006 in, 4982 out, filtered 16, rejected 8, missing 0, duplicated 0, extra 0",
-      "result": {
-        "upstream_rows": 5006,
-        "downstream_rows": 4982,
-        "declared_filtered": 16,
-        "declared_rejected": 8,
-        "missing": 0,
-        "duplicated": 0,
-        "excess_rows": 0,
-        "partial": 0,
-        "extra": 0,
-        "sample_missing": [],
-        "violated": false,
-        "boundary": "main.stg_shipment_events -> main.int_shipment_events_valid"
-      },
-      "prev": "29948125293d19e0b14c7802647c4a8ee436a416868f8737975775f7809261e9"
+      "prev": "99b2f2ff3fd2ec0952a9b89e2b9db56a953d9b0708584ef0df5625c6c36b853b"
     },
     {
       "id": "ev-0016",
       "tool": "reconcile",
       "args": {
-        "boundary": "fct_cod_collections",
+        "boundary": "int_shipment_events_valid",
         "batch_date": "2026-12-18"
       },
-      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-18' and not coalesce((payment_mode <> 'COD'), false) group by 1),\ndn as (select event_id, count(*) as n from main.fct_cod_collections where batch_date = DATE '2026-12-18' group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18')            as upstream_rows,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-18')          as downstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18' and (payment_mode <> 'COD'))                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.506+00:00",
-      "sha256": "f94eb8a64eaa643b0327b0dac23949a6022bdac349c31469815d375723db00dc",
-      "summary": "main.int_shipment_events_valid -> main.fct_cod_collections on 2026-12-18: 4982 in, 4978 out, filtered 4982, rejected 0, missing 0, duplicated 0, extra 4978",
+      "query": "with eligible as (select event_id, count(*) n from main.stg_shipment_events where batch_date = DATE '2026-12-18' and nullif(trim(cast(event_id as varchar)), '') is not null and not coalesce((status = 'TEST'), false) group by 1), rejection_rows as (select event_id from main.rej_shipment_events where batch_date = DATE '2026-12-18'), rejected as (select event_id, count(*) n from rejection_rows where nullif(trim(cast(event_id as varchar)), '') is not null group by 1), up as (select eligible.event_id, eligible.n - least(eligible.n, coalesce(rejected.n, 0)) n from eligible left join rejected using(event_id) where eligible.n > coalesce(rejected.n, 0)),\ndn as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-18' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-18')            as upstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18')          as downstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-18' and event_id is null) as upstream_null_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-18' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18' and event_id is null) as downstream_null_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-18' and (status = 'TEST'))                                                                  as declared_filtered,\n  (select count(*) from main.rej_shipment_events where batch_date = DATE '2026-12-18')                                                                   as declared_rejected,\n  (select count(*) from rejection_rows where event_id is null)                                                        as rejection_null_ids,\n  (select count(*) from rejection_rows where event_id is not null and trim(cast(event_id as varchar)) = '')                                                       as rejection_blank_ids,\n  (select count(*) from rejected left join eligible using(event_id) where eligible.n is null)                                                       as rejection_rogue_ids,\n  (select count(*) from rejected join eligible using(event_id) where rejected.n > eligible.n)                                                        as rejection_over_ids,\n  (select count(*) from rejected join eligible using(event_id) where rejected.n < eligible.n)                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:37.024+00:00",
+      "sha256": "7c28756565a395b4723d705efac8848b0f2d9b2bd90832b623853b1e45653214",
+      "summary": "main.stg_shipment_events -> main.int_shipment_events_valid on 2026-12-18: 5006 in, 4982 out, filtered 16, rejected 8, missing 0, duplicated 0, partial 0, extra 0; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
       "result": {
-        "upstream_rows": 4982,
-        "downstream_rows": 4978,
-        "declared_filtered": 4982,
-        "declared_rejected": 0,
-        "missing": 0,
-        "duplicated": 0,
-        "excess_rows": 0,
-        "partial": 0,
-        "extra": 4978,
-        "sample_missing": [],
-        "violated": true,
-        "boundary": "main.int_shipment_events_valid -> main.fct_cod_collections"
-      },
-      "prev": "d4cb465a60f9684194255961b527e9e0c976ecf5859a96728ff5d4cb2fb4a160"
-    },
-    {
-      "id": "ev-0017",
-      "tool": "reconcile",
-      "args": {
-        "boundary": "fct_shipment_events",
-        "batch_date": "2026-12-18"
-      },
-      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-18' group by 1),\ndn as (select event_id, count(*) as n from main.fct_shipment_events where batch_date = DATE '2026-12-18' group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18')            as upstream_rows,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-18')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.521+00:00",
-      "sha256": "97bd34e6abe46ffb6ea9e368c6bf50552c53da0b40ac76e73a7dba2321b53796",
-      "summary": "main.int_shipment_events_valid -> main.fct_shipment_events on 2026-12-18: 4982 in, 9960 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 4978",
-      "result": {
-        "upstream_rows": 4982,
-        "downstream_rows": 9960,
-        "declared_filtered": 0,
-        "declared_rejected": 0,
-        "missing": 0,
-        "duplicated": 0,
-        "excess_rows": 0,
-        "partial": 0,
-        "extra": 4978,
-        "sample_missing": [],
-        "violated": true,
-        "boundary": "main.int_shipment_events_valid -> main.fct_shipment_events"
-      },
-      "prev": "f94eb8a64eaa643b0327b0dac23949a6022bdac349c31469815d375723db00dc"
-    },
-    {
-      "id": "ev-0018",
-      "tool": "reconcile",
-      "args": {
-        "boundary": "ingest",
-        "batch_date": "2026-12-19"
-      },
-      "query": "with up as (select event_id, count(*) as n from landing.events where batch_date = DATE '2026-12-19' group by 1),\ndn as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-19' group by 1)\nselect\n  (select count(*) from landing.events where batch_date = DATE '2026-12-19')            as upstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-19')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.532+00:00",
-      "sha256": "dcf5f041902efd1de361dede7bec2be1f5936da380a40b5f0bbc60566a507b3b",
-      "summary": "landing.events -> raw.ingested_events on 2026-12-19: 10000 in, 10000 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 0",
-      "result": {
-        "upstream_rows": 10000,
-        "downstream_rows": 10000,
-        "declared_filtered": 0,
-        "declared_rejected": 0,
+        "upstream_rows": 5006,
+        "downstream_rows": 4982,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
+        "declared_filtered": 16,
+        "declared_rejected": 8,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
         "missing": 0,
         "duplicated": 0,
         "excess_rows": 0,
         "partial": 0,
         "extra": 0,
         "sample_missing": [],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
         "violated": false,
-        "boundary": "landing.events -> raw.ingested_events"
+        "boundary": "main.stg_shipment_events -> main.int_shipment_events_valid"
       },
-      "prev": "97bd34e6abe46ffb6ea9e368c6bf50552c53da0b40ac76e73a7dba2321b53796"
+      "prev": "72f2a92b268c0662c8d74463cec372c9f20c999eb46a0222db55803313d90879"
+    },
+    {
+      "id": "ev-0017",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "fct_cod_collections",
+        "batch_date": "2026-12-18"
+      },
+      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid as chronicle_upstream where batch_date = DATE '2026-12-18' and nullif(trim(cast(event_id as varchar)), '') is not null and not coalesce((payment_mode <> 'COD'), false) group by 1),\ndn as (select event_id, count(*) as n from main.fct_cod_collections where batch_date = DATE '2026-12-18' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18')            as upstream_rows,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-18')          as downstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18' and event_id is null) as upstream_null_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-18' and event_id is null) as downstream_null_ids,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-18' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18' and (payment_mode <> 'COD'))                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  0                                                        as rejection_null_ids,\n  0                                                       as rejection_blank_ids,\n  0                                                       as rejection_rogue_ids,\n  0                                                        as rejection_over_ids,\n  0                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:37.121+00:00",
+      "sha256": "d8f92c7e1c0a3f1c634fa7be8fcdf3628434e107edeed8848a3959ced225e38a",
+      "summary": "main.int_shipment_events_valid -> main.fct_cod_collections on 2026-12-18: 4982 in, 4978 out, filtered 4982, rejected 0, missing 0, duplicated 0, partial 0, extra 4978; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
+      "result": {
+        "upstream_rows": 4982,
+        "downstream_rows": 4978,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
+        "declared_filtered": 4982,
+        "declared_rejected": 0,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 4978,
+        "sample_missing": [],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
+        "violated": true,
+        "boundary": "main.int_shipment_events_valid -> main.fct_cod_collections"
+      },
+      "prev": "7c28756565a395b4723d705efac8848b0f2d9b2bd90832b623853b1e45653214"
+    },
+    {
+      "id": "ev-0018",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "fct_shipment_events",
+        "batch_date": "2026-12-18"
+      },
+      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid as chronicle_upstream where batch_date = DATE '2026-12-18' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1),\ndn as (select event_id, count(*) as n from main.fct_shipment_events where batch_date = DATE '2026-12-18' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18')            as upstream_rows,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-18')          as downstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18' and event_id is null) as upstream_null_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-18' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-18' and event_id is null) as downstream_null_ids,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-18' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  0                                                        as rejection_null_ids,\n  0                                                       as rejection_blank_ids,\n  0                                                       as rejection_rogue_ids,\n  0                                                        as rejection_over_ids,\n  0                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:37.304+00:00",
+      "sha256": "de1c9b72091942925ea8ce57effc566286fc9a4103aeeb0a149d4f2b6f4abb25",
+      "summary": "main.int_shipment_events_valid -> main.fct_shipment_events on 2026-12-18: 4982 in, 9960 out, filtered 0, rejected 0, missing 0, duplicated 0, partial 0, extra 4978; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
+      "result": {
+        "upstream_rows": 4982,
+        "downstream_rows": 9960,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 4978,
+        "sample_missing": [],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
+        "violated": true,
+        "boundary": "main.int_shipment_events_valid -> main.fct_shipment_events"
+      },
+      "prev": "d8f92c7e1c0a3f1c634fa7be8fcdf3628434e107edeed8848a3959ced225e38a"
     },
     {
       "id": "ev-0019",
       "tool": "reconcile",
       "args": {
+        "boundary": "ingest",
+        "batch_date": "2026-12-19"
+      },
+      "query": "with up as (select event_id, count(*) as n from landing.events as chronicle_upstream where batch_date = DATE '2026-12-19' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1),\ndn as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-19' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from landing.events where batch_date = DATE '2026-12-19')            as upstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-19')          as downstream_rows,\n  (select count(*) from landing.events where batch_date = DATE '2026-12-19' and event_id is null) as upstream_null_ids,\n  (select count(*) from landing.events where batch_date = DATE '2026-12-19' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-19' and event_id is null) as downstream_null_ids,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-19' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  0                                                        as rejection_null_ids,\n  0                                                       as rejection_blank_ids,\n  0                                                       as rejection_rogue_ids,\n  0                                                        as rejection_over_ids,\n  0                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:37.533+00:00",
+      "sha256": "b680d84b44899528baf14f4082fa2f03854b3893b3b7431719f917207e233584",
+      "summary": "landing.events -> raw.ingested_events on 2026-12-19: 10000 in, 10000 out, filtered 0, rejected 0, missing 0, duplicated 0, partial 0, extra 0; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
+      "result": {
+        "upstream_rows": 10000,
+        "downstream_rows": 10000,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 0,
+        "sample_missing": [],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
+        "violated": false,
+        "boundary": "landing.events -> raw.ingested_events"
+      },
+      "prev": "de1c9b72091942925ea8ce57effc566286fc9a4103aeeb0a149d4f2b6f4abb25"
+    },
+    {
+      "id": "ev-0020",
+      "tool": "reconcile",
+      "args": {
         "boundary": "stg_shipment_events",
         "batch_date": "2026-12-19"
       },
-      "query": "with up as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-19' group by 1),\ndn as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-19' group by 1)\nselect\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-19')            as upstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-19')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.544+00:00",
-      "sha256": "2723491a084664b2937ca871a77468951ce1d443cf5c9ba447f5eb71ee661b8a",
-      "summary": "raw.ingested_events -> main.stg_shipment_events on 2026-12-19: 10000 in, 4937 out, filtered 0, rejected 0, missing 5063, duplicated 0, extra 0",
+      "query": "with up as (select event_id, count(*) as n from raw.ingested_events as chronicle_upstream where batch_date = DATE '2026-12-19' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1),\ndn as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-19' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-19')            as upstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-19')          as downstream_rows,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-19' and event_id is null) as upstream_null_ids,\n  (select count(*) from raw.ingested_events where batch_date = DATE '2026-12-19' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-19' and event_id is null) as downstream_null_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-19' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  0                                                        as rejection_null_ids,\n  0                                                       as rejection_blank_ids,\n  0                                                       as rejection_rogue_ids,\n  0                                                        as rejection_over_ids,\n  0                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:37.766+00:00",
+      "sha256": "64e61540d1eaf186299f47f5dc8b0c6151c181b751f285a2883269538b10f251",
+      "summary": "raw.ingested_events -> main.stg_shipment_events on 2026-12-19: 10000 in, 4937 out, filtered 0, rejected 0, missing 5063, duplicated 0, partial 0, extra 0; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
       "result": {
         "upstream_rows": 10000,
         "downstream_rows": 4937,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
         "declared_filtered": 0,
         "declared_rejected": 0,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
         "missing": 5063,
         "duplicated": 0,
         "excess_rows": 0,
@@ -859,101 +1208,136 @@
           "EVT-20261219-000005",
           "EVT-20261219-000006"
         ],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
         "violated": true,
         "boundary": "raw.ingested_events -> main.stg_shipment_events"
       },
-      "prev": "dcf5f041902efd1de361dede7bec2be1f5936da380a40b5f0bbc60566a507b3b"
+      "prev": "b680d84b44899528baf14f4082fa2f03854b3893b3b7431719f917207e233584"
     },
     {
-      "id": "ev-0020",
+      "id": "ev-0021",
       "tool": "reconcile",
       "args": {
         "boundary": "int_shipment_events_valid",
         "batch_date": "2026-12-19"
       },
-      "query": "with up as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-19' and not coalesce((status = 'TEST'), false) and event_id not in (select event_id from main.rej_shipment_events where batch_date = DATE '2026-12-19') group by 1),\ndn as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-19' group by 1)\nselect\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-19')            as upstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19')          as downstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-19' and (status = 'TEST'))                                                                  as declared_filtered,\n  (select count(*) from main.rej_shipment_events where batch_date = DATE '2026-12-19')                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.577+00:00",
-      "sha256": "5b5d42a65a740edbd17278fc6dc82f8413cf54722e7183a99bf95bb7bbbb3257",
-      "summary": "main.stg_shipment_events -> main.int_shipment_events_valid on 2026-12-19: 4937 in, 4914 out, filtered 14, rejected 9, missing 0, duplicated 0, extra 0",
+      "query": "with eligible as (select event_id, count(*) n from main.stg_shipment_events where batch_date = DATE '2026-12-19' and nullif(trim(cast(event_id as varchar)), '') is not null and not coalesce((status = 'TEST'), false) group by 1), rejection_rows as (select event_id from main.rej_shipment_events where batch_date = DATE '2026-12-19'), rejected as (select event_id, count(*) n from rejection_rows where nullif(trim(cast(event_id as varchar)), '') is not null group by 1), up as (select eligible.event_id, eligible.n - least(eligible.n, coalesce(rejected.n, 0)) n from eligible left join rejected using(event_id) where eligible.n > coalesce(rejected.n, 0)),\ndn as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-19' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-19')            as upstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19')          as downstream_rows,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-19' and event_id is null) as upstream_null_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-19' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19' and event_id is null) as downstream_null_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  (select count(*) from main.stg_shipment_events where batch_date = DATE '2026-12-19' and (status = 'TEST'))                                                                  as declared_filtered,\n  (select count(*) from main.rej_shipment_events where batch_date = DATE '2026-12-19')                                                                   as declared_rejected,\n  (select count(*) from rejection_rows where event_id is null)                                                        as rejection_null_ids,\n  (select count(*) from rejection_rows where event_id is not null and trim(cast(event_id as varchar)) = '')                                                       as rejection_blank_ids,\n  (select count(*) from rejected left join eligible using(event_id) where eligible.n is null)                                                       as rejection_rogue_ids,\n  (select count(*) from rejected join eligible using(event_id) where rejected.n > eligible.n)                                                        as rejection_over_ids,\n  (select count(*) from rejected join eligible using(event_id) where rejected.n < eligible.n)                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:38.284+00:00",
+      "sha256": "7e149bbdd0080e18d469c2da02fe18d0547e3ee0867eaa5002c029d8ac98f713",
+      "summary": "main.stg_shipment_events -> main.int_shipment_events_valid on 2026-12-19: 4937 in, 4914 out, filtered 14, rejected 9, missing 0, duplicated 0, partial 0, extra 0; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
       "result": {
         "upstream_rows": 4937,
         "downstream_rows": 4914,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
         "declared_filtered": 14,
         "declared_rejected": 9,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
         "missing": 0,
         "duplicated": 0,
         "excess_rows": 0,
         "partial": 0,
         "extra": 0,
         "sample_missing": [],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
         "violated": false,
         "boundary": "main.stg_shipment_events -> main.int_shipment_events_valid"
       },
-      "prev": "2723491a084664b2937ca871a77468951ce1d443cf5c9ba447f5eb71ee661b8a"
-    },
-    {
-      "id": "ev-0021",
-      "tool": "reconcile",
-      "args": {
-        "boundary": "fct_cod_collections",
-        "batch_date": "2026-12-19"
-      },
-      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-19' and not coalesce((payment_mode <> 'COD'), false) group by 1),\ndn as (select event_id, count(*) as n from main.fct_cod_collections where batch_date = DATE '2026-12-19' group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19')            as upstream_rows,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-19')          as downstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19' and (payment_mode <> 'COD'))                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.592+00:00",
-      "sha256": "9e5e188aeb43df03f1a1f76c76efebeb47ce09ac5dac0e13be04966505c7f8e0",
-      "summary": "main.int_shipment_events_valid -> main.fct_cod_collections on 2026-12-19: 4914 in, 5046 out, filtered 4914, rejected 0, missing 0, duplicated 0, extra 5046",
-      "result": {
-        "upstream_rows": 4914,
-        "downstream_rows": 5046,
-        "declared_filtered": 4914,
-        "declared_rejected": 0,
-        "missing": 0,
-        "duplicated": 0,
-        "excess_rows": 0,
-        "partial": 0,
-        "extra": 5046,
-        "sample_missing": [],
-        "violated": true,
-        "boundary": "main.int_shipment_events_valid -> main.fct_cod_collections"
-      },
-      "prev": "5b5d42a65a740edbd17278fc6dc82f8413cf54722e7183a99bf95bb7bbbb3257"
+      "prev": "64e61540d1eaf186299f47f5dc8b0c6151c181b751f285a2883269538b10f251"
     },
     {
       "id": "ev-0022",
       "tool": "reconcile",
       "args": {
-        "boundary": "fct_shipment_events",
+        "boundary": "fct_cod_collections",
         "batch_date": "2026-12-19"
       },
-      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid where batch_date = DATE '2026-12-19' group by 1),\ndn as (select event_id, count(*) as n from main.fct_shipment_events where batch_date = DATE '2026-12-19' group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19')            as upstream_rows,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-19')          as downstream_rows,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
-      "ts": "2026-12-23T10:07:37.607+00:00",
-      "sha256": "e9f28147f5f549a1f12ca5e41f5199f5f9d2d712f14d084959c474d164e53bd4",
-      "summary": "main.int_shipment_events_valid -> main.fct_shipment_events on 2026-12-19: 4914 in, 9960 out, filtered 0, rejected 0, missing 0, duplicated 0, extra 5046",
+      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid as chronicle_upstream where batch_date = DATE '2026-12-19' and nullif(trim(cast(event_id as varchar)), '') is not null and not coalesce((payment_mode <> 'COD'), false) group by 1),\ndn as (select event_id, count(*) as n from main.fct_cod_collections where batch_date = DATE '2026-12-19' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19')            as upstream_rows,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-19')          as downstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19' and event_id is null) as upstream_null_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-19' and event_id is null) as downstream_null_ids,\n  (select count(*) from main.fct_cod_collections where batch_date = DATE '2026-12-19' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19' and (payment_mode <> 'COD'))                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  0                                                        as rejection_null_ids,\n  0                                                       as rejection_blank_ids,\n  0                                                       as rejection_rogue_ids,\n  0                                                        as rejection_over_ids,\n  0                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:38.363+00:00",
+      "sha256": "e142b744e8a4b2584b68d943125c9b7339124202f9c67caf819e253111dfe21b",
+      "summary": "main.int_shipment_events_valid -> main.fct_cod_collections on 2026-12-19: 4914 in, 5046 out, filtered 4914, rejected 0, missing 0, duplicated 0, partial 0, extra 5046; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
       "result": {
         "upstream_rows": 4914,
-        "downstream_rows": 9960,
-        "declared_filtered": 0,
+        "downstream_rows": 5046,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
+        "declared_filtered": 4914,
         "declared_rejected": 0,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
         "missing": 0,
         "duplicated": 0,
         "excess_rows": 0,
         "partial": 0,
         "extra": 5046,
         "sample_missing": [],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
         "violated": true,
-        "boundary": "main.int_shipment_events_valid -> main.fct_shipment_events"
+        "boundary": "main.int_shipment_events_valid -> main.fct_cod_collections"
       },
-      "prev": "9e5e188aeb43df03f1a1f76c76efebeb47ce09ac5dac0e13be04966505c7f8e0"
+      "prev": "7e149bbdd0080e18d469c2da02fe18d0547e3ee0867eaa5002c029d8ac98f713"
     },
     {
       "id": "ev-0023",
+      "tool": "reconcile",
+      "args": {
+        "boundary": "fct_shipment_events",
+        "batch_date": "2026-12-19"
+      },
+      "query": "with up as (select event_id, count(*) as n from main.int_shipment_events_valid as chronicle_upstream where batch_date = DATE '2026-12-19' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1),\ndn as (select event_id, count(*) as n from main.fct_shipment_events where batch_date = DATE '2026-12-19' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)\nselect\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19')            as upstream_rows,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-19')          as downstream_rows,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19' and event_id is null) as upstream_null_ids,\n  (select count(*) from main.int_shipment_events_valid where batch_date = DATE '2026-12-19' and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-19' and event_id is null) as downstream_null_ids,\n  (select count(*) from main.fct_shipment_events where batch_date = DATE '2026-12-19' and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,\n  0                                                                  as declared_filtered,\n  0                                                                   as declared_rejected,\n  0                                                        as rejection_null_ids,\n  0                                                       as rejection_blank_ids,\n  0                                                       as rejection_rogue_ids,\n  0                                                        as rejection_over_ids,\n  0                                                     as rejection_partial_ids,\n  (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,\n  (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,\n  (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,\n  (select count(*) from up join dn using (event_id) where dn.n < up.n)    as partial,\n  (select count(*) from dn left join up using (event_id) where up.event_id is null) as extra",
+      "ts": "2026-12-27T12:46:38.513+00:00",
+      "sha256": "02829dfcdc50ba7b69779f55dbe959c214e7ca5724c207561b848ca05c65928b",
+      "summary": "main.int_shipment_events_valid -> main.fct_shipment_events on 2026-12-19: 4914 in, 9960 out, filtered 0, rejected 0, missing 0, duplicated 0, partial 0, extra 5046; unaccountable identity rows: upstream NULL 0, blank 0; downstream NULL 0, blank 0; rejection NULL 0, blank 0, rogue IDs 0, over-count IDs 0, partial-count IDs 0 (ambiguous rejection attribution)",
+      "result": {
+        "upstream_rows": 4914,
+        "downstream_rows": 9960,
+        "upstream_null_ids": 0,
+        "upstream_blank_ids": 0,
+        "downstream_null_ids": 0,
+        "downstream_blank_ids": 0,
+        "declared_filtered": 0,
+        "declared_rejected": 0,
+        "rejection_null_ids": 0,
+        "rejection_blank_ids": 0,
+        "rejection_rogue_ids": 0,
+        "rejection_over_ids": 0,
+        "rejection_partial_ids": 0,
+        "missing": 0,
+        "duplicated": 0,
+        "excess_rows": 0,
+        "partial": 0,
+        "extra": 5046,
+        "sample_missing": [],
+        "invalid_identity_rows": 0,
+        "rejection_ambiguous": false,
+        "violated": true,
+        "boundary": "main.int_shipment_events_valid -> main.fct_shipment_events"
+      },
+      "prev": "e142b744e8a4b2584b68d943125c9b7339124202f9c67caf819e253111dfe21b"
+    },
+    {
+      "id": "ev-0024",
       "tool": "sql",
       "args": {
         "query": "select (select count(*) from landing.events where batch_date = DATE '2026-12-20') as landed, (select total_events from landing.manifests where batch_date = DATE '2026-12-20') as manifest_total"
       },
       "query": "select (select count(*) from landing.events where batch_date = DATE '2026-12-20') as landed, (select total_events from landing.manifests where batch_date = DATE '2026-12-20') as manifest_total",
-      "ts": "2026-12-23T10:07:37.610+00:00",
-      "sha256": "c7a2bc8297c9e8e295f943342cf48cc861469b3b2e53eeab29bf32059c3a0779",
+      "ts": "2026-12-27T12:46:38.532+00:00",
+      "sha256": "873dd291f594c70f5ea67b3fc1d932f4c827be168619a618ad97f7640a1dec7b",
       "summary": "1 row(s)",
       "result": [
         {
@@ -961,22 +1345,22 @@
           "manifest_total": 10000
         }
       ],
-      "prev": "e9f28147f5f549a1f12ca5e41f5199f5f9d2d712f14d084959c474d164e53bd4"
+      "prev": "02829dfcdc50ba7b69779f55dbe959c214e7ca5724c207561b848ca05c65928b"
     },
     {
-      "id": "ev-0024",
+      "id": "ev-0025",
       "tool": "logs",
       "args": {
         "run_id": "run-20261220-0030"
       },
       "query": "select ts, level, stage, event, fields from obs.run_logs where run_id = ? order by ts limit 200",
-      "ts": "2026-12-23T10:07:37.612+00:00",
-      "sha256": "23bd543862456d357ded80bdc3df8c7e9e8a070f6dc37991a4520ad5eab45362",
+      "ts": "2026-12-27T12:46:38.548+00:00",
+      "sha256": "7ede003a364c39cf7b861bbd80b4db0f878657b31027adb43896682e51c3ed15",
       "summary": "4 matching log lines for run-20261220-0030 (4 lines in run log)",
       "result": {
         "lines": [
           {
-            "ts": "2026-12-20 19:00:02+00:00",
+            "ts": "2026-12-21T00:30:02+05:30",
             "level": "info",
             "stage": "ingest",
             "event": "run_started",
@@ -986,7 +1370,7 @@
             }
           },
           {
-            "ts": "2026-12-20 19:00:04+00:00",
+            "ts": "2026-12-21T00:30:04+05:30",
             "level": "info",
             "stage": "ingest",
             "event": "read_complete",
@@ -995,7 +1379,7 @@
             }
           },
           {
-            "ts": "2026-12-20 19:00:06+00:00",
+            "ts": "2026-12-21T00:30:06+05:30",
             "level": "info",
             "stage": "ingest",
             "event": "write_complete",
@@ -1004,7 +1388,7 @@
             }
           },
           {
-            "ts": "2026-12-20 19:00:08+00:00",
+            "ts": "2026-12-21T00:30:08+05:30",
             "level": "info",
             "stage": "ingest",
             "event": "dbt_run",
@@ -1013,20 +1397,22 @@
             }
           }
         ],
-        "log_lines_total": 4
+        "log_lines_total": 4,
+        "malformed_log_lines": 0,
+        "log_source_gaps": []
       },
-      "prev": "c7a2bc8297c9e8e295f943342cf48cc861469b3b2e53eeab29bf32059c3a0779"
+      "prev": "873dd291f594c70f5ea67b3fc1d932f4c827be168619a618ad97f7640a1dec7b"
     },
     {
-      "id": "ev-0025",
+      "id": "ev-0026",
       "tool": "why_not",
       "args": {
         "boundary": "stg_shipment_events",
         "batch_date": "2026-12-20"
       },
       "query": "(select * from raw.ingested_events where batch_date = DATE '2026-12-20' and event_id = 'EVT-20261220-000003')",
-      "ts": "2026-12-23T10:07:37.626+00:00",
-      "sha256": "bc4e42ae56d44f01f66f9f3f91f5079e2b444a6e946eabdc0f5bee1afc64769c",
+      "ts": "2026-12-27T12:46:38.610+00:00",
+      "sha256": "cff4a1b8e5b03588326827332f136ff680e5e234e8a4baaf0813387ec8569f2a",
       "summary": "why-not EVT-20261220-000003: no admissible path holds; the row fails 1 step(s): where coalesce(payment_mode, '') not like 'COD%'",
       "result": {
         "event_id": "EVT-20261220-000003",
@@ -1050,18 +1436,18 @@
           "where coalesce(payment_mode, '') not like 'COD%'"
         ]
       },
-      "prev": "23bd543862456d357ded80bdc3df8c7e9e8a070f6dc37991a4520ad5eab45362"
+      "prev": "7ede003a364c39cf7b861bbd80b4db0f878657b31027adb43896682e51c3ed15"
     },
     {
-      "id": "ev-0026",
+      "id": "ev-0027",
       "tool": "profile",
       "args": {
         "boundary": "stg_shipment_events",
         "batch_date": "2026-12-20"
       },
-      "query": "with up as (select event_id, count(*) as n from raw.ingested_events where batch_date = DATE '2026-12-20' group by 1), dn as (select event_id, count(*) n from main.stg_shipment_events where batch_date = DATE '2026-12-20' group by 1) select u.* from raw.ingested_events u join up using (event_id) left join dn using (event_id) where u.batch_date = DATE '2026-12-20' and dn.event_id is null",
-      "ts": "2026-12-23T10:07:37.657+00:00",
-      "sha256": "3288fbffbd5f8d8b44a05af56cedb387fcc806adc80b00c48146d46a9d31a6ef",
+      "query": "with up as (select event_id, count(*) as n from raw.ingested_events as chronicle_upstream where batch_date = DATE '2026-12-20' and nullif(trim(cast(event_id as varchar)), '') is not null group by 1), dn as (select event_id, count(*) n from main.stg_shipment_events where batch_date = DATE '2026-12-20' group by 1) select u.* from raw.ingested_events u join up using (event_id) left join dn using (event_id) where u.batch_date = DATE '2026-12-20' and dn.event_id is null",
+      "ts": "2026-12-27T12:46:38.903+00:00",
+      "sha256": "6819cff9f7bd8f6daa3421988ca2409e2953a97f4b549824b7581c4f1c81804b",
       "summary": "profile stg_shipment_events 2026-12-20: 4971 missing, 0 duplicated; flags ['unpatterned']",
       "result": {
         "missing": {
@@ -1116,10 +1502,10 @@
           "unpatterned"
         ]
       },
-      "prev": "bc4e42ae56d44f01f66f9f3f91f5079e2b444a6e946eabdc0f5bee1afc64769c"
+      "prev": "cff4a1b8e5b03588326827332f136ff680e5e234e8a4baaf0813387ec8569f2a"
     },
     {
-      "id": "ev-0027",
+      "id": "ev-0028",
       "tool": "git_changes",
       "args": {
         "since": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
@@ -1128,9 +1514,9 @@
           "dbt/models/stg_shipment_events.sql"
         ]
       },
-      "query": "git log --format=%H%x1f%an%x1f%aI%x1f%s a091262ba3d7480eed91d56fe30673f3efdd5ba5..8ef4d4fcdae01b2ede4275384604f852abda5c7d -- dbt/models/stg_shipment_events.sql",
-      "ts": "2026-12-23T10:07:37.663+00:00",
-      "sha256": "903db965daf091506b0d646ab79b264f419559f2b7cf84fced82156feedd53bf",
+      "query": "git log --max-count=201 --format=%H%x1f%an%x1f%aI%x1f%cI%x1f%P%x1f%s a091262ba3d7480eed91d56fe30673f3efdd5ba5..8ef4d4fcdae01b2ede4275384604f852abda5c7d -- dbt/models/stg_shipment_events.sql",
+      "ts": "2026-12-27T12:46:39.031+00:00",
+      "sha256": "921f728e33552f21e123b5e53a6ee7a24352eb288835839385d0e673fb9f9a31",
       "summary": "1 commit(s) in a091262b..8ef4d4fc touching ['dbt/models/stg_shipment_events.sql']; 8ef4d4fc 2026-12-20T13:25:00+05:30 'stg: cut staging volume for the warehouse cost review' ['dbt/models/stg_shipment_events.sql']",
       "result": {
         "commits": [
@@ -1138,79 +1524,123 @@
             "sha": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
             "author": "Vikram Rao",
             "date": "2026-12-20T13:25:00+05:30",
+            "committer_date": "2026-12-20T13:25:00+05:30",
+            "parents": [
+              "a091262ba3d7480eed91d56fe30673f3efdd5ba5"
+            ],
+            "parent_sha": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
             "subject": "stg: cut staging volume for the warehouse cost review",
             "files": [
               "dbt/models/stg_shipment_events.sql"
             ],
             "diff": "diff --git a/dbt/models/stg_shipment_events.sql b/dbt/models/stg_shipment_events.sql\nindex d4e2d56..f345e30 100644\n--- a/dbt/models/stg_shipment_events.sql\n+++ b/dbt/models/stg_shipment_events.sql\n@@ -15,3 +15,4 @@ select\n     batch_date,\n     run_id\n from {{ source('raw', 'ingested_events') }}\n+where coalesce(payment_mode, '') not like 'COD%'\n"
           }
-        ]
+        ],
+        "deployment_relation": "forward"
       },
-      "prev": "3288fbffbd5f8d8b44a05af56cedb387fcc806adc80b00c48146d46a9d31a6ef"
+      "prev": "6819cff9f7bd8f6daa3421988ca2409e2953a97f4b549824b7581c4f1c81804b"
     },
     {
-      "id": "ev-0028",
+      "id": "ev-0029",
       "tool": "git_show",
       "args": {
         "sha": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
         "path": "dbt/models/stg_shipment_events.sql"
       },
       "query": "git show 8ef4d4fcdae01b2ede4275384604f852abda5c7d:dbt/models/stg_shipment_events.sql",
-      "ts": "2026-12-23T10:07:37.668+00:00",
-      "sha256": "4c4f3c2831acfa54cea31dbf7a432b1c70d0398b27cdd3e62b73c44a68df271a",
+      "ts": "2026-12-27T12:46:39.077+00:00",
+      "sha256": "4444070e7d6432e45cad68a41bbe53d618aa6208a8f47428947c2fbd18fe6afe",
       "summary": "dbt/models/stg_shipment_events.sql at 8ef4d4fc (459 bytes)",
       "result": {
         "sha": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
         "path": "dbt/models/stg_shipment_events.sql",
         "content": "-- Typed, one row per ingested event.\nselect\n    event_id,\n    shipment_id,\n    upper(status)                                   as status,\n    strptime(event_ts, '%Y-%m-%dT%H:%M:%SZ')        as event_ts,\n    origin_pin,\n    dest_pin,\n    region,\n    weight_kg,\n    payment_mode,\n    shipper_gstin,\n    consignee_mobile,\n    consignee_kyc,\n    batch_date,\n    run_id\nfrom {{ source('raw', 'ingested_events') }}\nwhere coalesce(payment_mode, '') not like 'COD%'\n"
       },
-      "prev": "903db965daf091506b0d646ab79b264f419559f2b7cf84fced82156feedd53bf"
+      "prev": "921f728e33552f21e123b5e53a6ee7a24352eb288835839385d0e673fb9f9a31"
     },
     {
-      "id": "ev-0029",
+      "id": "ev-0030",
       "tool": "git_show",
       "args": {
         "sha": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
         "path": "dbt/models/stg_shipment_events.sql"
       },
       "query": "git show a091262ba3d7480eed91d56fe30673f3efdd5ba5:dbt/models/stg_shipment_events.sql",
-      "ts": "2026-12-23T10:07:37.670+00:00",
-      "sha256": "33eee37ad1a693b763966134821883adc69597832c7206a459c9ae0e0fecc062",
+      "ts": "2026-12-27T12:46:39.102+00:00",
+      "sha256": "ff3d3b8f87bb735d13810458e570ee0f0500ccda2fe954fb7811d8ae945d4ac1",
       "summary": "dbt/models/stg_shipment_events.sql at a091262b (410 bytes)",
       "result": {
         "sha": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
         "path": "dbt/models/stg_shipment_events.sql",
         "content": "-- Typed, one row per ingested event.\nselect\n    event_id,\n    shipment_id,\n    upper(status)                                   as status,\n    strptime(event_ts, '%Y-%m-%dT%H:%M:%SZ')        as event_ts,\n    origin_pin,\n    dest_pin,\n    region,\n    weight_kg,\n    payment_mode,\n    shipper_gstin,\n    consignee_mobile,\n    consignee_kyc,\n    batch_date,\n    run_id\nfrom {{ source('raw', 'ingested_events') }}\n"
       },
-      "prev": "4c4f3c2831acfa54cea31dbf7a432b1c70d0398b27cdd3e62b73c44a68df271a"
+      "prev": "4444070e7d6432e45cad68a41bbe53d618aa6208a8f47428947c2fbd18fe6afe"
     },
     {
-      "id": "ev-0030",
+      "id": "ev-0031",
+      "tool": "git_ancestor",
+      "args": {
+        "ancestor": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
+        "deployed": "8ef4d4fcdae01b2ede4275384604f852abda5c7d"
+      },
+      "query": "git merge-base 8ef4d4fcdae01b2ede4275384604f852abda5c7d 8ef4d4fcdae01b2ede4275384604f852abda5c7d",
+      "ts": "2026-12-27T12:46:39.119+00:00",
+      "sha256": "f4b49858d6245be26f358ab669a53b6f166ac13e825b8c6a59b886995012a8a5",
+      "summary": "commit 8ef4d4fc reachable from deployed 8ef4d4fc: True",
+      "result": {
+        "ancestor": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
+        "deployed": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
+        "reachable": true,
+        "merge_base": "8ef4d4fcdae01b2ede4275384604f852abda5c7d"
+      },
+      "prev": "ff3d3b8f87bb735d13810458e570ee0f0500ccda2fe954fb7811d8ae945d4ac1"
+    },
+    {
+      "id": "ev-0032",
+      "tool": "git_ancestor",
+      "args": {
+        "ancestor": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
+        "deployed": "a091262ba3d7480eed91d56fe30673f3efdd5ba5"
+      },
+      "query": "git merge-base 8ef4d4fcdae01b2ede4275384604f852abda5c7d a091262ba3d7480eed91d56fe30673f3efdd5ba5",
+      "ts": "2026-12-27T12:46:39.133+00:00",
+      "sha256": "ac248c30872f74a65c5b629bf89b570193c342bd86d44804c61bbce6a78651d6",
+      "summary": "commit 8ef4d4fc reachable from deployed a091262b: False",
+      "result": {
+        "ancestor": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
+        "deployed": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
+        "reachable": false,
+        "merge_base": "a091262ba3d7480eed91d56fe30673f3efdd5ba5"
+      },
+      "prev": "f4b49858d6245be26f358ab669a53b6f166ac13e825b8c6a59b886995012a8a5"
+    },
+    {
+      "id": "ev-0033",
       "tool": "git_show",
       "args": {
         "sha": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
         "path": "dbt/models/stg_shipment_events.sql"
       },
       "query": "git show 8ef4d4fcdae01b2ede4275384604f852abda5c7d:dbt/models/stg_shipment_events.sql",
-      "ts": "2026-12-23T10:07:37.673+00:00",
-      "sha256": "9c64dfc5b26bb350a22f503e4ecf174098cc534ca145b1efa5120b7f4864aca1",
+      "ts": "2026-12-27T12:46:39.157+00:00",
+      "sha256": "22ac3d37a248f9a9ec1af37e3d5062a5a4488d3c31798f490ea4983e6fa8ab35",
       "summary": "dbt/models/stg_shipment_events.sql at 8ef4d4fc (459 bytes)",
       "result": {
         "sha": "8ef4d4fcdae01b2ede4275384604f852abda5c7d",
         "path": "dbt/models/stg_shipment_events.sql",
         "content": "-- Typed, one row per ingested event.\nselect\n    event_id,\n    shipment_id,\n    upper(status)                                   as status,\n    strptime(event_ts, '%Y-%m-%dT%H:%M:%SZ')        as event_ts,\n    origin_pin,\n    dest_pin,\n    region,\n    weight_kg,\n    payment_mode,\n    shipper_gstin,\n    consignee_mobile,\n    consignee_kyc,\n    batch_date,\n    run_id\nfrom {{ source('raw', 'ingested_events') }}\nwhere coalesce(payment_mode, '') not like 'COD%'\n"
       },
-      "prev": "33eee37ad1a693b763966134821883adc69597832c7206a459c9ae0e0fecc062"
+      "prev": "ac248c30872f74a65c5b629bf89b570193c342bd86d44804c61bbce6a78651d6"
     },
     {
-      "id": "ev-0031",
+      "id": "ev-0034",
       "tool": "sql",
       "args": {
         "query": "with up as (select event_id from raw.ingested_events where batch_date = DATE '2026-12-20' except select event_id from main.stg_shipment_events where batch_date = DATE '2026-12-20') select * from raw.ingested_events where batch_date = DATE '2026-12-20' and event_id in (select event_id from up)  order by event_id limit 30"
       },
       "query": "with up as (select event_id from raw.ingested_events where batch_date = DATE '2026-12-20' except select event_id from main.stg_shipment_events where batch_date = DATE '2026-12-20') select * from raw.ingested_events where batch_date = DATE '2026-12-20' and event_id in (select event_id from up)  order by event_id limit 30",
-      "ts": "2026-12-23T10:07:37.685+00:00",
-      "sha256": "14d07d399373f3ef0f46f0880c98d938e937146b76adf224ea37f5e047ff617a",
+      "ts": "2026-12-27T12:46:39.221+00:00",
+      "sha256": "e3e5c9390f2a7225c98c655157ed7b7759ca349919f5d380a0681778aefe5a7b",
       "summary": "30 row(s)",
       "result": [
         {
@@ -1223,8 +1653,8 @@
           "region": "south",
           "weight_kg": 27.62,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#ghndckmmlhpbbjoaabdfaphldheejfgd]",
-          "consignee_mobile": "[MASKED#pnllpclaadjgnkhecckaiohldmgdjlcl]",
+          "shipper_gstin": "[MASKED#igionhjfnnmjdlkjofpcdhibdgeaeddg]",
+          "consignee_mobile": "[MASKED#elmllnjdflclcnnmljgjaphccaooobmd]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1239,8 +1669,8 @@
           "region": "west",
           "weight_kg": 21.97,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#pjaghpeiildmkcckfjmfcnnkmoganpnj]",
-          "consignee_mobile": "[MASKED#pbkadlihcbaableldlhpejdhnobkejkd]",
+          "shipper_gstin": "[MASKED#cfjpmaakilhehahlbaiaobbdpkbndgch]",
+          "consignee_mobile": "[MASKED#jefgofclnijgipidfombceopgegadnba]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1255,9 +1685,9 @@
           "region": "west",
           "weight_kg": 17.17,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#pncpdbbckgecfencjmankickifljbnmj]",
-          "consignee_mobile": "[MASKED#bfdkhhocpcjnegncpceoilnaaajemido]",
-          "consignee_kyc": "[MASKED#pfkfmldkdfklmgcklibfdlpimaalnpdf]",
+          "shipper_gstin": "[MASKED#jcppjaingpameeihimgcomobahkpdcha]",
+          "consignee_mobile": "[MASKED#oebnfcdlliebndlibmnbibcadnjnhajo]",
+          "consignee_kyc": "[MASKED#oajfigaiflnodlcmbmegihjcijolnkpd]",
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
         },
@@ -1271,8 +1701,8 @@
           "region": "north",
           "weight_kg": 18.02,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#ecmnflhnmoakhhdfockpmpkdnajpldmd]",
-          "consignee_mobile": "[MASKED#pioafolpipjgomjjejadepjoejhdooig]",
+          "shipper_gstin": "[MASKED#bebmnmaepjcpnemndhaiafmhadpbhmee]",
+          "consignee_mobile": "[MASKED#eeolhkojafmegeiimhomeceaobmmcefe]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1287,8 +1717,8 @@
           "region": "east",
           "weight_kg": 4.09,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#dhmdnijcbejffnlkfgaegknffjihclgh]",
-          "consignee_mobile": "[MASKED#cbplmflajmhckkpcjppbihpepcbejjii]",
+          "shipper_gstin": "[MASKED#fpjchpdcilcodoemifngikeobfeiohfm]",
+          "consignee_mobile": "[MASKED#ephbcacdhcgabcafbdimdjjfommjeope]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1303,8 +1733,8 @@
           "region": "south",
           "weight_kg": 19.27,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#obcmbpmbbambbikdilcdjjbddfdedood]",
-          "consignee_mobile": "[MASKED#dmeclpdgaiabbnmjhdjmihampbaekghl]",
+          "shipper_gstin": "[MASKED#bmhbjehaddcnaadaplaahbhnkacombbp]",
+          "consignee_mobile": "[MASKED#dcmebdhfpledgidlehfpbobahpebnpal]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1319,8 +1749,8 @@
           "region": "west",
           "weight_kg": 22.35,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#ohalkokijlhbomhpaipjhopmflkekdbn]",
-          "consignee_mobile": "[MASKED#kbllpjjcnbifolobkihkmimpjjfieoge]",
+          "shipper_gstin": "[MASKED#hmccejbloojofdgfiiofbkgihkhdkkal]",
+          "consignee_mobile": "[MASKED#bodojjbgpinlbmbopdbhclphjadbmbgg]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1335,8 +1765,8 @@
           "region": "east",
           "weight_kg": 24.95,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#jocioofilajllfneibocnlagkngkacii]",
-          "consignee_mobile": "[MASKED#alcnehfpgijemkgdnodpccjmjpbgioce]",
+          "shipper_gstin": "[MASKED#mdfjkcejfcfcmbdmfaddmcgghjkhkdfl]",
+          "consignee_mobile": "[MASKED#ddcicbabniiccgknbjlfhfpbpimdoeah]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1351,8 +1781,8 @@
           "region": "east",
           "weight_kg": 4.28,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#npdcidimpiccnlccedobjejdinobhhfj]",
-          "consignee_mobile": "[MASKED#chgnkbhgdiehhbdekicjoknndaocikma]",
+          "shipper_gstin": "[MASKED#hbphbhmckifojgbclajfhofhplfjgelp]",
+          "consignee_mobile": "[MASKED#lfemaloemfcogajhmfnhbefadfbphjoc]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1367,8 +1797,8 @@
           "region": "north",
           "weight_kg": 26.7,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#jhkdfjcajfgojcldaaemcidahdlffokg]",
-          "consignee_mobile": "[MASKED#loobdfmbhbpdedodpobdlndekofefghc]",
+          "shipper_gstin": "[MASKED#gibammjoflcjgbnkbkbepicfnejihnjb]",
+          "consignee_mobile": "[MASKED#ndlagaaeokddafkohencnmnbellhknhh]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1383,8 +1813,8 @@
           "region": "east",
           "weight_kg": 8.41,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#jhcocopkclolhegpjnghfjgejfjldoah]",
-          "consignee_mobile": "[MASKED#ebbegpkbanoobemkklagblalpjdeihlg]",
+          "shipper_gstin": "[MASKED#apkpnkkjjolkjejooinmghdhhbbeifpc]",
+          "consignee_mobile": "[MASKED#joepogaaengkchbklhminmolgmcdepca]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1399,8 +1829,8 @@
           "region": "east",
           "weight_kg": 14.13,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#kamadnnnnphlmknmppkakgjinbcbklik]",
-          "consignee_mobile": "[MASKED#mcahgbmfkphfmkdfppenehomadgdljob]",
+          "shipper_gstin": "[MASKED#ieebepihliefhhpgmdejndglpdclmfhh]",
+          "consignee_mobile": "[MASKED#kopjmcbiianjmijenoagbalggmfeaeam]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1415,8 +1845,8 @@
           "region": "south",
           "weight_kg": 7.77,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#gjeiinmgipcifecbiamppnogneikdkmd]",
-          "consignee_mobile": "[MASKED#aofkicehahcnihgoakmilcmpndcnmphj]",
+          "shipper_gstin": "[MASKED#ajgngnacjfopfhadcildlbidiaecmlap]",
+          "consignee_mobile": "[MASKED#hhnbmignoblgjgpndkkhbfdkfmpnphlh]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1431,8 +1861,8 @@
           "region": "west",
           "weight_kg": 16.68,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#bjiimmlocdfcgdmofcefdfhemkogilge]",
-          "consignee_mobile": "[MASKED#akbmjdpllbomdlohgefmlpmjglmhgjal]",
+          "shipper_gstin": "[MASKED#dpbaknpcdpeocifeahmdcflfpdnidlom]",
+          "consignee_mobile": "[MASKED#dmdnddmmfeiacnfdmfgcjnohnncmfkeg]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1447,8 +1877,8 @@
           "region": "north",
           "weight_kg": 26.34,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#bbcceenincekcmecekjhgdjhcjljenfb]",
-          "consignee_mobile": "[MASKED#imgepeamededaclefdbiblfchfidcibj]",
+          "shipper_gstin": "[MASKED#kcplapjdaakmaecocmlfpnkdbeddhpjg]",
+          "consignee_mobile": "[MASKED#kbiinopedinkddlidnjldefohbbgdjlo]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1463,8 +1893,8 @@
           "region": "west",
           "weight_kg": 28.65,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#ahmfdkgjggiifhinocdkknbfpefkjbcp]",
-          "consignee_mobile": "[MASKED#phjcjplfipmpebllmnhhhkdboealeoko]",
+          "shipper_gstin": "[MASKED#eodppfjfpmmbpknfibjejnjddaeecnee]",
+          "consignee_mobile": "[MASKED#ngknijjnnhgokbbkeflhefokimajaocb]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1479,8 +1909,8 @@
           "region": "north",
           "weight_kg": 11.83,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#gjmhihikbniapcegjlkhmlhbbnlakkei]",
-          "consignee_mobile": "[MASKED#mfpgphigndcndgcnninjnfhkakdbkogd]",
+          "shipper_gstin": "[MASKED#bnmhbaokkmonmhofimbdnfdalehhgmkh]",
+          "consignee_mobile": "[MASKED#ojofhcmfihhgholhklbkjgcbileghjlp]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1495,8 +1925,8 @@
           "region": "south",
           "weight_kg": 11.0,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#fjaggedbnljjlgnaaehgnmmbkkcjpida]",
-          "consignee_mobile": "[MASKED#pkjbpcnknaikhkdfkmnnkgajoobegcil]",
+          "shipper_gstin": "[MASKED#beapcmbjlokjcgfpgiddmnlkfdjiildc]",
+          "consignee_mobile": "[MASKED#hgkkmpcnmnddpijpbflfplgopcfdombf]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1511,8 +1941,8 @@
           "region": "north",
           "weight_kg": 6.23,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#fejoknmiifkcomeelbgggcenbcbdeape]",
-          "consignee_mobile": "[MASKED#feedhbilijandekboilpldcglnijhcab]",
+          "shipper_gstin": "[MASKED#nfjkleinoneddpgbokkjgjljmgnogoop]",
+          "consignee_mobile": "[MASKED#pkhdkmlppdpleemleoihonkofmadbmkp]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1527,8 +1957,8 @@
           "region": "south",
           "weight_kg": 25.08,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#heepjogffcmldiiepcllndglbbdonpic]",
-          "consignee_mobile": "[MASKED#pamabjjnphipniefanchgflblghmflmm]",
+          "shipper_gstin": "[MASKED#egdgenkmmabcbgldkfkchojcemkenlmn]",
+          "consignee_mobile": "[MASKED#lghbmomlbhejaklidncajdinaicgpjio]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1543,8 +1973,8 @@
           "region": "north",
           "weight_kg": 19.4,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#cmkhcdmniphmpooapffakpogjnkpgdbl]",
-          "consignee_mobile": "[MASKED#jelcmcjgljhnefpchkcohecbcpmeenge]",
+          "shipper_gstin": "[MASKED#ocibliglnjikhpephfnaoecjnmmfokjp]",
+          "consignee_mobile": "[MASKED#bapoafkmeekgldafdhdnoncioeckgaan]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1559,8 +1989,8 @@
           "region": "south",
           "weight_kg": 28.77,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#fkncdplemnemobbgppekefbhbfoecjfd]",
-          "consignee_mobile": "[MASKED#obnmpjkbhhmmjmfeglmnlibaabklnija]",
+          "shipper_gstin": "[MASKED#dbobeekdbcglmhdfpijlhbpedlljhmld]",
+          "consignee_mobile": "[MASKED#mlogbdceijhfbddmlbceboaginnekbpo]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1575,8 +2005,8 @@
           "region": "north",
           "weight_kg": 17.9,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#njpnjlklaccokmhehpcemohgdehbbihc]",
-          "consignee_mobile": "[MASKED#pebmdcohjgkbkhfojcmgfpgddchpnddg]",
+          "shipper_gstin": "[MASKED#nfmhgekeejmfkmhpognhfegaicbbnpip]",
+          "consignee_mobile": "[MASKED#knhhbcjogjlmphkfmpclgmjdepcbmpii]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1591,8 +2021,8 @@
           "region": "north",
           "weight_kg": 7.93,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#bdmliibnfppkbcmglojifidlmbhfgjbk]",
-          "consignee_mobile": "[MASKED#ojokjehbkefnfaonbpaepfjcfcciapkm]",
+          "shipper_gstin": "[MASKED#pmkgpnaloghomcdpbjkbagenepmijpbh]",
+          "consignee_mobile": "[MASKED#hpdegkakjagkgpbjoajfdnlminicnhdj]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1607,8 +2037,8 @@
           "region": "east",
           "weight_kg": 11.25,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#mghgkacajnkkgkkfbelgkicnnnddehan]",
-          "consignee_mobile": "[MASKED#hpebgoipkonlfhddnblhibaocccdcpnj]",
+          "shipper_gstin": "[MASKED#dcjgbihhcjillddcmpicimajdngapdfn]",
+          "consignee_mobile": "[MASKED#dmfdaaooegbpcadinofehnjckcfehgnp]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1623,8 +2053,8 @@
           "region": "east",
           "weight_kg": 2.47,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#okagkmijnpngcionafhjocdnnhpjnmfg]",
-          "consignee_mobile": "[MASKED#eaimjocbomnoddooelgjnclbbeoldjca]",
+          "shipper_gstin": "[MASKED#dpenfpmonekmedommdcnaojgjelhhgoi]",
+          "consignee_mobile": "[MASKED#hgjdhmimmchembngabnaciogkflkhjen]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1639,8 +2069,8 @@
           "region": "north",
           "weight_kg": 15.27,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#aolideejmbkjodfmfklakcidmohfhopd]",
-          "consignee_mobile": "[MASKED#fhjcajbifihnfcodpmcndbfjiflhkgcm]",
+          "shipper_gstin": "[MASKED#bonmbifhjbocphigejhanmhpdgimonad]",
+          "consignee_mobile": "[MASKED#iaddnofdjchkcnhcfnpdmclpfjhaodaa]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1655,8 +2085,8 @@
           "region": "north",
           "weight_kg": 5.51,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#edffbgmenbjlpelkpokjahilnmllakkc]",
-          "consignee_mobile": "[MASKED#beppdeenjadbgofolcelkljpkapfkfih]",
+          "shipper_gstin": "[MASKED#gmnhhbbakpdoffenlpimdnpgomkbdinf]",
+          "consignee_mobile": "[MASKED#mhenapbinmgjfmkgkikjhdeppmohjbfl]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1671,8 +2101,8 @@
           "region": "east",
           "weight_kg": 22.83,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#colffeojnomocjlcnlpajndkloflmkmk]",
-          "consignee_mobile": "[MASKED#diocmlafpmnjlboepihbbnadbfippgji]",
+          "shipper_gstin": "[MASKED#odfpcganbhnlihmjdehlmiigalnmidcl]",
+          "consignee_mobile": "[MASKED#hmnbiphojcdgceibgojpbeflgcoieija]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1687,24 +2117,24 @@
           "region": "east",
           "weight_kg": 22.8,
           "payment_mode": "COD",
-          "shipper_gstin": "[MASKED#egdfnmnmffncbhinbnopiphdgcgcmmfd]",
-          "consignee_mobile": "[MASKED#klokijpjkfljdncnjmgidnpmbieplkfa]",
+          "shipper_gstin": "[MASKED#ljcbagpnnccfphgiiafbfimejallhenj]",
+          "consignee_mobile": "[MASKED#bomhhbfabkenegaohkigjfiaoaihcfil]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
         }
       ],
-      "prev": "9c64dfc5b26bb350a22f503e4ecf174098cc534ca145b1efa5120b7f4864aca1"
+      "prev": "22ac3d37a248f9a9ec1af37e3d5062a5a4488d3c31798f490ea4983e6fa8ab35"
     },
     {
-      "id": "ev-0032",
+      "id": "ev-0035",
       "tool": "sql",
       "args": {
         "query": "select * from raw.ingested_events where batch_date = DATE '2026-12-20' and event_id in (select event_id from main.stg_shipment_events where batch_date = DATE '2026-12-20') order by event_id limit 20"
       },
       "query": "select * from raw.ingested_events where batch_date = DATE '2026-12-20' and event_id in (select event_id from main.stg_shipment_events where batch_date = DATE '2026-12-20') order by event_id limit 20",
-      "ts": "2026-12-23T10:07:37.693+00:00",
-      "sha256": "d7f25f05932f38e88f27a1f27fc7b8470def9941381331f89936a259ecb3c486",
+      "ts": "2026-12-27T12:46:39.281+00:00",
+      "sha256": "758d693851dd6122edf8a019cdc13dd3b5d985c3a3b700a87873ada7bb7373e6",
       "summary": "20 row(s)",
       "result": [
         {
@@ -1717,8 +2147,8 @@
           "region": "east",
           "weight_kg": 5.88,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#ngihdlaoodpnbiecolomcdadfjkimjej]",
-          "consignee_mobile": "[MASKED#hpegocpeijibkgiphdgnpmbonepgcifb]",
+          "shipper_gstin": "[MASKED#gplgajfbffapepaknmokjhonigafmddk]",
+          "consignee_mobile": "[MASKED#libldehbpfhgffebnepfckdgmoadfdfj]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1733,8 +2163,8 @@
           "region": "north",
           "weight_kg": 16.99,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#dbeeocojmaapjokfphbknkokeglogjhf]",
-          "consignee_mobile": "[MASKED#hnlgalmcnkmdohojmeofeooilcldpdoh]",
+          "shipper_gstin": "[MASKED#kjlhddhccmmogcmajdflopajhempbfco]",
+          "consignee_mobile": "[MASKED#cejfpmkfoeconhahlciomnhhcgoeneea]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1749,8 +2179,8 @@
           "region": "south",
           "weight_kg": 25.29,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#nhlpdnkdcicmhlkbkicpcclgdjlffjjj]",
-          "consignee_mobile": "[MASKED#jfgafmkaklgadjhohflahkgnbajjcggl]",
+          "shipper_gstin": "[MASKED#eeioijaolikldmlgnbenaojgklamimnd]",
+          "consignee_mobile": "[MASKED#elejlnhoaapakfcahjbnaciekilijjmg]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1765,8 +2195,8 @@
           "region": "west",
           "weight_kg": 18.78,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#looicfehnbjkbbedjhodkaadcojclfhm]",
-          "consignee_mobile": "[MASKED#lbnddbkbbnagegnoobjhndobeiccdini]",
+          "shipper_gstin": "[MASKED#cjhhkjdmghkofekodmpcjheldpngakke]",
+          "consignee_mobile": "[MASKED#ecgfhamgmbhhimficaggfjnjhkddpicb]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1781,8 +2211,8 @@
           "region": "west",
           "weight_kg": 24.36,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#kiamjpipiihelphifngnllnekhebomkn]",
-          "consignee_mobile": "[MASKED#aopdfiagihpaaeghigmcbbbbddnmhijn]",
+          "shipper_gstin": "[MASKED#dcddhkghkknjlboehgbimddipopjlind]",
+          "consignee_mobile": "[MASKED#nopaalhffgbjdngidjfhgeggfoipgoef]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1797,9 +2227,9 @@
           "region": "west",
           "weight_kg": 5.98,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#gdmokjjjnjkfapfnaonlhedbacbhcmgg]",
-          "consignee_mobile": "[MASKED#bdijfiogjckocodjddebokdoipjjdeig]",
-          "consignee_kyc": "[MASKED#ocbdbbgpdkgodhbdpmgnakbppollmgnf]",
+          "shipper_gstin": "[MASKED#edbebgikaikmbachlomgclnalccgjkbi]",
+          "consignee_mobile": "[MASKED#jjooebihnhhbjhadffegoojcdlcmdhle]",
+          "consignee_kyc": "[MASKED#aaolabhhekkinodlfjagkcnaoioifblf]",
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
         },
@@ -1813,8 +2243,8 @@
           "region": "east",
           "weight_kg": 8.7,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#hoejjdaafpkfbejaapkdkfmebeeljmhj]",
-          "consignee_mobile": "[MASKED#hgmdkneogdjbfjphmefnedbodaafocfk]",
+          "shipper_gstin": "[MASKED#oapkhhmpkiioaipgjcnfnllohgfhlfia]",
+          "consignee_mobile": "[MASKED#jphmehmhcnlocknnaldpjhdfaibpcmca]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1829,8 +2259,8 @@
           "region": "north",
           "weight_kg": 28.99,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#kalcooidigfcoenlafbbiekmklneioae]",
-          "consignee_mobile": "[MASKED#cnnkkbgmnkplclnlgcfmklgmpllkkjob]",
+          "shipper_gstin": "[MASKED#lceobaamhcjlnoalkcmbighloilbmenk]",
+          "consignee_mobile": "[MASKED#pmoimlpjochjffcffbgkhijdfejfklnb]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1845,8 +2275,8 @@
           "region": "north",
           "weight_kg": 3.23,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#lhecchagdccelfhhccalipjdkdiihjjj]",
-          "consignee_mobile": "[MASKED#okhegbeeckpgbpnddlgahkogcigeeiim]",
+          "shipper_gstin": "[MASKED#nnacpidhlmkinhgggnecncbmipibhkpi]",
+          "consignee_mobile": "[MASKED#eejifondgfkiohhdadopahggbbbokkmp]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1861,9 +2291,9 @@
           "region": "east",
           "weight_kg": 19.03,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#bhjjbpnghjjdefgdgficdfmdcdbfmhje]",
-          "consignee_mobile": "[MASKED#mafiiikoenlgjcddihllcoankncccgch]",
-          "consignee_kyc": "[MASKED#jbjndgjnjllbdgebkbaipmbahdpehkme]",
+          "shipper_gstin": "[MASKED#hkcklaoekhchdijgiippnlfmdeaflfkb]",
+          "consignee_mobile": "[MASKED#bniihfilmdpbemikgofjnnhggdnenjgn]",
+          "consignee_kyc": "[MASKED#gpmdilgidekanpdcjienhdglfkdlgmkd]",
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
         },
@@ -1877,8 +2307,8 @@
           "region": "west",
           "weight_kg": 2.88,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#jhjphpcohbahebhmfmaliflajdichcal]",
-          "consignee_mobile": "[MASKED#hnafnkfebgpkdemclmifghjdofjeligb]",
+          "shipper_gstin": "[MASKED#benbhgpfkaeecnhegkibmemceafhdagk]",
+          "consignee_mobile": "[MASKED#jdlohpkogennhekfjffdpnoglhlngeoe]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1893,8 +2323,8 @@
           "region": "north",
           "weight_kg": 1.2,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#iheachpjponckllifokkmmgkcbbfcjmk]",
-          "consignee_mobile": "[MASKED#accijibogkljmlfcpgblliighlagfdek]",
+          "shipper_gstin": "[MASKED#licalhkolehjadcclpnhaknbokjhdcce]",
+          "consignee_mobile": "[MASKED#nibaiglfknhnpajdnocimhdlhjmkcgkf]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1909,8 +2339,8 @@
           "region": "south",
           "weight_kg": 19.82,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#ibfdpppagmpjolclbjpgfhflimkmahgm]",
-          "consignee_mobile": "[MASKED#cdhnmlebdalfecjcmfbdolgfebckmnhk]",
+          "shipper_gstin": "[MASKED#hhhdajkgeejfgolileijdddiedodcolg]",
+          "consignee_mobile": "[MASKED#omldnfbmmjgkhjodhlclpjbocmppepjh]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1925,8 +2355,8 @@
           "region": "east",
           "weight_kg": 20.0,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#nhfchnbkfcnomgmamiphnkekjdjnpcfc]",
-          "consignee_mobile": "[MASKED#fafckdmcgdemajhkdcejngkhiifhhnmd]",
+          "shipper_gstin": "[MASKED#naffifanonpkndefeigbmepbnblpapja]",
+          "consignee_mobile": "[MASKED#nodpipfpfamogbjdmhfgmaldlamffdpa]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1941,8 +2371,8 @@
           "region": "west",
           "weight_kg": 15.32,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#dmkjhhcbhbnjmdibamimhgmkfdjjbdoc]",
-          "consignee_mobile": "[MASKED#pknokaklmcgdlmimdmfkdnpjngnjkmip]",
+          "shipper_gstin": "[MASKED#agepeeemblgobdfgbbhaghghkgbjodcf]",
+          "consignee_mobile": "[MASKED#packldocbebcnfdimenhmjpmnhbcdaoe]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1957,8 +2387,8 @@
           "region": "east",
           "weight_kg": 20.52,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#dcmgpffpbepphadnibnmechadgfclglb]",
-          "consignee_mobile": "[MASKED#ofhamiimebangoejalhgoedeogcjkjbb]",
+          "shipper_gstin": "[MASKED#ichhmkbnjlopafpbglmggomojgjidmcb]",
+          "consignee_mobile": "[MASKED#omlokdnpdplaidikbemlhlmpojcbklfp]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1973,8 +2403,8 @@
           "region": "west",
           "weight_kg": 11.95,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#cjneledellbkdoobfmmjjahbdceaoaod]",
-          "consignee_mobile": "[MASKED#hnimahiijimmagcajbjhhdngahodlkbg]",
+          "shipper_gstin": "[MASKED#npmfbgpbkgbmgngmapblhngbilkkhole]",
+          "consignee_mobile": "[MASKED#ihdmflhkjfmpfdhenjdppbkhilcbfoon]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -1989,8 +2419,8 @@
           "region": "south",
           "weight_kg": 1.66,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#palooajikobalbfggjedlhaechokmjhf]",
-          "consignee_mobile": "[MASKED#hpkgifcolkiijlfgoamcolnokmgaiadc]",
+          "shipper_gstin": "[MASKED#olphkpekclllnjipkbegehdpjhklcagd]",
+          "consignee_mobile": "[MASKED#afajgdjoehehdihfeppjgcnjimeokfed]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -2005,8 +2435,8 @@
           "region": "south",
           "weight_kg": 17.13,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#gmabnjgpomcigcnjbedlcfcejlgikmlk]",
-          "consignee_mobile": "[MASKED#ddhepjjnniklamehbopodmnoipanokpc]",
+          "shipper_gstin": "[MASKED#iachkhelfgnokojhipockmjbbchgjkkp]",
+          "consignee_mobile": "[MASKED#bkbmbfojebamkjfccbhghclbpidanohc]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
@@ -2021,94 +2451,94 @@
           "region": "south",
           "weight_kg": 28.58,
           "payment_mode": "PREPAID",
-          "shipper_gstin": "[MASKED#cejiccheifolkmnmedcndhimjbehpppg]",
-          "consignee_mobile": "[MASKED#lmmebbldbipinnnofkdefbiiiaifbmco]",
+          "shipper_gstin": "[MASKED#ddildmdndbpgpahnkhlnmncnljmiobgd]",
+          "consignee_mobile": "[MASKED#ihieamddffefgadngidppmoeghbiolnb]",
           "consignee_kyc": null,
           "batch_date": "2026-12-20",
           "run_id": "run-20261220-0030"
         }
       ],
-      "prev": "14d07d399373f3ef0f46f0880c98d938e937146b76adf224ea37f5e047ff617a"
+      "prev": "e3e5c9390f2a7225c98c655157ed7b7759ca349919f5d380a0681778aefe5a7b"
     },
     {
-      "id": "ev-0033",
+      "id": "ev-0036",
       "tool": "git_show",
       "args": {
         "sha": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
         "path": "dbt/models/stg_shipment_events.sql"
       },
       "query": "git show a091262ba3d7480eed91d56fe30673f3efdd5ba5:dbt/models/stg_shipment_events.sql",
-      "ts": "2026-12-23T10:07:37.697+00:00",
-      "sha256": "cdfb64150f8255bb9c3470dd32cc9fd21e40693e6b553071ef8df27da3227a2e",
+      "ts": "2026-12-27T12:46:39.324+00:00",
+      "sha256": "8231ec6af53387d49321561469903a0fb15bba5529d320e3381af61ad43859de",
       "summary": "dbt/models/stg_shipment_events.sql at a091262b (410 bytes)",
       "result": {
         "sha": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
         "path": "dbt/models/stg_shipment_events.sql",
         "content": "-- Typed, one row per ingested event.\nselect\n    event_id,\n    shipment_id,\n    upper(status)                                   as status,\n    strptime(event_ts, '%Y-%m-%dT%H:%M:%SZ')        as event_ts,\n    origin_pin,\n    dest_pin,\n    region,\n    weight_kg,\n    payment_mode,\n    shipper_gstin,\n    consignee_mobile,\n    consignee_kyc,\n    batch_date,\n    run_id\nfrom {{ source('raw', 'ingested_events') }}\n"
       },
-      "prev": "d7f25f05932f38e88f27a1f27fc7b8470def9941381331f89936a259ecb3c486"
+      "prev": "758d693851dd6122edf8a019cdc13dd3b5d985c3a3b700a87873ada7bb7373e6"
     },
     {
-      "id": "ev-0034",
+      "id": "ev-0037",
       "tool": "git_show",
       "args": {
         "sha": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
         "path": "dbt/models/stg_shipment_events.sql"
       },
       "query": "git show a091262ba3d7480eed91d56fe30673f3efdd5ba5:dbt/models/stg_shipment_events.sql",
-      "ts": "2026-12-23T10:07:37.767+00:00",
-      "sha256": "f2234af96a7bd542709ca6c3e2fb267009522cfd526ffaf83e19d7df82a31c55",
+      "ts": "2026-12-27T12:46:39.621+00:00",
+      "sha256": "6de12c2179da38072f461fc746e150081235ef535cf0ed37c4f184fd594811ee",
       "summary": "dbt/models/stg_shipment_events.sql at a091262b (410 bytes)",
       "result": {
         "sha": "a091262ba3d7480eed91d56fe30673f3efdd5ba5",
         "path": "dbt/models/stg_shipment_events.sql",
         "content": "-- Typed, one row per ingested event.\nselect\n    event_id,\n    shipment_id,\n    upper(status)                                   as status,\n    strptime(event_ts, '%Y-%m-%dT%H:%M:%SZ')        as event_ts,\n    origin_pin,\n    dest_pin,\n    region,\n    weight_kg,\n    payment_mode,\n    shipper_gstin,\n    consignee_mobile,\n    consignee_kyc,\n    batch_date,\n    run_id\nfrom {{ source('raw', 'ingested_events') }}\n"
       },
-      "prev": "cdfb64150f8255bb9c3470dd32cc9fd21e40693e6b553071ef8df27da3227a2e"
+      "prev": "8231ec6af53387d49321561469903a0fb15bba5529d320e3381af61ad43859de"
     },
     {
-      "id": "ev-0035",
+      "id": "ev-0038",
       "tool": "sql",
       "args": {
         "query": "select len(per_id) as ids_compared from (with s as (select event_id, count(*) as want from (select event_id, batch_date from raw.ingested_events where batch_date = DATE '2026-12-20' and event_id in (select event_id from (with up as (select event_id from raw.ingested_events where batch_date = DATE '2026-12-20' except select event_id from main.stg_shipment_events where batch_date = DATE '2026-12-20') select * from raw.ingested_events where batch_date = DATE '2026-12-20' and event_id in (select event_id from up)  order by event_id limit 30) union select event_id from (select * from raw.ingested_events where batch_date = DATE '2026-12-20' and event_id in (select event_id from main.stg_shipment_events where batch_date = DATE '2026-12-20') order by event_id limit 20))) group by 1), dn as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-20' group by 1), k as (select event_id from s) select list(k.event_id || '=' || coalesce(s.want, 0) || '=' || (coalesce(dn.n, 0) + 0) order by k.event_id) as per_id from k left join s using (event_id) left join dn using (event_id))"
       },
       "query": "select len(per_id) as ids_compared from (with s as (select event_id, count(*) as want from (select event_id, batch_date from raw.ingested_events where batch_date = DATE '2026-12-20' and event_id in (select event_id from (with up as (select event_id from raw.ingested_events where batch_date = DATE '2026-12-20' except select event_id from main.stg_shipment_events where batch_date = DATE '2026-12-20') select * from raw.ingested_events where batch_date = DATE '2026-12-20' and event_id in (select event_id from up)  order by event_id limit 30) union select event_id from (select * from raw.ingested_events where batch_date = DATE '2026-12-20' and event_id in (select event_id from main.stg_shipment_events where batch_date = DATE '2026-12-20') order by event_id limit 20))) group by 1), dn as (select event_id, count(*) as n from main.stg_shipment_events where batch_date = DATE '2026-12-20' group by 1), k as (select event_id from s) select list(k.event_id || '=' || coalesce(s.want, 0) || '=' || (coalesce(dn.n, 0) + 0) order by k.event_id) as per_id from k left join s using (event_id) left join dn using (event_id))",
-      "ts": "2026-12-23T10:07:37.791+00:00",
-      "sha256": "3c458b84d175a107e3cf1b40330d7a8eda8e641b7ec045767b95e04c02220fd1",
+      "ts": "2026-12-27T12:46:39.984+00:00",
+      "sha256": "e34507a3206df2f7a1580e76060443570cce07071d7bcc9c1a95b7164768963f",
       "summary": "1 row(s)",
       "result": [
         {
           "ids_compared": 50
         }
       ],
-      "prev": "f2234af96a7bd542709ca6c3e2fb267009522cfd526ffaf83e19d7df82a31c55"
+      "prev": "6de12c2179da38072f461fc746e150081235ef535cf0ed37c4f184fd594811ee"
     },
     {
-      "id": "ev-0036",
+      "id": "ev-0039",
       "tool": "artifact_hashes",
       "args": {
         "incident": "INC-20261220-novel_stg",
         "hashes": {
-          "proofs/INC-20261220-novel_stg/STG-H1_test_proof.py": "d045ffbb484121dc7319bfc58cf301bcd32d4f280bc0bdab57979922f76c73bc",
-          "proofs/INC-20261220-novel_stg/STG-H1_bundle.json": "dc2c8e0fb446bc49bcca20a36173a006b0c66fbdb4ff7c8c445863b2b802de33",
-          "proofs/INC-20261220-novel_stg/STG-H1_discrepancy.sql": "68a9eb33fdd57734467d6292fbc747a23314ca6278ce8a8c65dc6637cd9cae29"
+          "proofs/INC-20261220-novel_stg/STG-H1_test_proof.py": "8de8a373c0d7588bc13f286db63027bd9e006d9d9d31270a169917def3817455",
+          "proofs/INC-20261220-novel_stg/STG-H1_bundle.json": "9d63c06d07ad4da69647142c0b84d9920082a6d536d8a7e665a670d22f9329f4",
+          "proofs/INC-20261220-novel_stg/STG-H1_discrepancy.sql": "06afb05e03b5c079ceab52ef3d9a0731a28c3a8b9c0b347a311cc065a1be218a"
         }
       },
       "query": "sha256 of proof artifacts",
-      "ts": "2026-12-23T10:07:37.927+00:00",
-      "sha256": "15b4dfb09b1663d3eb994152941c07b0894b45a838eec6075a68e7d103d57a93",
+      "ts": "2026-12-27T12:46:43.320+00:00",
+      "sha256": "fac657d22ce3b49d8277803cfc89ab73e531d85a3d688d5ef919672269c2b4f0",
       "summary": "3 proof artifact(s) hashed for INC-20261220-novel_stg",
       "result": {
-        "proofs/INC-20261220-novel_stg/STG-H1_test_proof.py": "d045ffbb484121dc7319bfc58cf301bcd32d4f280bc0bdab57979922f76c73bc",
-        "proofs/INC-20261220-novel_stg/STG-H1_bundle.json": "dc2c8e0fb446bc49bcca20a36173a006b0c66fbdb4ff7c8c445863b2b802de33",
-        "proofs/INC-20261220-novel_stg/STG-H1_discrepancy.sql": "68a9eb33fdd57734467d6292fbc747a23314ca6278ce8a8c65dc6637cd9cae29"
+        "proofs/INC-20261220-novel_stg/STG-H1_test_proof.py": "8de8a373c0d7588bc13f286db63027bd9e006d9d9d31270a169917def3817455",
+        "proofs/INC-20261220-novel_stg/STG-H1_bundle.json": "9d63c06d07ad4da69647142c0b84d9920082a6d536d8a7e665a670d22f9329f4",
+        "proofs/INC-20261220-novel_stg/STG-H1_discrepancy.sql": "06afb05e03b5c079ceab52ef3d9a0731a28c3a8b9c0b347a311cc065a1be218a"
       },
-      "prev": "3c458b84d175a107e3cf1b40330d7a8eda8e641b7ec045767b95e04c02220fd1"
+      "prev": "e34507a3206df2f7a1580e76060443570cce07071d7bcc9c1a95b7164768963f"
     }
   ],
   "envelope": {
     "algorithm": "sha256",
-    "evidence_head": "15b4dfb09b1663d3eb994152941c07b0894b45a838eec6075a68e7d103d57a93",
-    "sha256": "ad70c93988cc73cac92147c96834c3174a2c0953d4cfa86450853cae75bfac18"
+    "evidence_head": "fac657d22ce3b49d8277803cfc89ab73e531d85a3d688d5ef919672269c2b4f0",
+    "sha256": "24d74280b4c7e6c8bf74977698fdd7d972f6aa0d05b48b7b9927fd5ad2b85a64"
   }
 }
