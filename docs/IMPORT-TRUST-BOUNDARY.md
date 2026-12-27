@@ -53,3 +53,9 @@ using the machine's local timezone. The displayed timeline continues to mark
 naive source timestamps as timezone unknown. Arbitrary imported timestamp
 schemas and unspecified source timezone conventions are outside the reviewed
 synthetic contract.
+
+The pinned DuckDB version shares its configuration lock across connections to a
+database instance. Chronicle sets the fixed UTC global instance setting before
+locking and verifies each session; an already locked instance is accepted only
+if the session's UTC and security settings exactly match. Mismatches close and
+refuse the new connection; Chronicle never unlocks or changes host timezone.

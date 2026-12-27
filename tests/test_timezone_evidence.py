@@ -76,24 +76,98 @@ def test_offsetless_or_invalid_external_observation_is_scoped_gap(tmp_path, valu
     finally:
         c.close()
 
-@pytest.mark.parametrize("fail_at", [1, 2, 3])
+@pytest.mark.parametrize("fail_at", [1, 2, 3, 4])
 def test_lock_utc_closes_connection_if_setup_or_readback_fails(fail_at):
     class Broken:
         calls = 0
         closed = False
         def execute(self, query):
             self.calls += 1
-            if self.calls == fail_at and fail_at != 3:
+            if self.calls == fail_at and fail_at != 4:
                 raise RuntimeError("fixture failure")
             return self
         def fetchone(self):
-            return ("Asia/Kolkata", True, False, False, False)
+            return ("Asia/Kolkata", False, False, False, False) if self.calls == 1 else ("Asia/Kolkata", True, False, False, False)
         def close(self):
             self.closed = True
     con = Broken()
     with pytest.raises(RuntimeError):
         readonly.lock_utc(con)
     assert con.closed and con.calls == fail_at
+
+
+@pytest.mark.parametrize("settings", [
+    ("Asia/Kolkata", True, False, False, False),
+    ("UTC", True, True, False, False),
+    ("UTC", False, False, True, False),
+    ("UTC", False, False, False, True),
+    ("UTC", False, True, False, False),
+])
+def test_lock_utc_rejects_mismatch_before_any_set(settings):
+    class Mismatch:
+        calls = []
+        closed = False
+        def execute(self, query):
+            self.calls.append(query)
+            return self
+        def fetchone(self):
+            return settings
+        def close(self):
+            self.closed = True
+    con = Mismatch()
+    with pytest.raises(RuntimeError):
+        readonly.lock_utc(con)
+    assert con.closed
+    assert con.calls == [readonly._SETUP_READBACK]
+
+
+DUAL_PROBE = r'''
+import hashlib
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import duckdb
+from investigator import readonly
+p=Path(sys.argv[1])
+with duckdb.connect(str(p)) as writer:
+    writer.execute("create table synthetic(i int); insert into synthetic values (1)")
+before=hashlib.sha256(p.read_bytes()).hexdigest()
+with ThreadPoolExecutor(max_workers=2) as pool:
+    a,b=list(pool.map(lambda _:readonly.connect(p),range(2)))
+try:
+    for c in (a,b):
+        assert c.execute(readonly._SETUP_READBACK).fetchone()==readonly._LOCKED_UTC
+        assert c.execute("select i from synthetic").fetchall()==[(1,)]
+        for sql in ("SET GLOBAL TimeZone='Asia/Kolkata'", "SET enable_external_access=true",
+                    "insert into synthetic values (2)"):
+            try: c.execute(sql)
+            except duckdb.Error: pass
+            else: raise AssertionError("locked read-only connection admitted mutation")
+    assert hashlib.sha256(p.read_bytes()).hexdigest()==before
+finally:
+    a.close();b.close()
+# Independently prelocked wrong global timezone is never reconfigured or
+# silently accepted. The existing connection stays locked and unchanged.
+bad=duckdb.connect(str(p),read_only=True,config=readonly.CONFIG.copy())
+try:
+    bad.execute("SET GLOBAL TimeZone='Asia/Kolkata'")
+    bad.execute("SET lock_configuration=true")
+    try: readonly.connect(p)
+    except RuntimeError: pass
+    else: raise AssertionError("mismatching locked instance was accepted")
+    assert bad.execute(readonly._SETUP_READBACK).fetchone()==("Asia/Kolkata",True,False,False,False)
+finally:
+    bad.close()
+'''
+
+
+@pytest.mark.parametrize("zone", ["UTC", "Asia/Kolkata", "America/Los_Angeles"])
+def test_two_connections_share_locked_utc_and_remain_readonly(tmp_path,zone):
+    env=dict(os.environ,TZ=zone,PYTHONDONTWRITEBYTECODE="1",
+             OMP_NUM_THREADS="1",OPENBLAS_NUM_THREADS="1")
+    p=subprocess.run([sys.executable,"-c",DUAL_PROBE,str(tmp_path/"dual.duckdb")],
+                     cwd=REPO,env=env,capture_output=True,text=True,timeout=30)
+    assert p.returncode==0,p.stderr
 
 
 PROFILE_PROBE = r'''
