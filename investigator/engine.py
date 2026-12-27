@@ -226,6 +226,72 @@ def _exact_build_addition(commit: dict, path: str, identifier: str, before: str,
         return False
 
 
+def _unchanged_build_model(before: str, after: str, batch_date: str) -> bool:
+    """Conservative equivalence: only inert leading SQL comment edits.
+
+    Preserve exact executable SQL and dbt config. Do not erase comments
+    inside a string, macro, or actual SQL expression. Never accept a changed
+    relation/column expression or a modified template merely because the
+    missing identifier still appears somewhere in the deployed source.
+    """
+    if before == after:
+        return True
+    def strip_prefix_comments(text):
+        lines = text.splitlines(keepends=True)
+        prefix = []
+        if lines and re.fullmatch(r"\s*\{\{\s*config\([^\n]*\)\s*\}\}\s*", lines[0]):
+            prefix.append(lines.pop(0))
+        while lines and lines[0].lstrip().startswith("--"):
+            line = lines.pop(0)
+            # SQL comments are not a license to execute Jinja template text.
+            if any(marker in line for marker in ("{{", "{%", "{#", "}}", "%}", "#}")):
+                return None
+        return "".join(prefix + lines)
+    a,b=strip_prefix_comments(before),strip_prefix_comments(after)
+    if a is None or b is None or a!=b:
+        return False
+    import sqlglot
+    from sqlglot import exp
+    from .proof import render_model
+    try:
+        trees_a=sqlglot.parse(render_model(before,batch_date),read="duckdb")
+        trees_b=sqlglot.parse(render_model(after,batch_date),read="duckdb")
+        return (len(trees_a)==len(trees_b)==1 and isinstance(trees_a[0],exp.Select)
+                and isinstance(trees_b[0],exp.Select)
+                and trees_a[0].sql(dialect="duckdb",comments=False)==trees_b[0].sql(dialect="duckdb",comments=False))
+    except (sqlglot.errors.ParseError,ValueError,TypeError,AttributeError):
+        return False
+
+
+def _continuous_deployed_model(tb, commits, faulty_sha, deployed_sha, path, faulty_content, batch_date):
+    """Check each exact descendant in the bounded linear parent chain.
+
+    Endpoints alone cannot distinguish an uninterrupted fault from removal
+    and later reintroduction. Missing revision, merge or unrelated semantic
+    changes fail closed; each attempted read remains cited.
+    """
+    refs=[]
+    by_sha={c.get("sha"):c for c in commits}
+    if len(by_sha)!=len(commits):
+        return False,refs
+    seen=set();cursor=deployed_sha
+    while cursor!=faulty_sha:
+        if cursor in seen or len(seen)>=200 or cursor not in by_sha:
+            return False,refs
+        seen.add(cursor); entry=by_sha[cursor]; parents=entry.get("parents")
+        if not isinstance(parents,list) or len(parents)!=1 or entry.get("parent_sha")!=parents[0]:
+            return False,refs
+        try:
+            ev,model=tb.call("git_show",sha=cursor,path=path)
+            refs.append(ev)
+            if model.get("sha")!=cursor or model.get("path")!=path or not _unchanged_build_model(faulty_content,model["content"],batch_date):
+                return False,refs
+        except (ToolError,OSError,ValueError,KeyError,TypeError,AttributeError):
+            return False,refs
+        cursor=parents[0]
+    return True,refs
+
+
 def operational_checks(tb: Toolbox, batch_date: str, runs: list[dict], runs_ev: str, base: dict,
                        alert: dict | None = None) -> dict:
     issues, gaps = [], []
@@ -300,16 +366,15 @@ def operational_checks(tb: Toolbox, batch_date: str, runs: list[dict], runs_ev: 
                                 if l["commit"] == run["git_sha"]:
                                     established = True
                                 else:
-                                    # For a later deployed revision, the exact
-                                    # model must still match the implicated edit.
+                                    # Verify reachability and every intervening
+                                    # model revision; immutable code except inert
+                                    # leading comments, never just an endpoint match.
                                     ancestry_ev, ancestry = tb.call("git_ancestor", ancestor=l["commit"], deployed=run["git_sha"])
-                                    deployed_ev, deployed = tb.call("git_show", sha=run["git_sha"], path=file_path)
-                                    deployment_refs = [ancestry_ev, deployed_ev]
-                                    established = (ancestry.get("ancestor") == l["commit"] and
-                                                   ancestry.get("deployed") == run["git_sha"] and
-                                                   ancestry.get("reachable") is True and
-                                                   deployed.get("sha") == run["git_sha"] and deployed.get("path") == file_path and
-                                                   deployed.get("content") == after["content"])
+                                    deployment_refs = [ancestry_ev]
+                                    if (ancestry.get("ancestor") == l["commit"] and
+                                            ancestry.get("deployed") == run["git_sha"] and ancestry.get("reachable") is True):
+                                        established, chain_refs = _continuous_deployed_model(tb,ch["commits"],l["commit"],run["git_sha"],file_path,after["content"],batch_date)
+                                        deployment_refs.extend(chain_refs)
                     except (ToolError, OSError, ValueError, KeyError, TypeError):
                         # The prior error/diff correlation remains an unvalidated lead.
                         pass

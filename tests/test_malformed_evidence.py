@@ -208,7 +208,7 @@ def test_required_source_failure_has_precise_safe_locator(tmp_path, source, payl
     assert any(source in g["gap"] for g in r["evidence_gaps"])
 
 
-@pytest.mark.parametrize("mode", ["exact", "later_unchanged", "generic", "wrong_model", "stale_revision", "comment_only", "gap_generic", "gap_exact"])
+@pytest.mark.parametrize("mode", ["exact", "later_unchanged", "later_comment", "later_relation", "later_replace", "later_reintroduced", "generic", "wrong_model", "stale_revision", "comment_only", "gap_generic", "gap_exact"])
 def test_failed_build_cites_exact_model_before_after(tmp_path, mode):
     _source(tmp_path, {PREV: 1, DAY: 1})
     git = tmp_path / "pipeline_repo"
@@ -234,6 +234,18 @@ def test_failed_build_cites_exact_model_before_after(tmp_path, mode):
     if mode == "later_unchanged":
         (git / "README.md").write_text("unrelated synthetic documentation\n")
         deployed = commit_file("README.md", "unrelated docs")
+    elif mode == "later_comment":
+        f.write_text("-- synthetic review comment\n"+faulty_sql)
+        deployed=commit_file(relative,"comment only")
+    elif mode == "later_relation":
+        f.write_text(faulty_sql.replace("raw.ingested_events","raw.other_events"))
+        deployed=commit_file(relative,"replace source relation")
+    elif mode == "later_replace":
+        f.write_text(faulty_sql.replace("cod_amount,","cast(cod_amount as varchar),"))
+        deployed=commit_file(relative,"replace projected expression")
+    elif mode == "later_reintroduced":
+        f.write_text(good_sql);commit_file(relative,"remove unsupported projection")
+        f.write_text(faulty_sql);deployed=commit_file(relative,"reintroduce unsupported projection")
     elif mode == "stale_revision":
         f.write_text("select event_id, batch_date from raw.ingested_events\n")
         deployed = commit_file(relative, "remove unsupported projection")
@@ -249,10 +261,16 @@ def test_failed_build_cites_exact_model_before_after(tmp_path, mode):
     if mode in ("gap_generic", "gap_exact"):
         (tmp_path / "iam" / "audit.jsonl").write_text("")
     r, review = _report(tmp_path, "incident")
+    if mode in ("later_replace", "later_reintroduced"):
+        # Competing addition matches are explicitly ambiguous; record the
+        # failed run but do not select either revision or recommend an edit.
+        assert not any(c.get("establishes_cause") for c in r["root_causes"])
+        assert not review["recommendations"]
+        return
     lead = next(c for c in r["root_causes"] if c["category"] == "build_break")
     assert lead["stage"] == "stg_shipment_events" and lead["source_file"] == relative
     cited = [e for e in r["evidence"] if e["id"] in lead["supporting"] and e["tool"] == "git_show"]
-    expected = {before, after, deployed} if mode in ("later_unchanged", "stale_revision") else {before, after}
+    expected = {before, after, deployed} if mode in ("later_unchanged", "later_comment", "later_relation", "later_replace", "stale_revision") else {before, after}
     assert {e["result"]["sha"] for e in cited} == expected
     assert all(e["result"]["path"] == relative for e in cited)
     assert lead["proof"]["reproduced"] is False
@@ -260,7 +278,7 @@ def test_failed_build_cites_exact_model_before_after(tmp_path, mode):
     assert set(r["domains"]) >= {"operational"}
     assert {event["kind"] for event in r["timeline"]} >= {"run_started", "run_finished", "alert_received", "git_author_time"}
     assert r["causal_chain"][0]["reproduced"] is False
-    exact = mode in ("exact", "later_unchanged", "gap_exact")
+    exact = mode in ("exact", "later_unchanged", "later_comment", "gap_exact")
     assert lead["establishes_cause"] is exact
     if exact:
         assert lead["role"] == "cause"
@@ -341,3 +359,20 @@ def test_blank_identity_does_not_hide_300_valid_losses_in_later_boundary(tmp_pat
     review = package.build(path, tmp_path)
     assert review["status"] == "insufficient_evidence" and not review["recommendations"]
     assert package.verify(review, tmp_path) == review
+
+
+def test_deployed_model_checks_every_intermediate_revision():
+    from investigator.engine import _continuous_deployed_model, _unchanged_build_model
+    code="{{ config(materialized='table') }}\nselect event_id, cod_amount from raw.ingested_events\n"
+    comment=code.replace("select", "-- independent review note\nselect",1)
+    assert _unchanged_build_model(code,comment,DAY)
+    assert not _unchanged_build_model(code,comment.replace("review note","{{ dangerous() }}"),DAY)
+    assert not _unchanged_build_model(code,code.replace("materialized='table'","materialized='view'"),DAY)
+    commits=[{"sha":"new","parent_sha":"mid","parents":["mid"]},{"sha":"mid","parent_sha":"fault","parents":["fault"]}]
+    class TB:
+        def __init__(self,mid):self.mid=mid
+        def call(self,name,sha,path):
+            assert name=="git_show"; return sha,{"sha":sha,"path":path,"content":comment if sha=="new" else self.mid}
+    assert _continuous_deployed_model(TB(code),commits,"fault","new","model.sql",code,DAY)==(True,["new","mid"])
+    assert _continuous_deployed_model(TB(code.replace(", cod_amount","")),commits,"fault","new","model.sql",code,DAY)==(False,["new","mid"])
+    assert not _continuous_deployed_model(TB(code),commits[:1],"fault","new","model.sql",code,DAY)[0]
