@@ -41,3 +41,15 @@ is separate. The following checks are defense in depth, not a security sandbox.
 No claims of arbitrary hostile repository, production connector, confidentiality,
 authenticated provenance or unrestricted SQL resource isolation follow from
 these checks.
+
+## Timestamp basis
+
+The generated warehouse stores run start/finish as UTC-naive TIMESTAMP values;
+IAM and reference-load source events carry explicit ISO-8601 offsets. The
+locked DuckDB investigation/materialisation and replay sessions use UTC
+independent of the host timezone. Offset-less or date-only IAM/reference
+observations create a scoped source gap instead of being silently interpreted
+using the machine's local timezone. The displayed timeline continues to mark
+naive source timestamps as timezone unknown. Arbitrary imported timestamp
+schemas and unspecified source timezone conventions are outside the reviewed
+synthetic contract.

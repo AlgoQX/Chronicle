@@ -29,6 +29,8 @@ from pathlib import Path
 
 import duckdb
 
+from .readonly import lock_utc
+
 # Launcher run as root inside a fresh user + mount + network + PID namespace (unshare -rmnpf --mount-proc).
 # 1. Every mount is remounted read-only (the root first, then each submount).
 # 2. Read-only empty tmpfs is mounted over /home, /mnt, /tmp, /root, /run, /var/tmp, /dev/shm, /srv,
@@ -232,8 +234,8 @@ def sql_replay(upstream_name: str, rows: list[dict], reference: list[dict], mode
 
     Each input row (minus declared filters) is expected once, either in the model output or in the
     rejection model. Duplicates and ids that appear from nowhere count against the version too."""
-    con = duckdb.connect(":memory:", config={"enable_external_access": "false", "lock_configuration": "true",
-                                             "autoinstall_known_extensions": "false", "autoload_known_extensions": "false"})
+    con = lock_utc(duckdb.connect(":memory:", config={"enable_external_access": "false",
+                       "autoinstall_known_extensions": "false", "autoload_known_extensions": "false"}))
     try:
         _load(con, "upstream_raw", rows)
         ts = "cast(event_ts as timestamp) as event_ts, " if cast_ts else ""

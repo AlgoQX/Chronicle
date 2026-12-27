@@ -11,14 +11,38 @@ CONFIG = {
     "memory_limit": "512MB",
     "threads": "2",
     "max_temp_directory_size": "0B",
-    "lock_configuration": "true",
     "autoinstall_known_extensions": "false",
     "autoload_known_extensions": "false",
 }
 
 
+def lock_utc(con):
+    # DuckDB's TimeZone is a session setting, not an accepted initial config
+    # key on the pinned version. External access and extensions are already
+    # disabled at connection creation. Execute only these constant SETs
+    # before any source query, then freeze the configuration.
+    try:
+        con.execute("SET TimeZone = 'UTC'")
+        con.execute("SET lock_configuration = true")
+        # Query only the system catalog's built-in setting reader after
+        # locking, not an imported macro or user-defined relation.
+        effective = con.execute(
+            "select system.main.current_setting('TimeZone'), "
+            "system.main.current_setting('lock_configuration'), "
+            "system.main.current_setting('enable_external_access'), "
+            "system.main.current_setting('autoload_known_extensions'), "
+            "system.main.current_setting('autoinstall_known_extensions')"
+        ).fetchone()
+        if effective != ("UTC", True, False, False, False):
+            raise RuntimeError("failed to establish locked UTC DuckDB settings")
+        return con
+    except BaseException:
+        con.close()
+        raise
+
+
 def connect(snapshot_db: Path, *, read_only: bool = True) -> duckdb.DuckDBPyConnection:
-    return duckdb.connect(str(snapshot_db), read_only=read_only, config=CONFIG.copy())
+    return lock_utc(duckdb.connect(str(snapshot_db), read_only=read_only, config=CONFIG.copy()))
 
 
 def reject_user_macros(con):

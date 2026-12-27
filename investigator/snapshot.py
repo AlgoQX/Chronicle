@@ -281,9 +281,18 @@ def build(runtime_root: Path, incident_id: str, batch_date: str | None = None) -
         return rows
 
     def valid_timestamp(value):
+        # IAM and reference load timestamps are source-event instants. The
+        # generated ops.pipeline_runs TIMESTAMP is a distinct UTC-naive
+        # contract, but an external audit/reference row without an explicit
+        # offset cannot be interpreted as an instant. Record a scoped gap.
+        if not isinstance(value, str) or not re.fullmatch(
+                r"[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}"
+                r"(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])", value):
+            return False
         try:
-            return isinstance(value, str) and bool(dt.datetime.fromisoformat(value.replace("Z", "+00:00")))
-        except ValueError:
+            parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+            return parsed.utcoffset() is not None
+        except (ValueError, OverflowError):
             return False
 
     audit_keys = ("ts", "actor", "action", "principal", "resource", "added", "removed", "source_commit")
