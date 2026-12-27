@@ -186,6 +186,46 @@ def _failure_lines(lines: list) -> tuple[list[dict], list[dict]]:
     return unrec, rec
 
 
+def _build_error_witness(output: str) -> tuple[str, str] | None:
+    """Only the concrete dbt model + missing-column binder error is diagnostic."""
+    text = re.sub(r"\x1b\[[0-9;]*m", "", output)
+    models = set(re.findall(r"\bin model ([A-Za-z_][A-Za-z0-9_]*) \(models/\1\.sql\)", text))
+    ids = set(re.findall(r'Binder Error: Referenced column "([A-Za-z_][A-Za-z0-9_]*)" not found', text))
+    if len(models) != 1 or len(ids) != 1:
+        return None
+    return next(iter(models)), next(iter(ids))
+
+
+def _exact_build_addition(commit: dict, path: str, identifier: str, before: str, after: str, batch_date: str) -> bool:
+    """Require the same bare identifier addition in the retrieved diff and files."""
+    file_diff = next((part for part in commit["diff"].split("diff --git ")
+                      if part.startswith(f"a/{path} b/{path}\n")), "")
+    line_pattern = r"\s*" + re.escape(identifier) + r"\s*,?\s*"
+    added = [line[1:] for line in file_diff.splitlines()
+             if line.startswith("+") and not line.startswith("+++")]
+    changed = [line[2:] for line in difflib.ndiff(before.splitlines(), after.splitlines())
+               if line.startswith("+ ")]
+    if not (any(re.fullmatch(line_pattern, line) for line in added)
+            and any(re.fullmatch(line_pattern, line) for line in changed)):
+        return False
+    # The textual addition could be inside a multiline comment or string.
+    # Parse only (no execution) the supported rendered model and require an
+    # actual new bare projection column in its sole top-level SELECT.
+    import sqlglot
+    from sqlglot import exp
+    from .proof import render_model
+    try:
+        def projected(text):
+            trees = sqlglot.parse(render_model(text, batch_date), read="duckdb")
+            if len(trees) != 1 or not isinstance(trees[0], exp.Select):
+                return None
+            return sum(isinstance(node, exp.Column) and not node.table and node.name == identifier
+                       for node in trees[0].expressions)
+        return projected(before) == 0 and projected(after) == 1
+    except (sqlglot.errors.ParseError, ValueError, TypeError, AttributeError):
+        return False
+
+
 def operational_checks(tb: Toolbox, batch_date: str, runs: list[dict], runs_ev: str, base: dict,
                        alert: dict | None = None) -> dict:
     issues, gaps = [], []
@@ -215,6 +255,11 @@ def operational_checks(tb: Toolbox, batch_date: str, runs: list[dict], runs_ev: 
         if lh:
             ch_ev, ch = tb.call("git_changes", since=lh["git_sha"], until=run["git_sha"], paths=None)
             idents = set(re.findall(r'"([A-Za-z_][A-Za-z0-9_]*)"', excerpt)) | set(re.findall(r"column \W?([A-Za-z_][A-Za-z0-9_]*)", excerpt))
+            binder = _build_error_witness(out) if len(err) == 1 else None
+            if binder:
+                # Avoid matching unrelated identifiers appearing elsewhere in
+                # the dbt output (for example candidate binding suggestions).
+                idents = {binder[1]}
             leads = []
             for cm in ch["commits"]:
                 added = "\n".join(l[1:] for l in cm["diff"].splitlines() if l.startswith("+") and not l.startswith("+++"))
@@ -228,28 +273,64 @@ def operational_checks(tb: Toolbox, batch_date: str, runs: list[dict], runs_ev: 
                 # not proof that the build succeeds. Only inspect a unique SQL file
                 # already returned by bounded, validated Git history.
                 diff_cites, stage, file_path = [], None, None
+                established, deployment_refs = False, []
                 files = [f for f in l["files"] if re.fullmatch(r"dbt/models/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.sql", f)]
                 if len(files) == 1 and l.get("parent_sha"):
                     try:
                         after_ev, after = tb.call("git_show", sha=l["commit"], path=files[0])
                         before_ev, before = tb.call("git_show", sha=l["parent_sha"], path=files[0])
+                        if (after.get("sha") != l["commit"] or before.get("sha") != l["parent_sha"]
+                                or after.get("path") != files[0] or before.get("path") != files[0]):
+                            raise ToolError("source revision witness mismatch")
                         changed = [line[2:] for line in difflib.ndiff(before["content"].splitlines(), after["content"].splitlines())
                                    if line.startswith("+ ") and not line[2:].lstrip().startswith(("--", "/*", "*"))]
                         if all(any(re.search(rf"\b{re.escape(i)}\b", line) for line in changed) for i in l["matches_error"]):
                             diff_cites, file_path = [before_ev, after_ev], files[0]
                             stage = file_path.rsplit("/", 1)[-1].removesuffix(".sql")
+                            cm = next(c for c in ch["commits"] if c["sha"] == l["commit"])
+                            exact_failed = (run.get("status") == "failed" and
+                                            sum(r["batch_date"] == batch_date for r in runs) == 1)
+                            exact_parent = (cm.get("parents") == [l["parent_sha"]] and l["parent_sha"] != l["commit"])
+                            strict = (binder is not None and stage == binder[0] and
+                                      file_path == f"dbt/models/{binder[0]}.sql" and
+                                      exact_failed and exact_parent and
+                                      ch.get("deployment_relation") == "forward" and
+                                      _exact_build_addition(cm, file_path, binder[1], before["content"], after["content"], batch_date))
+                            if strict:
+                                if l["commit"] == run["git_sha"]:
+                                    established = True
+                                else:
+                                    # For a later deployed revision, the exact
+                                    # model must still match the implicated edit.
+                                    ancestry_ev, ancestry = tb.call("git_ancestor", ancestor=l["commit"], deployed=run["git_sha"])
+                                    deployed_ev, deployed = tb.call("git_show", sha=run["git_sha"], path=file_path)
+                                    deployment_refs = [ancestry_ev, deployed_ev]
+                                    established = (ancestry.get("ancestor") == l["commit"] and
+                                                   ancestry.get("deployed") == run["git_sha"] and
+                                                   ancestry.get("reachable") is True and
+                                                   deployed.get("sha") == run["git_sha"] and deployed.get("path") == file_path and
+                                                   deployed.get("content") == after["content"])
                     except (ToolError, OSError, ValueError, KeyError, TypeError):
                         # The prior error/diff correlation remains an unvalidated lead.
                         pass
                 issue["leads"].append({
                     "id": "OPS-H1", "category": "build_break", "stage": stage, "finding": None,
                     "source_file": file_path,
-                    "statement": (f"Commit {l['commit'][:8]} ('{l['subject']}') added {', '.join(l['matches_error'])}, "
-                                  f"which the failing dbt run reports as the error."),
-                    "cites": [err_ev, ch_ev, *diff_cites], "critic": [
-                        _check("asiddha", "pass", "the error text and the commit diff are both in the evidence store", err_ev),
-                        _check("viruddha", "pass", f"the only commit since the last healthy run that adds "
-                                                   f"{', '.join(l['matches_error'])} is {l['commit'][:8]}", ch_ev)],
+                    "establishes_cause": established,
+                    "statement": (f"Captured dbt binder error identifies missing column {binder[1]} in model {binder[0]}; "
+                                  f"the exact deployed model contains the column added by commit {l['commit'][:8]}. "
+                                  "This is an evidence-linked build diagnosis, not an executed repair."
+                                  if established else
+                                  f"Possible contribution from commit {l['commit'][:8]} ('{l['subject']}'): "
+                                  f"the changed identifier {', '.join(l['matches_error'])} correlates with captured error text. "
+                                  "The exact deployed build cause is not established."),
+                    "cites": [runs_ev, err_ev, ch_ev, *diff_cites, *deployment_refs], "critic": [
+                        _check("asiddha", "pass" if established else "n/a",
+                               "captured failed run, concrete binder model/column error and exact source revision agree"
+                               if established else "the complete exact deployed build witness is unavailable", err_ev),
+                        _check("viruddha", "pass" if established else "n/a",
+                               "unique matching commit and deployed file corroborate the exact identifier addition"
+                               if established else "the correlation alone cannot exclude rival causes", ch_ev)],
                     "proof": {"reproduced": False, "sql": None, "detail": "", "limitations": [
                         "Matched by the identifier named in the dbt error; the build was not re-run.",
                         "Exact model source before/after is cited for review." if diff_cites else

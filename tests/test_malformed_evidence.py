@@ -208,35 +208,70 @@ def test_required_source_failure_has_precise_safe_locator(tmp_path, source, payl
     assert any(source in g["gap"] for g in r["evidence_gaps"])
 
 
-def test_failed_build_cites_exact_model_before_after(tmp_path):
+@pytest.mark.parametrize("mode", ["exact", "later_unchanged", "generic", "wrong_model", "stale_revision", "comment_only", "gap_generic", "gap_exact"])
+def test_failed_build_cites_exact_model_before_after(tmp_path, mode):
     _source(tmp_path, {PREV: 1, DAY: 1})
     git = tmp_path / "pipeline_repo"
     relative = "dbt/models/stg_shipment_events.sql"
     f = git / relative
-    f.write_text("select event_id from raw.ingested_events\n")
-    subprocess.run(["git", "-C", str(git), "add", relative], check=True)
-    subprocess.run(["git", "-C", str(git), "-c", "user.name=Synthetic QA", "-c", "user.email=qa@example.invalid", "commit", "-qm", "working model"], check=True)
-    before = subprocess.check_output(["git", "-C", str(git), "rev-parse", "HEAD"], text=True).strip()
-    f.write_text("select event_id, cod_amount from raw.ingested_events\n")
-    subprocess.run(["git", "-C", str(git), "add", relative], check=True)
-    subprocess.run(["git", "-C", str(git), "-c", "user.name=Synthetic QA", "-c", "user.email=qa@example.invalid", "commit", "-qm", "broken model"], check=True)
-    after = subprocess.check_output(["git", "-C", str(git), "rev-parse", "HEAD"], text=True).strip()
+
+    def commit_file(path, message):
+        subprocess.run(["git", "-C", str(git), "add", path], check=True)
+        subprocess.run(["git", "-C", str(git), "-c", "user.name=Synthetic QA", "-c", "user.email=qa@example.invalid",
+                        "commit", "-qm", message], check=True)
+        return subprocess.check_output(["git", "-C", str(git), "rev-parse", "HEAD"], text=True).strip()
+
+    good_sql = "select\n    event_id,\n    batch_date\nfrom raw.ingested_events\n"
+    if mode == "comment_only":
+        good_sql += "/* synthetic comment\n*/\n"
+    f.write_text(good_sql)
+    before = commit_file(relative, "working model")
+    faulty_sql = (good_sql.replace("/* synthetic comment\n", "/* synthetic comment\n    cod_amount,\n")
+                  if mode == "comment_only" else good_sql.replace("    event_id,\n", "    event_id,\n    cod_amount,\n"))
+    f.write_text(faulty_sql)
+    after = commit_file(relative, "broken model")
+    deployed = after
+    if mode == "later_unchanged":
+        (git / "README.md").write_text("unrelated synthetic documentation\n")
+        deployed = commit_file("README.md", "unrelated docs")
+    elif mode == "stale_revision":
+        f.write_text("select event_id, batch_date from raw.ingested_events\n")
+        deployed = commit_file(relative, "remove unsupported projection")
     con = duckdb.connect(str(tmp_path / "warehouse.duckdb"))
     con.execute("update ops.pipeline_runs set git_sha=? where batch_date=?", [before, PREV])
-    con.execute("update ops.pipeline_runs set git_sha=?, status='failed' where batch_date=?", [after, DAY]); con.close()
+    con.execute("update ops.pipeline_runs set git_sha=?, status='failed' where batch_date=?", [deployed, DAY]); con.close()
     (tmp_path / "dbt_logs").mkdir()
-    (tmp_path / "dbt_logs" / f"failed-{DAY}.txt").write_text('Binder Error: column "cod_amount" not found\n')
+    model = "fct_shipment_events" if mode == "wrong_model" else "stg_shipment_events"
+    error = f'Database Error in model {model} (models/{model}.sql)\nBinder Error: Referenced column "cod_amount" not found in FROM clause!\n'
+    if mode in ("generic", "gap_generic"):
+        error = 'Binder Error: column "cod_amount" not found\n'
+    (tmp_path / "dbt_logs" / f"failed-{DAY}.txt").write_text(error)
+    if mode in ("gap_generic", "gap_exact"):
+        (tmp_path / "iam" / "audit.jsonl").write_text("")
     r, review = _report(tmp_path, "incident")
-    cause = next(c for c in r["root_causes"] if c["category"] == "build_break")
-    assert cause["stage"] == "stg_shipment_events" and cause["source_file"] == relative
-    cited = [e for e in r["evidence"] if e["id"] in cause["supporting"] and e["tool"] == "git_show"]
-    assert {e["result"]["sha"] for e in cited} == {before, after}
+    lead = next(c for c in r["root_causes"] if c["category"] == "build_break")
+    assert lead["stage"] == "stg_shipment_events" and lead["source_file"] == relative
+    cited = [e for e in r["evidence"] if e["id"] in lead["supporting"] and e["tool"] == "git_show"]
+    expected = {before, after, deployed} if mode in ("later_unchanged", "stale_revision") else {before, after}
+    assert {e["result"]["sha"] for e in cited} == expected
     assert all(e["result"]["path"] == relative for e in cited)
-    assert cause["proof"]["reproduced"] is False
+    assert lead["proof"]["reproduced"] is False
     assert r["affected_dates"][0]["batch_date"] == DAY
     assert set(r["domains"]) >= {"operational"}
     assert {event["kind"] for event in r["timeline"]} >= {"run_started", "run_finished", "alert_received", "git_author_time"}
     assert r["causal_chain"][0]["reproduced"] is False
+    exact = mode in ("exact", "later_unchanged", "gap_exact")
+    assert lead["establishes_cause"] is exact
+    if exact:
+        assert lead["role"] == "cause"
+        assert review["recommendations"] and review["recommendations"][0]["change_type"] == "operational_restore"
+        assert review["recommendations"][0]["validation"]["status"] == "needs_review"
+        assert not review["recommendations"][0]["approval_eligibility"]["eligible"]
+    else:
+        assert lead["role"] == "lead or observation" and lead["confidence"] <= .4
+        assert not review["recommendations"]
+    if mode in ("gap_generic", "gap_exact"):
+        assert any("iam/audit.jsonl" in g["gap"] for g in r["evidence_gaps"])
 
 
 @pytest.mark.parametrize("source,payload,failure", [

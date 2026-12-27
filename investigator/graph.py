@@ -240,6 +240,8 @@ def assess_operational(s: State) -> State:
     hyps = []
     for i in issues:
         for lead in i.get("leads", []):
+            # Operational observations are leads unless explicitly corroborated.
+            lead["establishes_cause"] = lead.get("establishes_cause") is True
             lead["confidence"] = engine.confidence(lead)
             hyps.append(lead)
     return {"hypotheses": hyps, "verdict": verdict, "summary": " ".join(parts), "contexts": [],
