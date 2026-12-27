@@ -9,11 +9,12 @@ from remediation import validation
 from remediation.planner import recommend
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+ARCHIVED = Path(__file__).resolve().parent / "fixtures" / "archived_examples"
 
 
-def load_example(name, tmp_path):
+def load_example(name, tmp_path, *, archived=False):
     root = tmp_path / name
-    shutil.copytree(EXAMPLES / name, root)
+    shutil.copytree((ARCHIVED if archived else EXAMPLES) / name, root)
     report = json.loads(next((root / "reports").glob("*.json")).read_text())
     plans = recommend(report)["recommendations"]
     return root, report, plans
@@ -33,7 +34,7 @@ def test_actual_sealed_sql_control_validates_without_writing(tmp_path):
 
 
 def test_tampered_artifact_fails_closed(tmp_path, monkeypatch):
-    root, report, plans = load_example("novel_stg", tmp_path)
+    root, report, plans = load_example("novel_stg", tmp_path, archived=True)
     rec = next(r for r in plans if r["change_type"] == "code_revision")
     proof = report["root_causes"][0]["proof"]
     p = root / proof["test_path"]
@@ -45,7 +46,7 @@ def test_tampered_artifact_fails_closed(tmp_path, monkeypatch):
 
 
 def test_unsealed_and_forged_recommendation_fail_closed(tmp_path, monkeypatch):
-    root, report, plans = load_example("novel_stg", tmp_path)
+    root, report, plans = load_example("novel_stg", tmp_path, archived=True)
     rec = next(r for r in plans if r["change_type"] == "code_revision")
     monkeypatch.setattr(validation.replay, "sql_replay", lambda *a, **kw: pytest.fail("replayed unbound proposal"))
     changed = copy.deepcopy(report)
@@ -57,7 +58,7 @@ def test_unsealed_and_forged_recommendation_fail_closed(tmp_path, monkeypatch):
 
 
 def test_missing_log_fails_closed(tmp_path):
-    root, report, plans = load_example("novel_stg", tmp_path)
+    root, report, plans = load_example("novel_stg", tmp_path, archived=True)
     next((root / "reports").glob("*.jsonl")).unlink()
     assert validation.validate_recommendation(report, plans[0], root)["status"] == "blocked"
 
@@ -92,7 +93,7 @@ def test_literal_parser_does_not_execute_calls():
 
 
 def test_source_mutation_during_replay_blocks(tmp_path, monkeypatch):
-    root, report, plans = load_example("novel_stg", tmp_path)
+    root, report, plans = load_example("novel_stg", tmp_path, archived=True)
     rec = next(r for r in plans if r["change_type"] == "code_revision")
     original = validation.replay.sql_replay
     def change_source(*a, **kw):

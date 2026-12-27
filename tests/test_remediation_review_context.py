@@ -165,7 +165,7 @@ def test_permission_missing_independent_corroboration_not_change(tmp_path, kw):
 def test_archived_validated_sql_witness_needs_new_exact_diff_for_approval(tmp_path):
     from pathlib import Path
     import shutil
-    example = Path(__file__).resolve().parents[1] / "examples" / "novel_stg"
+    example = Path(__file__).resolve().parent / "fixtures" / "archived_examples" / "novel_stg"
     root = tmp_path / "legacy"
     shutil.copytree(example, root)
     report = next((root / "reports").glob("*.json"))
@@ -184,7 +184,7 @@ def test_archived_validated_sql_witness_needs_new_exact_diff_for_approval(tmp_pa
 def test_different_review_parent_cannot_use_validated_witness(tmp_path):
     from pathlib import Path
     import shutil
-    example = Path(__file__).resolve().parents[1] / "examples" / "novel_stg"
+    example = Path(__file__).resolve().parent / "fixtures" / "archived_examples" / "novel_stg"
     root = tmp_path / "wrong-parent"
     shutil.copytree(example, root)
     target = next((root / "reports").glob("*.json"))
