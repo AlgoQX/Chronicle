@@ -23,6 +23,7 @@ import hashlib
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -281,10 +282,16 @@ def run_snapshot(runtime_dir: Path, batch_date: str, alert_path: Path | None) ->
     if not runtime_dir.is_dir() or parent.is_relative_to(runtime_dir):
         print("Refusing: use an existing snapshot directory outside the judge output tree.")
         return 2
-    links = [p for p in runtime_dir.rglob("*") if p.is_symlink()]
-    if links:
-        print(f"Refusing: the snapshot contains {len(links)} symlink(s) (first: {links[0]}); "
-              "pass a plain directory.")
+    try:
+        # Refuse special files before copying or fingerprinting; never open
+        # imported FIFOs/devices/sockets, or traverse linked source paths.
+        for path in runtime_dir.rglob("*"):
+            mode = path.lstat().st_mode
+            if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode)):
+                print("Refusing: the snapshot contains a symlink or nonregular object; pass a plain directory.")
+                return 2
+    except OSError:
+        print("Refusing: the snapshot inventory could not be inspected.")
         return 2
     try:
         before = _tree_digest(runtime_dir)
