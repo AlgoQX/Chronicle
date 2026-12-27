@@ -35,10 +35,11 @@ def render(r: dict) -> str:
             L.append(f"| {inline(stamp) if stamp else 'Time unavailable'} | {inline(event.get('time_basis', 'not recorded'))} | {inline(context)} | {inline(event.get('evidence', []))} |")
         L.append("")
     if r.get("affected_dates"):
-        L += ["## Affected dates (observed violations)", "",
+        L += ["## Affected dates (observed violations and identity gaps)", "",
               "Dates are observed in captured evidence; historical causation and unobserved dates are not established.", ""]
         for day in r["affected_dates"]:
-            L.append(f"- {inline(day.get('batch_date'))}: {inline(day.get('evidence', []))}")
+            note = "; " + inline(day["observations"]) if day.get("observations") else ""
+            L.append(f"- {inline(day.get('batch_date'))}: {inline(day.get('evidence', []))}{note}")
         L.append("")
     if r.get("causal_chain"):
         L += ["## Causal chain (evidence-linked claims)", ""]

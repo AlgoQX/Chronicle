@@ -60,6 +60,24 @@ class TimelineTests(unittest.TestCase):
             report = seal({**legacy, field: [{"evidence": ["ev-9999"]}]}, s)
             self.assertTrue(any("ev-9999" in problem for problem in verify_report(report)), field)
 
+    def test_historical_rejection_ambiguity_is_gap_not_inferred_loss(self):
+        s = EvidenceStore()
+        old = s.record("reconcile", {"boundary": "stg", "batch_date": "2026-12-19"}, "",
+                       {"violated": True, "rejection_ambiguous": True, "missing": 0}, "ambiguous")
+        curr = s.record("reconcile", {"boundary": "stg", "batch_date": DAY}, "",
+                        {"violated": True, "missing": 1}, "observed")
+        s.record("reconcile", {"boundary": "unrelated", "batch_date": "2026-12-18"}, "",
+                 {"violated": True, "rejection_ambiguous": True}, "unrelated")
+        dates = affected_dates(s.items.values(), [{"stage": "stg", "evidence": [curr.id]}], [], DAY)
+        self.assertEqual([d["batch_date"] for d in dates], ["2026-12-19", DAY])
+        self.assertEqual(dates[0]["evidence"], [old.id])
+        self.assertIn("data loss is not inferred", dates[0]["observations"][0])
+        self.assertNotIn("observations", dates[1])
+        report = {"incident_id": "INC-test", "alert": {"name": "test"}, "verdict": "incident",
+                  "summary": "new", "root_causes": [], "affected_dates": dates}
+        self.assertIn("ambiguous rejection multiplicity; data loss is not inferred", render(report))
+        self.assertFalse(verify_report(seal(report, s)))
+
     def test_render_optional_sections(self):
         s = EvidenceStore()
         ev = s.record("runs", {}, "", [], "runs")

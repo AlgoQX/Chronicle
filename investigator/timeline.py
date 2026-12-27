@@ -121,22 +121,24 @@ def build_timeline(records, batch_date):
 
 def affected_dates(records, findings, issues, batch_date):
     """Observed dates for reported boundaries, not retrospective causal claims."""
-    found = {}
+    found, observations = {}, {}
     # The displayed boundary is an arrow label, but tool arguments use
     # the declared contract name (stage in the reported finding).
     stages = {f.get("stage") or f.get("boundary") for f in findings
               if isinstance(f, dict) and _text(f.get("stage") or f.get("boundary"))}
 
-    def add(day, refs):
+    def add(day, refs, ambiguous=False):
         if not _day(day):
             return
         for ref in refs:
             if isinstance(ref, str) and ref not in found.setdefault(day, []):
                 found[day].append(ref)
+        if ambiguous and day in found:
+            observations[day] = ["ambiguous rejection multiplicity; data loss is not inferred from this gap"]
 
     for f in findings:
         if isinstance(f, dict):
-            add(batch_date, f.get("evidence") or [])
+            add(batch_date, f.get("evidence") or [], f.get("rejection_ambiguous") is True)
     for issue in issues:
         if isinstance(issue, dict) and issue.get("kind") in (
                 "empty_batch", "volume_drop", "source_count_mismatch", "pipeline_run_failed"):
@@ -145,9 +147,11 @@ def affected_dates(records, findings, issues, batch_date):
         if rec.tool != "reconcile" or not isinstance(rec.args.get("boundary"), str) or rec.args["boundary"] not in stages or not isinstance(rec.result, dict):
             continue
         result = rec.result
-        if result.get("violated") is True and any(
+        ambiguous = result.get("rejection_ambiguous") is True
+        if result.get("violated") is True and (ambiguous or any(
                 type(result.get(k)) is int and result[k] > 0 for k in (
                     "missing", "duplicated", "partial", "extra", "upstream_null_ids",
-                    "upstream_blank_ids", "downstream_null_ids", "downstream_blank_ids", "invalid_identity_rows")):
-            add(rec.args.get("batch_date"), [rec.id])
-    return [{"batch_date": day, "evidence": found[day]} for day in sorted(found)]
+                    "upstream_blank_ids", "downstream_null_ids", "downstream_blank_ids", "invalid_identity_rows"))):
+            add(rec.args.get("batch_date"), [rec.id], ambiguous)
+    return [{"batch_date": day, "evidence": found[day],
+             **({"observations": observations[day]} if day in observations else {})} for day in sorted(found)]
