@@ -7,6 +7,7 @@ reference-data versions are loaded into the copy so they can be queried like any
 from __future__ import annotations
 
 import json
+import math
 import os
 import datetime as dt
 import shutil
@@ -14,7 +15,7 @@ import re
 import stat
 from pathlib import Path
 
-import duckdb
+from . import readonly
 
 
 # JSON inference cannot infer columns from zero records. These empty-table
@@ -28,10 +29,38 @@ EMPTY_SCHEMAS = {
     "landing.manifests": "batch_date date, total_events bigint, shipments bigint, regions varchar",
     "obs.run_logs": "ts varchar, level varchar, run_id varchar, stage varchar, event varchar, fields varchar",
     "obs.iam_audit": "ts varchar, actor varchar, action varchar, principal varchar, resource varchar, "
-                     "added varchar, removed varchar, source_commit varchar",
+                     "added varchar[], removed varchar[], source_commit varchar",
     "obs.refdata_versions": "dataset varchar, version varchar, loaded_at varchar, rows bigint, source varchar",
     "obs.dbt_failures": "batch_date varchar, output varchar",
 }
+
+
+# Scope is the declared shipment fixture schema, not arbitrary private fields.
+# Derive fixed JSON struct types from the explicit internal schemas rather than
+# letting JSON inference expose columns supplied by an imported file.
+TYPED_FIELDS = {
+    table: dict(field.split(" ", 1) for field in schema.split(", "))
+    for table, schema in EMPTY_SCHEMAS.items()
+}
+LANDING_FIELDS = frozenset(TYPED_FIELDS["landing.events"]) - {
+    "batch_date", "source_file", "line_no", "landing_offset", "ingest_offset",
+}
+
+
+MAX_BIGINT = 2**63 - 1
+
+
+def nonnegative_bigint(value):
+    return type(value) is int and 0 <= value <= MAX_BIGINT
+
+
+def valid_weight(value):
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(value)
+    except (OverflowError, ValueError):
+        return False
 
 
 class SourceEvidenceError(ValueError):
@@ -61,12 +90,19 @@ def _no_links(root: Path, path: Path, *, tree: bool = False) -> None:
         current /= part
         if current.is_symlink():
             raise SourceEvidenceError(root, current, "SymlinkSource")
+        if current.exists():
+            mode = current.lstat().st_mode
+            if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+                raise SourceEvidenceError(root, current, "NonRegularSource")
     if tree and path.is_dir():
         for base, dirs, files in os.walk(path, followlinks=False):
             for name in dirs + files:
                 entry = Path(base) / name
                 if entry.is_symlink():
                     raise SourceEvidenceError(root, entry, "SymlinkSource")
+                mode = entry.lstat().st_mode
+                if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+                    raise SourceEvidenceError(root, entry, "NonRegularSource")
 
 
 def _required_directory(root: Path, path: Path) -> None:
@@ -204,14 +240,19 @@ def build(runtime_root: Path, incident_id: str, batch_date: str | None = None) -
             if any(k not in manifest for k in ("batch_date", "total_events", "shipments", "regions")):
                 raise SourceEvidenceError(root, day / "manifest.json", "MissingRequiredField")
             if (manifest["batch_date"] != day.name
-                    or any(type(manifest[k]) is not int or manifest[k] < 0 for k in ("total_events", "shipments"))
+                    or any(not nonnegative_bigint(manifest[k]) for k in ("total_events", "shipments"))
                     or not isinstance(manifest["regions"], dict)
-                    or any(not isinstance(k, str) or type(v) is not int or v < 0 for k, v in manifest["regions"].items())):
+                    or any(not isinstance(k, str) or not nonnegative_bigint(v) for k, v in manifest["regions"].items())):
                 raise SourceEvidenceError(root, day / "manifest.json", "InvalidRequiredField")
             day_rows = []
             for region_dir in sorted(p for p in day.iterdir() if p.is_dir()):
                 for part in sorted(region_dir.glob("part-*.jsonl")):
                     for line_no, e in _read_jsonl(root, part, required_keys=("event_id", "region")):
+                        if set(e) - LANDING_FIELDS:
+                            raise SourceEvidenceError(root, part, "UnknownLandingField", line_no)
+                        for k, v in e.items():
+                            if v is not None and (not valid_weight(v) if k == "weight_kg" else type(v) is not str):
+                                raise SourceEvidenceError(root, part, "InvalidLandingField", line_no)
                         day_rows.append({**e, "batch_date": day.name, "source_file": f"{region_dir.name}/{part.name}",
                                          "line_no": line_no, "landing_offset": len(day_rows)})
         except SourceEvidenceError as exc:
@@ -253,12 +294,16 @@ def build(runtime_root: Path, incident_id: str, batch_date: str | None = None) -
     ref_keys = ("dataset", "version", "loaded_at", "rows", "source")
     refv = optional_rows("refdata", root / "refdata" / "versions.jsonl", ref_keys,
         lambda r: valid_timestamp(r["loaded_at"]) and all(isinstance(r[k], str) and r[k] for k in ("dataset", "version", "source"))
-        and type(r["rows"]) is int and r["rows"] >= 0)
+        and nonnegative_bigint(r["rows"]))
 
-    staging = snap_dir / "_staging"
-    staging.mkdir()
-    con = duckdb.connect(str(db))
+    # The copied warehouse may contain catalog objects supplied by the source.
+    # Disable external access before evaluating anything; refuse user macros
+    # and computed raw sources. JSON is parsed above and passed as parameters,
+    # never loaded from a filesystem path on this connection.
+    con = readonly.connect(db, read_only=False)
     try:
+        readonly.reject_user_macros(con)
+        readonly.require_native_table(con, "raw", "ingested_events")
         con.execute("create schema landing; create schema obs;")
         con.execute("create table obs.snapshot_quality(malformed_log_lines bigint, log_source_gaps varchar, source_gaps varchar)")
         con.execute("insert into obs.snapshot_quality values (?, ?, ?)", [len(log_gaps), json.dumps(log_gaps), json.dumps(source_gaps)])
@@ -268,14 +313,23 @@ def build(runtime_root: Path, incident_id: str, batch_date: str | None = None) -
             if not rows:
                 con.execute(f"create table {name} ({EMPTY_SCHEMAS[name]})")
                 continue
-            f = staging / f"{name}.jsonl"
-            f.write_text("".join(json.dumps(r) + "\n" for r in rows) or "{}\n")
             if name == "landing.manifests":
-                con.execute(f"create table {name} as select batch_date::date as batch_date, total_events, "
-                            f"shipments, to_json(regions)::varchar as regions from read_json_auto('{f}')")
-            elif name == "landing.events":
-                con.execute(f"create temp table _le as select * replace (batch_date::date as batch_date) "
-                            f"from read_json('{f}', format='newline_delimited', sample_size=-1)")
+                rows = [{k: (json.dumps(r[k]) if k == "regions" else r[k])
+                         for k in TYPED_FIELDS[name]} for r in rows]
+            # Preserve fixture schema when optional landing fields are absent.
+            present = set().union(*(r.keys() for r in rows))
+            fields = {k: v for k, v in TYPED_FIELDS[name].items()
+                      if k in present and k != "ingest_offset"}
+            relation = "_le" if name == "landing.events" else name
+            mode = "temp table" if name == "landing.events" else "table"
+            sql = "select unnest(from_json_strict(?, ?), recursive:=true)"
+            descriptor = json.dumps([fields])
+            # Bounded batches also avoid a giant single JSON parameter.
+            for start in range(0, len(rows), 5000):
+                prefix = f"create {mode} {relation} as " if start == 0 else f"insert into {relation} "
+                batch = [{k: r.get(k) for k in fields} for r in rows[start:start+5000]]
+                con.execute(prefix + sql, [json.dumps(batch, allow_nan=False), descriptor])
+            if name == "landing.events":
                 con.execute("""create table landing.events as
                     with ingested as (select distinct batch_date, region from raw.ingested_events),
                     l as (select _le.*, (i.region is not null) as region_ingested from _le
@@ -284,11 +338,8 @@ def build(runtime_root: Path, incident_id: str, batch_date: str | None = None) -
                            case when region_ingested then row_number() over (partition by batch_date, region_ingested
                                 order by landing_offset) - 1 end as ingest_offset
                     from l""")
-            else:
-                con.execute(f"create table {name} as select * from read_json_auto('{f}', format='newline_delimited', sample_size=-1)")
     finally:
         con.close()
-    shutil.rmtree(staging)
     db.chmod(stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
     (snap_dir / "manifest.json").chmod(stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
     return snap_dir

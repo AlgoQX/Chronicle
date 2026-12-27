@@ -17,7 +17,7 @@ from typing import Any
 
 import yaml
 
-from .. import readonly
+from .. import readonly, git_guard
 from ..evidence import EvidenceStore
 from .. import whynot
 
@@ -112,17 +112,25 @@ class Toolbox:
     def _git(self, *args: str) -> str:
         if not args or args[0] not in GIT_ALLOWED:
             raise ToolError(f"git {args[:1]} not allowed")
+        if not getattr(self, "_git_metadata_checked", False):
+            try:
+                git_guard.verify_repo(self.repo)
+            except (git_guard.GitSourceError, OSError) as exc:
+                raise ToolError("unsupported imported Git metadata") from None
+            self._git_metadata_checked = True
         # No inherited Git overrides or global config. Revisions and paths
         # are validated before reaching the dispatcher; no pathspec magic.
         env = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C",
                "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
                "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0",
-               "GIT_NO_REPLACE_OBJECTS": "1"}
+               "GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1",
+               "GIT_ALLOW_PROTOCOL": ""}
         safe_args = list(args)
         if args[0] in ("show", "log"):
-            safe_args[1:1] = ["--no-ext-diff", "--no-textconv"]
+            safe_args[1:1] = ["--no-ext-diff", "--no-textconv", "--no-show-signature"]
         out = subprocess.run(["git", "-C", str(self.repo), "--no-pager", "--literal-pathspecs",
-                              "-c", "core.fsmonitor=false", "-c", f"core.hooksPath={os.devnull}", *safe_args],
+                              "-c", "core.fsmonitor=false", "-c", f"core.hooksPath={os.devnull}", "-c", "log.showSignature=false",
+                              "-c", "protocol.allow=never", *safe_args],
                              capture_output=True, text=True, timeout=20, env=env)
         if out.returncode != 0:
             raise ToolError("git evidence unavailable")
