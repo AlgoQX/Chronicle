@@ -149,3 +149,72 @@ def test_clean_snapshot_typed_parameterized_ingestion(tmp_path):
     assert c.execute("select event_id, ingest_offset from landing.events").fetchall() == [(f"ev-{DAY}-0", 0)]
     assert c.execute("select removed from obs.iam_audit").fetchone()[0] == []
     c.close()
+
+
+@pytest.mark.parametrize("key", ["total_events", "shipments", "regions"])
+def test_manifest_bigint_overflow_refuses_source(tmp_path, key):
+    rt = source(tmp_path)
+    manifest = rt / "landing" / DAY / "manifest.json"
+    value = json.loads(manifest.read_text())
+    value[key] = {"south": 2**100} if key == "regions" else 2**100
+    manifest.write_text(json.dumps(value))
+    with pytest.raises(snapshot.SourceEvidenceError, match="InvalidRequiredField"):
+        snapshot.build(rt, "overflow", DAY)
+
+
+def test_refdata_bigint_overflow_is_explicit_gap(tmp_path):
+    rt = source(tmp_path)
+    ref = rt / "refdata/versions.jsonl"
+    row = json.loads(ref.read_text())
+    row["rows"] = 2**100
+    ref.write_text(json.dumps(row)+"\n")
+    snap = snapshot.build(rt, "overflow", DAY)
+    c = readonly.connect(snap / "warehouse.duckdb")
+    try:
+        assert c.execute("select count(*) from obs.refdata_versions").fetchone()[0] == 0
+        gaps = json.loads(c.execute("select source_gaps from obs.snapshot_quality").fetchone()[0])
+        assert any(g["scope"]=="refdata" and g["failure_type"]=="InvalidRequiredField" for g in gaps)
+    finally:
+        c.close()
+
+
+@pytest.mark.parametrize("weight", [float("nan"), float("inf"), 10**1000])
+def test_landing_nonfinite_weight_refused(tmp_path, weight):
+    rt = source(tmp_path)
+    part = rt / "landing" / DAY / "south/part-1.jsonl"
+    row = json.loads(part.read_text())
+    row["weight_kg"] = weight
+    part.write_text(json.dumps(row)+"\n")
+    with pytest.raises(snapshot.SourceEvidenceError, match="InvalidLandingField"):
+        snapshot.build(rt, "weight", DAY)
+
+
+@pytest.mark.parametrize("field,value", [("status", 1), ("dest_pin", None), ("payment_mode", [])])
+def test_cod_monitor_malformed_required_value_refuses_source(tmp_path, field, value):
+    from monitor.alert import check_cod_collections
+    rt = source(tmp_path)
+    c = duckdb.connect(str(rt / "warehouse.duckdb"))
+    c.execute("create table main.fct_cod_collections(event_id varchar, batch_date date)")
+    c.close()
+    part = rt / "landing" / DAY / "south/part-1.jsonl"
+    row = json.loads(part.read_text())
+    row.update(payment_mode="COD", status="SHIPPED", dest_pin="600001")
+    row[field] = value
+    part.write_text(json.dumps(row)+"\n")
+    with pytest.raises(snapshot.SourceEvidenceError, match="InvalidRequiredField"):
+        check_cod_collections(rt, dt.date.fromisoformat(DAY))
+
+
+def test_cod_monitor_valid_known_eligibility_and_malformed_pin(tmp_path):
+    from monitor.alert import check_cod_collections
+    rt = source(tmp_path)
+    c = duckdb.connect(str(rt / "warehouse.duckdb"))
+    c.execute("create table main.fct_cod_collections(event_id varchar, batch_date date)")
+    c.close()
+    part = rt / "landing" / DAY / "south/part-1.jsonl"
+    row = json.loads(part.read_text())
+    row.update(payment_mode="COD", status="SHIPPED", dest_pin="600001")
+    part.write_text(json.dumps(row)+"\n"+json.dumps({**row, "dest_pin":"000000"})+"\n")
+    result = check_cod_collections(rt, dt.date.fromisoformat(DAY))
+    assert result["name"]=="cod_collection_coverage"
+    assert result["observed"]["landed_cod_events"] == 1

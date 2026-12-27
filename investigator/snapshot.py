@@ -7,6 +7,7 @@ reference-data versions are loaded into the copy so they can be queried like any
 from __future__ import annotations
 
 import json
+import math
 import os
 import datetime as dt
 import shutil
@@ -44,6 +45,22 @@ TYPED_FIELDS = {
 LANDING_FIELDS = frozenset(TYPED_FIELDS["landing.events"]) - {
     "batch_date", "source_file", "line_no", "landing_offset", "ingest_offset",
 }
+
+
+MAX_BIGINT = 2**63 - 1
+
+
+def nonnegative_bigint(value):
+    return type(value) is int and 0 <= value <= MAX_BIGINT
+
+
+def valid_weight(value):
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(value)
+    except (OverflowError, ValueError):
+        return False
 
 
 class SourceEvidenceError(ValueError):
@@ -223,9 +240,9 @@ def build(runtime_root: Path, incident_id: str, batch_date: str | None = None) -
             if any(k not in manifest for k in ("batch_date", "total_events", "shipments", "regions")):
                 raise SourceEvidenceError(root, day / "manifest.json", "MissingRequiredField")
             if (manifest["batch_date"] != day.name
-                    or any(type(manifest[k]) is not int or manifest[k] < 0 for k in ("total_events", "shipments"))
+                    or any(not nonnegative_bigint(manifest[k]) for k in ("total_events", "shipments"))
                     or not isinstance(manifest["regions"], dict)
-                    or any(not isinstance(k, str) or type(v) is not int or v < 0 for k, v in manifest["regions"].items())):
+                    or any(not isinstance(k, str) or not nonnegative_bigint(v) for k, v in manifest["regions"].items())):
                 raise SourceEvidenceError(root, day / "manifest.json", "InvalidRequiredField")
             day_rows = []
             for region_dir in sorted(p for p in day.iterdir() if p.is_dir()):
@@ -234,8 +251,7 @@ def build(runtime_root: Path, incident_id: str, batch_date: str | None = None) -
                         if set(e) - LANDING_FIELDS:
                             raise SourceEvidenceError(root, part, "UnknownLandingField", line_no)
                         for k, v in e.items():
-                            expected = (int, float) if k == "weight_kg" else (str,)
-                            if v is not None and (type(v) not in expected):
+                            if v is not None and (not valid_weight(v) if k == "weight_kg" else type(v) is not str):
                                 raise SourceEvidenceError(root, part, "InvalidLandingField", line_no)
                         day_rows.append({**e, "batch_date": day.name, "source_file": f"{region_dir.name}/{part.name}",
                                          "line_no": line_no, "landing_offset": len(day_rows)})
@@ -278,7 +294,7 @@ def build(runtime_root: Path, incident_id: str, batch_date: str | None = None) -
     ref_keys = ("dataset", "version", "loaded_at", "rows", "source")
     refv = optional_rows("refdata", root / "refdata" / "versions.jsonl", ref_keys,
         lambda r: valid_timestamp(r["loaded_at"]) and all(isinstance(r[k], str) and r[k] for k in ("dataset", "version", "source"))
-        and type(r["rows"]) is int and r["rows"] >= 0)
+        and nonnegative_bigint(r["rows"]))
 
     # The copied warehouse may contain catalog objects supplied by the source.
     # Disable external access before evaluating anything; refuse user macros
@@ -306,12 +322,13 @@ def build(runtime_root: Path, incident_id: str, batch_date: str | None = None) -
                       if k in present and k != "ingest_offset"}
             relation = "_le" if name == "landing.events" else name
             mode = "temp table" if name == "landing.events" else "table"
-            sql = "select unnest(from_json(?, ?), recursive:=true)"
+            sql = "select unnest(from_json_strict(?, ?), recursive:=true)"
             descriptor = json.dumps([fields])
             # Bounded batches also avoid a giant single JSON parameter.
             for start in range(0, len(rows), 5000):
                 prefix = f"create {mode} {relation} as " if start == 0 else f"insert into {relation} "
-                con.execute(prefix + sql, [json.dumps(rows[start:start+5000]), descriptor])
+                batch = [{k: r.get(k) for k in fields} for r in rows[start:start+5000]]
+                con.execute(prefix + sql, [json.dumps(batch, allow_nan=False), descriptor])
             if name == "landing.events":
                 con.execute("""create table landing.events as
                     with ingested as (select distinct batch_date, region from raw.ingested_events),

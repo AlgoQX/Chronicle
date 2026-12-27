@@ -104,13 +104,14 @@ def check_cod_collections(root: Path, batch_date: dt.date, base: dict | None = N
         readonly.require_native_table(con, "main", "fct_cod_collections")
         landed = 0
         for f in files:
-            for line, row in snapshot._read_jsonl(root, f):
+            for line, row in snapshot._read_jsonl(
+                    root, f, required_keys=("payment_mode", "status", "dest_pin")):
                 if set(row) - snapshot.LANDING_FIELDS:
                     raise snapshot.SourceEvidenceError(root, f, "UnknownLandingField", line)
-                status, pin = row.get("status"), row.get("dest_pin")
-                if (row.get("payment_mode") == "COD" and isinstance(status, str)
-                        and status.upper() != "TEST" and isinstance(pin, str)
-                        and re.fullmatch(r"[1-9][0-9]{5}", pin)):
+                mode, status, pin = row["payment_mode"], row["status"], row["dest_pin"]
+                if not isinstance(mode, str) or not mode or not isinstance(status, str) or not status or not isinstance(pin, str):
+                    raise snapshot.SourceEvidenceError(root, f, "InvalidRequiredField", line)
+                if mode == "COD" and status.upper() != "TEST" and re.fullmatch(r"[1-9][0-9]{5}", pin):
                     landed += 1
         mart = con.execute("select count(*), count(distinct event_id) from fct_cod_collections where batch_date = ?",
                            [batch_date]).fetchone()
