@@ -94,3 +94,63 @@ def test_lock_utc_closes_connection_if_setup_or_readback_fails(fail_at):
     with pytest.raises(RuntimeError):
         readonly.lock_utc(con)
     assert con.closed and con.calls == fail_at
+
+
+PROFILE_PROBE = r'''
+import json
+import sys
+from pathlib import Path
+from investigator.evidence import EvidenceStore
+from investigator.snapshot import build
+from investigator.tools import Toolbox
+root=Path(sys.argv[1])
+snap=build(root, "profile-"+sys.argv[2], "2026-12-20")
+store=EvidenceStore()
+box=Toolbox(snap, root/"pipeline_repo", store)
+try:
+    assert box.con.execute("select distinct typeof(event_ts) from landing.events").fetchall() == [("VARCHAR",)]
+    result={}
+    for day in ("2026-12-19","2026-12-20"):
+        eid, prof=box.call("profile",boundary="ingest",batch_date=day)
+        assert store.verify(eid)
+        result[day]={"missing":prof["missing"]["n"],
+                     "before":prof["missing"]["n_before_0530_ist"],
+                     "baseline":prof["upstream_baseline"]["n_before_0530_ist"],
+                     "time_flag":"time_window_00_0530_ist" in prof["flags"]}
+    print(json.dumps(result,sort_keys=True))
+finally:
+    box.close()
+'''
+
+
+def test_snapshot_ingest_profile_evening_vs_morning_independent_of_host_tz(tmp_path):
+    import duckdb
+
+    _source(tmp_path,{PREV:3,DAY:3})
+    con=duckdb.connect(str(tmp_path/"warehouse.duckdb"))
+    try:
+        con.execute("SET TimeZone='UTC'")
+        con.execute("create table ref.pincodes(pincode varchar); insert into ref.pincodes values ('600001')")
+        # Two independent dates, each containing IST 01:30, 20:00 and 12:00.
+        # The first loses evening, the second morning. Write UTC Z strings, as
+        # the generated landing source does, then exercise the real importer.
+        for day, lost in ((PREV,1),(DAY,0)):
+            import datetime as dt
+            prev=(dt.date.fromisoformat(day)-dt.timedelta(days=1)).isoformat()
+            timestamps=[prev+"T20:00:00Z",day+"T14:30:00Z",day+"T06:30:00Z"]
+            part=tmp_path/"landing"/day/"south/part-1.jsonl"
+            rows=[{**json.loads(s),"event_ts":ts,"dest_pin":"600001"}
+                  for s,ts in zip(part.read_text().splitlines(),timestamps,strict=True)]
+            part.write_text("".join(json.dumps(r)+"\n" for r in rows))
+            con.execute("delete from raw.ingested_events where event_id=?", [rows[lost]["event_id"]])
+    finally:
+        con.close()
+    expected={PREV:{"missing":1,"before":0,"baseline":1,"time_flag":False},
+              DAY:{"missing":1,"before":1,"baseline":1,"time_flag":True}}
+    for i, zone in enumerate(("UTC","Asia/Kolkata","America/Los_Angeles")):
+        env=dict(os.environ,TZ=zone,PYTHONDONTWRITEBYTECODE="1",
+                 OMP_NUM_THREADS="1",OPENBLAS_NUM_THREADS="1")
+        p=subprocess.run([sys.executable,"-c",PROFILE_PROBE,str(tmp_path),str(i)],
+                         cwd=REPO,env=env,capture_output=True,text=True,timeout=30)
+        assert p.returncode==0,p.stderr
+        assert json.loads(p.stdout)==expected
