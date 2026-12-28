@@ -66,4 +66,4 @@ Four named seed-1 synthetic examples on exact 9dffe5980fca248dc69a648d85eb43c205
 
 External final sign-off is separate; do not infer production readiness or submission.
 
-The subsequent fresh draw and reviewer-reported scope, including unnamed held-out and build-failure mechanisms, are documented in [fresh verification](Chronicle-Fresh-Blind-Verification.md). Do not upload real data, imply tamper-proof provenance, or treat recorded synthetic outcomes as production assurance.
+The subsequent fresh draw and separate AI review by Claude (an assistant that also helped on this project), including unnamed held-out and build-failure mechanisms, are documented in [fresh verification](Chronicle-Fresh-Blind-Verification.md). Do not upload real data, imply tamper-proof provenance, or treat recorded synthetic outcomes as production assurance.

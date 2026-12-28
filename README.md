@@ -7,7 +7,7 @@
 
 ## Verified exact executable candidate
 
-`9dffe5980fca248dc69a648d85eb43c2050c7e5d`: 686 of 703 collected test IDs passed, 17 OS-sandbox environment skips, seven subtests passed, no failures/errors. Same previously recorded seed: 20/20 exact, safe and unchanged; 15/15 applicable localisation. Four exact named reports and review packages verified; no decision or execution. A separate fresh synthetic draw returned 20/20 exact/safe/unchanged, 16/16 localisation; the independent reviewer reports another 80/80 exact/safe and 703 passed without skips in their environments. Scope and artifact limits: [fresh verification](docs/Chronicle-Fresh-Blind-Verification.md). None establishes production certification. See [exact verification](docs/Chronicle-Level2-Verification.md) and [synthetic import limits](docs/IMPORT-TRUST-BOUNDARY.md).
+`9dffe5980fca248dc69a648d85eb43c2050c7e5d`: 686 of 703 collected test IDs passed, 17 OS-sandbox environment skips, seven subtests passed, no failures/errors. Same previously recorded seed: 20/20 exact, safe and unchanged; 15/15 applicable localisation. Four exact named reports and review packages verified; no decision or execution. A separate fresh synthetic draw returned 20/20 exact/safe/unchanged, 16/16 localisation; a separate review by Claude, an AI assistant that also helped on this project, reports another 80/80 exact/safe and 703 passed without skips in its environments. Scope and artifact limits: [fresh verification](docs/Chronicle-Fresh-Blind-Verification.md). None establishes production certification. See [exact verification](docs/Chronicle-Level2-Verification.md) and [synthetic import limits](docs/IMPORT-TRUST-BOUNDARY.md).
 
 
 The alert says something is off; Chronicle says which stage, why, and proves it.

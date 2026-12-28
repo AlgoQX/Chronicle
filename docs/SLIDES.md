@@ -184,4 +184,4 @@ Four named seed-1 synthetic examples on exact 9dffe5980fca248dc69a648d85eb43c205
 
 External final sign-off is separate; do not infer production readiness or submission.
 
-For subsequent fresh and independent reviewer-reported synthetic results, including held-out mechanisms that remain unnamed, consult [fresh verification](Chronicle-Fresh-Blind-Verification.md); use the actual ten-slide deck when presenting.
+For subsequent fresh synthetic results and results reported by the separate AI review by Claude (an assistant that also helped on this project), including held-out mechanisms that remain unnamed, consult [fresh verification](Chronicle-Fresh-Blind-Verification.md); use the actual ten-slide deck when presenting.

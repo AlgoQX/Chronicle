@@ -80,7 +80,7 @@ Reproduce: pinned lockfile, make demo, verify_report --full, remediation verify,
 
 ### 9. AI usage declaration
 
-Team Maattraan selected the problem and architecture, defined acceptance criteria, directed implementation and reviewed engineering tradeoffs. Claude and ChatGPT assisted coding, research, testing, reviews and documentation. One retained Claude development session records uncached input 27,532, output 853,359, cache reads 402,562,407 and cache writes 3,588,452. These are separate counters, not a billable total; other development-session and ChatGPT totals are unavailable, not zero.
+Team Maattraan selected the problem and architecture, defined acceptance criteria, directed implementation and reviewed engineering tradeoffs. Claude and ChatGPT assisted coding, research, testing, reviews and documentation. One retained Claude development session records uncached input 27,532, output 853,359, cache reads 402,562,407 and cache writes 3,588,452. These counters are not a billable total. Exact Level 2 Claude session counters and scopes are listed in AI_USAGE.md. ChatGPT and other unlisted usage are unknown, not zero.
 
 Historical model-enabled runs recorded Qwen4: 187 reports, 684 requests, 1,668,065 prompt + 557,625 completion = 2,225,690 tokens, 6,672 local evidence-tool calls. Muse-Glimmer: 30 reports, 86 requests, 224,080 + 36,622 = 260,702 tokens, 1,170 evidence-tool calls. Exact model IDs, run IDs, settings and incomplete provider usage are separately retained in AI_USAGE.md. No model-lift claim is established. Zero measured runtime inference in the historical deterministic examples does not imply zero AI development assistance.
 
