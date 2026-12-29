@@ -42,13 +42,13 @@
       "duplicated": {},
       "extra": {}
     },
-    "observed_evidence": "ev-0035"
+    "observed_evidence": "ev-0038"
   },
   "replay": {
     "engine": "duckdb-in-memory (external access off, config locked)",
     "executed": true,
-    "inputs_sha256": "31bc01bcebb40f07bf563651d9541bce9dc6b0d38dc096eb7fe54b83950e8fdc",
-    "control_inputs_sha256": "31bc01bcebb40f07bf563651d9541bce9dc6b0d38dc096eb7fe54b83950e8fdc",
+    "inputs_sha256": "69c1213aa20b29c37a56e4bbb53b9afac983ad7c892db6a666039217570e2b28",
+    "control_inputs_sha256": "69c1213aa20b29c37a56e4bbb53b9afac983ad7c892db6a666039217570e2b28",
     "sandbox": "SQL engine sandbox: no file or network access",
     "mode": "identical_inputs"
   },

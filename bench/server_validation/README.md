@@ -2,7 +2,7 @@
 
 ## Deterministic investigator validation
 
-Evaluation snapshot `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1` requires independently corroborated retry count, well-formed same-offset retry, matching failed-write evidence and exact observed lost identities before accepting a lost-write cause. The new regression test covers the mixed permission and staging fault with a contradictory retry warning. The true causes still match; the extra unsupported cause is rejected.
+The archived historical Level 1 evaluation snapshot `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1` (not a checkout target in the published history) required independently corroborated retry count, well-formed same-offset retry, matching failed-write evidence and exact observed lost identities before accepting a lost-write cause. The new regression test covers the mixed permission and staging fault with a contradictory retry warning. The true causes still match; the extra unsupported cause is rejected.
 
 | Run | Seed | Exact / safe | Localised | Median investigation | JSON SHA-256 |
 |---|---:|---:|---:|---:|---|

@@ -9,17 +9,21 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import os
+import threading
 import subprocess
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from .. import readonly
+from .. import readonly, git_guard
 from ..evidence import EvidenceStore
 from .. import whynot
 
-GIT_ALLOWED = {"log", "show", "diff", "rev-parse", "rev-list"}
+GIT_ALLOWED = {"log", "show", "rev-parse", "cat-file", "merge-base"}
+SQL_TIMEOUT_S = 5.0
+MAX_GIT_BLOB_BYTES = 512_000
 TS_EXPR = "cast(replace(replace(cast({col} as varchar), 'T', ' '), 'Z', '') as timestamp)"
 
 # name -> description shown to the planner model
@@ -29,8 +33,8 @@ TOOLS = {
     "profile": "Characterise missing/duplicated events at a boundary (offsets, time, region, ref keys). args: {boundary, batch_date}",
     "runs": "Pipeline run metadata (git sha, config version, retries, rows) for recent batches. args: {batch_date, lookback_days}",
     "logs": "Search run logs. args: {run_id, events (optional list), levels (optional list)}",
-    "git_changes": "Commits and diffs between two shas, optionally limited to paths. args: {since, until, paths}",
-    "git_show": "A file at a given commit. args: {sha, path}",
+    "git_changes": "Commits and diffs between two full 40-character hexadecimal commit SHAs, optionally limited to paths. args: {since, until, paths}",
+    "git_show": "A literal file at a full 40-character hexadecimal commit SHA. args: {sha, path}",
     "iam_audit": "IAM policy changes in a time window. args: {start, end}",
     "refdata_versions": "Reference data load history. args: {}",
     "holidays": "Holiday calendar around a date. args: {batch_date}",
@@ -39,7 +43,7 @@ TOOLS = {
                "step of the downstream model on that row. args: {boundary, batch_date, event_id (optional)}",
 }
 # internal tools the engine uses but the model may not call
-INTERNAL_TOOLS = {"artifact_hashes", "batch_rows"}
+INTERNAL_TOOLS = {"artifact_hashes", "batch_rows", "git_ancestor", "snapshot_source_gaps"}
 BATCH_ROWS_CAP = 50_000
 
 
@@ -52,8 +56,10 @@ class Toolbox:
         self.snap_dir = Path(snap_dir)
         self.repo = Path(repo)
         self.store = store
-        self.con = readonly.connect(self.snap_dir / "warehouse.duckdb")
         self.manifest = json.loads((self.snap_dir / "manifest.json").read_text())
+        if not isinstance(self.manifest, dict):
+            raise ToolError("manifest must be an object")
+        self.con = readonly.connect(self.snap_dir / "warehouse.duckdb")
         self.calls = 0
         self._contracts = None
         self._contracts_sha = None
@@ -63,12 +69,16 @@ class Toolbox:
         self.con.close()
 
     # ---------------- dispatch ----------------
-    def call(self, tool: str, **args) -> tuple[str, Any]:
+    def call(self, tool: str, *, _model_probe: bool = False, **args) -> tuple[str, Any]:
         if tool not in TOOLS and tool not in INTERNAL_TOOLS:
             raise ToolError(f"tool {tool!r} is not on the allowlist")
+        if _model_probe and tool == "contracts" and args.get("sha") not in (None, self._contracts_sha):
+            # The evidence plan is pinned to the failing deployment. A model
+            # probe must not retarget subsequent engine/proof boundary lookups.
+            raise ToolError("model probe cannot change the deployed contract revision")
         self.calls += 1
         fn = getattr(self, f"_t_{tool}")
-        query, result, summary = fn(**args)
+        query, result, summary = (fn(_bound_values=True, **args) if _model_probe and tool == "sql" else fn(**args))
         ev = self.store.record(tool, args, query, result, summary)
         return ev.id, ev.result
 
@@ -85,17 +95,55 @@ class Toolbox:
         cols = [d[0] for d in cur.description]
         return [dict(zip(cols, row)) for row in cur.fetchall()]
 
+    @staticmethod
+    def _sha(sha: str) -> str:
+        if not isinstance(sha, str) or re.fullmatch(r"[0-9a-f]{40}", sha) is None:
+            raise ToolError("expected a full hexadecimal commit SHA")
+        return sha
+
+    @staticmethod
+    def _path(path: str) -> str:
+        if not isinstance(path, str) or len(path) > 300 or not re.fullmatch(
+            r"[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*", path
+        ) or any(part in (".", "..", ".git") for part in path.split("/")):
+            raise ToolError("bad literal repository path")
+        return path
+
     def _git(self, *args: str) -> str:
         if not args or args[0] not in GIT_ALLOWED:
             raise ToolError(f"git {args[:1]} not allowed")
-        out = subprocess.run(["git", "-C", str(self.repo), "--no-pager", *args],
-                             capture_output=True, text=True, timeout=20)
+        if not getattr(self, "_git_metadata_checked", False):
+            try:
+                git_guard.verify_repo(self.repo)
+            except (git_guard.GitSourceError, OSError) as exc:
+                raise ToolError("unsupported imported Git metadata") from None
+            self._git_metadata_checked = True
+        # No inherited Git overrides or global config. Revisions and paths
+        # are validated before reaching the dispatcher; no pathspec magic.
+        env = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C",
+               "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+               "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0",
+               "GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1",
+               "GIT_ALLOW_PROTOCOL": ""}
+        safe_args = list(args)
+        if args[0] in ("show", "log"):
+            safe_args[1:1] = ["--no-ext-diff", "--no-textconv", "--no-show-signature"]
+        out = subprocess.run(["git", "-C", str(self.repo), "--no-pager", "--literal-pathspecs",
+                              "-c", "core.fsmonitor=false", "-c", f"core.hooksPath={os.devnull}", "-c", "log.showSignature=false",
+                              "-c", "protocol.allow=never", *safe_args],
+                             capture_output=True, text=True, timeout=20, env=env)
         if out.returncode != 0:
-            raise ToolError(out.stderr.strip())
+            raise ToolError("git evidence unavailable")
         return out.stdout
 
+    def _require_commit(self, sha: str) -> str:
+        sha = self._sha(sha)
+        if self._git("cat-file", "-t", sha).strip() != "commit":
+            raise ToolError("expected a retrieved Git commit")
+        return sha
+
     def git_parent(self, sha: str) -> str:
-        return self._git("rev-parse", f"{sha}^").strip()
+        return self._sha(self._git("rev-parse", f"{self._require_commit(sha)}^").strip())
 
     # ---------------- contracts ----------------
     @staticmethod
@@ -105,7 +153,7 @@ class Toolbox:
     def contracts(self, sha: str | None = None) -> list[dict]:
         """Event-id contracts as a DAG, read from the pipeline repo at `sha` (the failing run's commit),
         so lineage is pinned to the code that actually ran. Returned in topological order."""
-        sha = sha or self._contracts_sha or self._git("rev-parse", "HEAD").strip()
+        sha = self._require_commit(sha or self._contracts_sha or self._git("rev-parse", "HEAD").strip())
         if self._contracts is not None and self._contracts_sha == sha:
             return self._contracts
         cfg = yaml.safe_load(self._git("show", f"{sha}:config.yaml"))
@@ -120,9 +168,13 @@ class Toolbox:
             meta = ((m.get("meta") or m.get("config", {}).get("meta") or {}).get("chronicle") or {})
             ups = meta.get("upstream")
             if not ups:
+                if meta and meta.get("role") != "rejection":
+                    raise ToolError("declared contract is missing its upstream")
                 continue
             ups = ups if isinstance(ups, list) else [ups]
             edges.append((m["name"], [self._rel(u) for u in ups], meta))
+        if len({n for n, _, _ in edges}) != len(edges):
+            raise ToolError("duplicate declared model contracts")
         depth = {ing["target"]: 0}
         placed = True
         while placed:
@@ -140,6 +192,10 @@ class Toolbox:
                 placed = True
         out.sort(key=lambda c: (c["depth"], c["name"]))
         unplaced = [n for n, _, _ in edges if f"main.{n}" not in depth]
+        if unplaced:
+            raise ToolError("declared contract DAG has unresolved upstreams or a cycle")
+        for boundary in out:
+            self._check_contract_shape(boundary)
         self._contracts, self._contracts_sha, self._unplaced = out, sha, unplaced
         return out
 
@@ -185,10 +241,12 @@ class Toolbox:
         return b["upstream"] if isinstance(b["upstream"], str) else " + ".join(b["upstream"])
 
     def _up_cte(self, b: dict) -> str:
-        cond = ["batch_date = $d"] + [f"not coalesce(({f}), false)" for f in b["filters"]]
+        cond = ["batch_date = $d", "nullif(trim(cast(event_id as varchar)), '') is not null"] + [f"not coalesce(({f}), false)" for f in b["filters"]]
         for r in b["rejections"]:
-            cond.append(f"event_id not in (select event_id from {r} where batch_date = $d)")
-        return f"select event_id, count(*) as n from {self._src(b)} where {' and '.join(cond)} group by 1"
+            cond.append(f"not exists (select 1 from {r} as rejected where rejected.batch_date = $d "
+                        f"and rejected.event_id = chronicle_upstream.event_id)")
+        return (f"select event_id, count(*) as n from {self._src(b)} as chronicle_upstream "
+                f"where {' and '.join(cond)} group by 1")
 
     _VIEW_DENY = ("read_csv", "read_json", "read_parquet", "read_text", "read_blob", "glob(", "http",
                   "s3://", "getenv", "current_setting", "random(", "uuid(", "now(", "current_timestamp",
@@ -213,25 +271,81 @@ class Toolbox:
         if gen:
             raise ToolError(f"{rel}.{gen[0]['column_name']} is a generated column; refusing to reconcile it")
 
+    @staticmethod
+    def _check_contract_shape(b: dict) -> None:
+        # The current proof and reconciliation engine implements this precise
+        # contract, not arbitrary keys, aggregate or one-to-many relationships.
+        if b.get("event_key") != "event_id" or b.get("cardinality") != "one_to_one":
+            raise ToolError("unsupported contract: requires event_id and one_to_one cardinality")
+        for group in ("parents", "rejections", "filters"):
+            if not isinstance(b.get(group), list) or not all(isinstance(i, str) for i in b[group]):
+                raise ToolError("invalid contract declaration")
+        for rel in list(b["parents"]) + [b["downstream"]] + b["rejections"]:
+            if not isinstance(rel, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?", rel):
+                raise ToolError("unsupported contract relation identifier")
+        if len(set(b["parents"])) != len(b["parents"]) or len(set(b["rejections"])) != len(b["rejections"]):
+            raise ToolError("duplicate declared parents or rejection relations")
+
     def _check_boundary(self, b: dict) -> None:
+        self._check_contract_shape(b)
         for rel in list(b["parents"]) + [b["downstream"]] + list(b["rejections"]):
             self.check_relation(rel)
 
+    def _reconciliation_ctes(self, b: dict) -> str:
+        """Count copies, rather than dropping an entire ID on one rejection.
+
+        Null/blank rejections never credit any ID. Valid rejected copies
+        can reduce the expected multiplicity by at most the eligible copies;
+        duplicate/rogue/partial rejects remain an explicit uncertainty.
+        The proof/why-not path is not used for these ambiguous findings.
+        """
+        if not b["rejections"]:
+            return f"up as ({self._up_cte(b)})"
+        valid = "nullif(trim(cast(event_id as varchar)), '') is not null"
+        eligible = ["batch_date = $d", valid] + [f"not coalesce(({f}), false)" for f in b["filters"]]
+        rejection = " union all ".join(
+            f"select event_id from {r} where batch_date = $d" for r in b["rejections"])
+        return (f"eligible as (select event_id, count(*) n from {self._src(b)} where {' and '.join(eligible)} group by 1), "
+                f"rejection_rows as ({rejection}), "
+                f"rejected as (select event_id, count(*) n from rejection_rows where {valid} group by 1), "
+                "up as (select eligible.event_id, eligible.n - least(eligible.n, coalesce(rejected.n, 0)) n "
+                "from eligible left join rejected using(event_id) "
+                "where eligible.n > coalesce(rejected.n, 0))")
+
     def reconcile_sql(self, b: dict) -> str:
-        up = self._up_cte(b)
+        ctes = self._reconciliation_ctes(b)
         filt = ""
         if b["filters"]:
             filt = f"(select count(*) from {self._src(b)} where batch_date = $d and ({' or '.join(b['filters'])}))"
         else:
             filt = "0"
         rej = " + ".join(f"(select count(*) from {r} where batch_date = $d)" for r in b["rejections"]) or "0"
-        return f"""with up as ({up}),
-dn as (select event_id, count(*) as n from {b['downstream']} where batch_date = $d group by 1)
+        # The same sealed SQL observation includes rejection-quality counts.
+        # No missing/invalid ID is guessed or added to the valid identity join.
+        if b["rejections"]:
+            rejection_null = "(select count(*) from rejection_rows where event_id is null)"
+            rejection_blank = "(select count(*) from rejection_rows where event_id is not null and trim(cast(event_id as varchar)) = '')"
+            rejection_rogue = "(select count(*) from rejected left join eligible using(event_id) where eligible.n is null)"
+            rejection_over = "(select count(*) from rejected join eligible using(event_id) where rejected.n > eligible.n)"
+            rejection_partial = "(select count(*) from rejected join eligible using(event_id) where rejected.n < eligible.n)"
+        else:
+            rejection_null = rejection_blank = rejection_rogue = rejection_over = rejection_partial = "0"
+        return f"""with {ctes},
+dn as (select event_id, count(*) as n from {b['downstream']} where batch_date = $d and nullif(trim(cast(event_id as varchar)), '') is not null group by 1)
 select
   (select count(*) from {self._src(b)} where batch_date = $d)            as upstream_rows,
   (select count(*) from {b['downstream']} where batch_date = $d)          as downstream_rows,
+  (select count(*) from {self._src(b)} where batch_date = $d and event_id is null) as upstream_null_ids,
+  (select count(*) from {self._src(b)} where batch_date = $d and event_id is not null and trim(cast(event_id as varchar)) = '') as upstream_blank_ids,
+  (select count(*) from {b['downstream']} where batch_date = $d and event_id is null) as downstream_null_ids,
+  (select count(*) from {b['downstream']} where batch_date = $d and event_id is not null and trim(cast(event_id as varchar)) = '') as downstream_blank_ids,
   {filt}                                                                  as declared_filtered,
   {rej}                                                                   as declared_rejected,
+  {rejection_null}                                                        as rejection_null_ids,
+  {rejection_blank}                                                       as rejection_blank_ids,
+  {rejection_rogue}                                                       as rejection_rogue_ids,
+  {rejection_over}                                                        as rejection_over_ids,
+  {rejection_partial}                                                     as rejection_partial_ids,
   (select count(*) from up left join dn using (event_id) where dn.event_id is null) as missing,
   (select count(*) from up join dn using (event_id) where dn.n > up.n)    as duplicated,
   (select coalesce(sum(dn.n - up.n), 0) from up join dn using (event_id) where dn.n > up.n) as excess_rows,
@@ -244,15 +358,24 @@ select
         sql = self.reconcile_sql(b)
         row = self._q(sql.replace("$d", "?"), [batch_date] * sql.count("$d"))[0]
         row = {k: int(v or 0) for k, v in row.items()}
-        sample_sql = (f"with up as ({self._up_cte(b)}), dn as (select event_id, count(*) n from {b['downstream']} "
-                      f"where batch_date = $d group by 1) select up.event_id from up left join dn using (event_id) "
+        sample_sql = (f"with {self._reconciliation_ctes(b)}, dn as (select event_id, count(*) n from {b['downstream']} "
+                      f"where batch_date = $d and nullif(trim(cast(event_id as varchar)), '') is not null group by 1) select up.event_id from up left join dn using (event_id) "
                       f"where dn.event_id is null order by 1 limit 5")
         row["sample_missing"] = [r["event_id"] for r in self._q(sample_sql.replace("$d", "?"), [batch_date] * sample_sql.count("$d"))]
-        row["violated"] = bool(row["missing"] or row["duplicated"] or row["partial"] or row["extra"])
+        row["invalid_identity_rows"] = sum(row[k] for k in ("upstream_null_ids", "upstream_blank_ids", "downstream_null_ids", "downstream_blank_ids",
+                                                            "rejection_null_ids", "rejection_blank_ids"))
+        row["rejection_ambiguous"] = bool(any(row[k] for k in ("rejection_rogue_ids", "rejection_over_ids", "rejection_partial_ids")))
+        row["violated"] = bool(row["missing"] or row["duplicated"] or row["partial"] or row["extra"] or
+                               row["invalid_identity_rows"] or row["rejection_ambiguous"])
         row["boundary"] = f"{self._label(b)} -> {b['downstream']}"
         s = (f"{self._label(b)} -> {b['downstream']} on {batch_date}: {row['upstream_rows']} in, "
              f"{row['downstream_rows']} out, filtered {row['declared_filtered']}, rejected {row['declared_rejected']}, "
-             f"missing {row['missing']}, duplicated {row['duplicated']}, extra {row['extra']}")
+             f"missing {row['missing']}, duplicated {row['duplicated']}, partial {row['partial']}, extra {row['extra']}; "
+             f"unaccountable identity rows: upstream NULL {row['upstream_null_ids']}, blank {row['upstream_blank_ids']}; "
+             f"downstream NULL {row['downstream_null_ids']}, blank {row['downstream_blank_ids']}; "
+             f"rejection NULL {row['rejection_null_ids']}, blank {row['rejection_blank_ids']}, "
+             f"rogue IDs {row['rejection_rogue_ids']}, over-count IDs {row['rejection_over_ids']}, "
+             f"partial-count IDs {row['rejection_partial_ids']} (ambiguous rejection attribution)")
         return sql.replace("$d", f"DATE '{batch_date}'"), row, s
 
     def _t_why_not(self, boundary: str, batch_date: str, event_id: str | None = None):
@@ -436,34 +559,90 @@ from {self._src(b)} u where u.batch_date = $d group by 1 order by 1"""
         for r in rows:
             r["fields"] = json.loads(r["fields"]) if r["fields"] else {}
         found = self._q("select count(*) c from obs.run_logs where run_id = ?", [run_id])[0]["c"]
+        bad, source_gaps = 0, []
+        if self._q("select 1 from information_schema.tables where table_schema = 'obs' "
+                   "and table_name = 'snapshot_quality'"):
+            bad = self._q("select malformed_log_lines as n from obs.snapshot_quality")[0]["n"]
+            if self._q("select 1 from information_schema.columns where table_schema = 'obs' "
+                       "and table_name = 'snapshot_quality' and column_name = 'log_source_gaps'"):
+                source_gaps = json.loads(self._q("select log_source_gaps from obs.snapshot_quality")[0]["log_source_gaps"])
         s = f"{len(rows)} matching log lines for {run_id} ({found} lines in run log)"
         if found == 0:
             s = f"no log lines exist for {run_id}"
-        return sql, {"lines": rows, "log_lines_total": found}, s
+        if bad:
+            s += f"; {bad} malformed log line(s) in snapshot (cannot reliably attribute to a run)"
+        return sql, {"lines": rows, "log_lines_total": found, "malformed_log_lines": bad, "log_source_gaps": source_gaps}, s
+
+    def snapshot_source_gaps(self) -> list[dict]:
+        if not self._q("select 1 from information_schema.columns where table_schema='obs' "
+                       "and table_name='snapshot_quality' and column_name='source_gaps'"):
+            return []
+        return json.loads(self._q("select source_gaps from obs.snapshot_quality")[0]["source_gaps"])
+
+    def _t_snapshot_source_gaps(self):
+        gaps = self.snapshot_source_gaps()
+        return "select source_gaps from obs.snapshot_quality", gaps, f"{len(gaps)} incomplete snapshot source observation(s)"
+
+    def _t_git_ancestor(self, ancestor: str, deployed: str):
+        ancestor, deployed = self._require_commit(ancestor), self._require_commit(deployed)
+        try:
+            common = self._git("merge-base", ancestor, deployed).strip()
+            reachable = common == ancestor
+        except ToolError:
+            # An unavailable ancestry proof is not proof of absence.
+            common, reachable = None, None
+        result = {"ancestor": ancestor, "deployed": deployed, "reachable": reachable, "merge_base": common}
+        return f"git merge-base {ancestor} {deployed}", result, f"commit {ancestor[:8]} reachable from deployed {deployed[:8]}: {reachable}"
 
     def _t_git_changes(self, since: str, until: str, paths: list[str] | None = None):
+        since, until = self._require_commit(since), self._require_commit(until)
+        if paths is not None:
+            if not isinstance(paths, list) or len(paths) > 32:
+                raise ToolError("invalid repository paths")
+            paths = [self._path(path) for path in paths]
         rng = f"{since}..{until}" if since != until else until + "^!"
         if since == until:
             return f"git log {since}..{until}", {"commits": []}, "no commits between the two runs"
-        args = ["log", "--format=%H%x1f%an%x1f%aI%x1f%s", rng]
+        forward = self._t_git_ancestor(since, until)[1]["reachable"]
+        reverse = self._t_git_ancestor(until, since)[1]["reachable"]
+        relation = "forward" if forward is True else "rollback" if reverse is True else "diverged_or_unknown"
+        if relation == "rollback":
+            # Previously deployed commits removed from the failing revision are
+            # not a forward code cause. Preserve the range as evidence for review.
+            removed = self._git("log", "--max-count=201", "--format=%H", f"{until}..{since}",
+                                *(["--", *paths] if paths else [])).splitlines()
+            if len(removed) > 200:
+                raise ToolError("rollback window exceeds evidence limit")
+            return (f"git log {until}..{since}", {"commits": [], "deployment_relation": "rollback",
+                    "removed_commits": removed}, f"recorded deployment rollback {since[:8]} -> {until[:8]}; {len(removed)} removed commit(s)")
+        args = ["log", "--max-count=201", "--format=%H%x1f%an%x1f%aI%x1f%cI%x1f%P%x1f%s", rng]
         if paths:
             args += ["--", *paths]
         commits = []
-        for line in self._git(*args).splitlines():
-            sha, author, date, subject = line.split("\x1f")
+        lines = self._git(*args).splitlines()
+        if len(lines) > 200:
+            raise ToolError("commit window exceeds evidence limit")
+        for line in lines:
+            sha, author, date, committer_date, parent_line, subject = line.split("\x1f", 5)
+            parents = [self._sha(v) for v in parent_line.split()]
             diff_args = ["show", "--format=", "--unified=3", sha] + (["--", *paths] if paths else [])
             diff = self._git(*diff_args)
             files = [l[6:] for l in diff.splitlines() if l.startswith("+++ b/")]
-            commits.append({"sha": sha, "author": author, "date": date, "subject": subject,
+            commits.append({"sha": sha, "author": author, "date": date, "committer_date": committer_date, "parents": parents, "parent_sha": parents[0] if parents else None, "subject": subject,
                             "files": files, "diff": diff[:4000]})
         s = f"{len(commits)} commit(s) in {since[:8]}..{until[:8]}" + (f" touching {paths}" if paths else "") + \
             "".join(f"; {c['sha'][:8]} {c['date']} '{c['subject']}' {c['files']}" for c in commits)
-        return "git " + " ".join(args), {"commits": commits}, s
+        return "git " + " ".join(args), {"commits": commits, "deployment_relation": relation}, s
 
     def _t_git_show(self, sha: str, path: str):
-        if ".." in path or path.startswith("/"):
-            raise ToolError("bad path")
-        text = self._git("show", f"{sha}:{path}")
+        sha, path = self._require_commit(sha), self._path(path)
+        spec = f"{sha}:{path}"
+        if self._git("cat-file", "-t", spec).strip() != "blob":
+            raise ToolError("expected a repository file")
+        size = int(self._git("cat-file", "-s", spec).strip())
+        if size > MAX_GIT_BLOB_BYTES:
+            raise ToolError("Git blob exceeds evidence limit")
+        text = self._git("show", spec)
         return f"git show {sha}:{path}", {"sha": sha, "path": path, "content": text}, f"{path} at {sha[:8]} ({len(text)} bytes)"
 
     def _t_iam_audit(self, start: str, end: str):
@@ -510,9 +689,32 @@ from {self._src(b)} u where u.batch_date = $d group by 1 order by 1"""
     def _t_artifact_hashes(self, incident: str, hashes: dict):
         return "sha256 of proof artifacts", hashes, f"{len(hashes)} proof artifact(s) hashed for {incident}"
 
-    def _t_sql(self, query: str):
-        if not re.match(r"^\s*(select|with)\b", query, re.I):
-            raise ToolError("only SELECT/WITH queries are accepted (and the connection is read-only anyway)")
-        rows = self._q(f"select * from ({query}) limit 50")
+    def _t_sql(self, query: str, *, _bound_values: bool = False):
+        if not isinstance(query, str) or len(query) > 20_000 or not re.match(r"^\s*(select|with)\b", query, re.I):
+            raise ToolError("only bounded SELECT/WITH queries are accepted")
+        # A result row limit alone cannot protect aggregate/cartesian/recursive
+        # queries. DuckDB interruption bounds execution; join before reuse.
+        expired = threading.Event()
+        def interrupt():
+            expired.set()
+            self.con.interrupt()
+        timer = threading.Timer(SQL_TIMEOUT_S, interrupt)
+        timer.daemon = True
+        timer.start()
+        try:
+            rows = self._q(f"select * from ({query}) limit 50")
+            if expired.is_set():
+                raise ToolError("SQL evidence query exceeded time budget")
+        except Exception:
+            if expired.is_set():
+                raise ToolError("SQL evidence query exceeded time budget") from None
+            raise
+        finally:
+            timer.cancel()
+            timer.join()
         rows = [{k: (v if isinstance(v, (int, float, str, type(None), bool)) else str(v)) for k, v in r.items()} for r in rows]
+        if _bound_values and any(len(row) > 64 or any(isinstance(v,str) and len(v)>8_000 for v in row.values()) for row in rows):
+            raise ToolError("SQL evidence result exceeds value limit")
+        if _bound_values and len(json.dumps(rows, default=str, ensure_ascii=False)) > 512_000:
+            raise ToolError("SQL evidence result exceeds size limit")
         return query, rows, f"{len(rows)} row(s)"

@@ -10,8 +10,11 @@ from remediation.planner import recommend
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def sample(name):
-    return json.loads(next((ROOT / "examples" / name / "reports").glob("*.json")).read_text())
+def sample(name, *, current=False):
+    # Mutation-oriented tests use a stable historical evidence envelope, while
+    # the public examples contract remains a test of the current release.
+    base = ROOT / "examples" if current else ROOT / "tests" / "fixtures" / "archived_examples"
+    return json.loads(next((base / name / "reports").glob("*.json")).read_text())
 
 
 def reseal(report):
@@ -43,7 +46,7 @@ class PlannerTests(unittest.TestCase):
         for scenario, expected in (("novel_stg", ["code_revision"]), ("hero", ["investigation_only"]),
                                    ("diwali", []), ("no_trail_decoy", [])):
             with self.subTest(scenario=scenario):
-                report = sample(scenario)
+                report = sample(scenario, current=True)
                 before = copy.deepcopy(report)
                 plan = recommend(report)
                 self.assertTrue(plan["integrity_verified"])

@@ -12,10 +12,11 @@ Two layers, on purpose:
 from __future__ import annotations
 
 import datetime as dt
-import json
 from pathlib import Path
 
-import duckdb
+import re
+
+from investigator import readonly, snapshot
 
 COVERAGE_THRESHOLD = 0.99
 COD_COVERAGE_THRESHOLD = 0.99
@@ -25,9 +26,14 @@ VOLUME_RATIO = 2.0
 def check_batch(runtime_root: Path, batch_date: dt.date) -> dict | None:
     root = Path(runtime_root)
     mpath = root / "landing" / str(batch_date) / "manifest.json"
-    manifest = json.loads(mpath.read_text()) if mpath.exists() else {"total_events": 0, "shipments": 0, "missing": True}
-    con = duckdb.connect(str(root / "warehouse.duckdb"), read_only=True)
+    snapshot._no_links(root, mpath)
+    manifest = snapshot._read_object(root, mpath) if mpath.exists() else {"total_events": 0, "shipments": 0, "missing": True}
+    snapshot._no_links(root, root / "warehouse.duckdb")
+    con = readonly.connect(root / "warehouse.duckdb")
     try:
+        readonly.reject_user_macros(con)
+        readonly.require_native_table(con, "ops", "pipeline_runs")
+        readonly.require_native_table(con, "main", "fct_shipment_events")
         run = con.execute("select rows_landed, rows_ingested, status, finished_at from ops.pipeline_runs "
                           "where batch_date = ? order by started_at desc limit 1", [batch_date]).fetchone()
         fct_rows, fct_ships, fct_events = con.execute(
@@ -85,17 +91,28 @@ def check_cod_collections(root: Path, batch_date: dt.date, base: dict | None = N
     files = sorted((root / "landing" / str(batch_date)).glob("*/part-*.jsonl"))
     if not files:
         return None
-    con = duckdb.connect(str(root / "warehouse.duckdb"), read_only=True)
+    snapshot._no_links(root, root / "warehouse.duckdb")
+    con = readonly.connect(root / "warehouse.duckdb")
     try:
-        has_mart = con.execute("select count(*) from information_schema.tables "
-                               "where table_name = 'fct_cod_collections'").fetchone()[0]
+        readonly.reject_user_macros(con)
+        has_mart = con.execute("select count(*) from system.main.duckdb_tables() "
+                               "where schema_name='main' and table_name='fct_cod_collections' and not internal").fetchone()[0]
+        if not has_mart and con.execute("select count(*) from system.main.duckdb_views() where schema_name='main' and view_name='fct_cod_collections' and not internal").fetchone()[0]:
+            raise ValueError("COD mart is not a native base table")
         if not has_mart:
             return None
-        landed = con.execute(
-            "select count(*) from read_json(?, format='newline_delimited', columns={'status': 'VARCHAR', "
-            "'dest_pin': 'VARCHAR', 'payment_mode': 'VARCHAR'}) where payment_mode = 'COD' "
-            "and upper(status) <> 'TEST' and regexp_full_match(dest_pin, '[1-9][0-9]{5}')",
-            [[str(f) for f in files]]).fetchone()[0]
+        readonly.require_native_table(con, "main", "fct_cod_collections")
+        landed = 0
+        for f in files:
+            for line, row in snapshot._read_jsonl(
+                    root, f, required_keys=("payment_mode", "status", "dest_pin")):
+                if set(row) - snapshot.LANDING_FIELDS:
+                    raise snapshot.SourceEvidenceError(root, f, "UnknownLandingField", line)
+                mode, status, pin = row["payment_mode"], row["status"], row["dest_pin"]
+                if not isinstance(mode, str) or not mode or not isinstance(status, str) or not status or not isinstance(pin, str):
+                    raise snapshot.SourceEvidenceError(root, f, "InvalidRequiredField", line)
+                if mode == "COD" and status.upper() != "TEST" and re.fullmatch(r"[1-9][0-9]{5}", pin):
+                    landed += 1
         mart = con.execute("select count(*), count(distinct event_id) from fct_cod_collections where batch_date = ?",
                            [batch_date]).fetchone()
     finally:

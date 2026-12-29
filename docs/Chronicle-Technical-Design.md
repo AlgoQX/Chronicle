@@ -1,81 +1,87 @@
 # Chronicle
-## Technical design | Self-Healing Platform
 
-Shaastra FedEx Hackathon 2027 • IIT Madras  
-Team Maattraan • Allen Joseph G (leader), Sreesanth R, Gaurrov S Narayanan, Harini G
+## Evidence-led incident investigation and advisory remediation
 
-**Repository:** https://github.com/AlgoQX/Chronicle (private)  
-**Verified Level 1 runtime revision:** `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1`
+**Shaastra FedEx Hackathon 2027 | IIT Madras | Level 2**
+**Team Maattraan:** Allen Joseph G (leader), Sreesanth R, Gaurrov S Narayanan, Harini G
+**Repository:** https://github.com/AlgoQX/Chronicle
+**Frozen executable implementation:** 9dffe5980fca248dc69a648d85eb43c2050c7e5d
 
-### 1. Problem and objective
+### 1. Why this matters
 
-A data pipeline may report success while silently corrupting business records. Equal input and output row counts can hide simultaneous losses and duplicate writes. Chronicle investigates a business-integrity alert, identifies the earliest violated data contract and its plausible causes, and produces evidence an engineer can independently check.
+A pipeline can report success even when the business records it processes are wrong. In the illustrative shipment incident, 10,000 records enter and 10,000 leave, but 300 event identities disappear and 300 others are duplicated. A green row-count dashboard can hide the loss.
 
-In the illustrative shipment incident, 10,000 input and 10,000 ingested rows hide 300 lost event identities and 300 duplicates. Chronicle compares identity and multiplicity, not merely totals. The demo uses synthetic shipment and PIN data, not FedEx production data.
+Chronicle accounts for event identity and multiplicity at declared pipeline boundaries. It distinguishes a discrepancy, a supported causal explanation, a reproducible proof and an operator-reviewed proposal. Level 2 converts evidence into a bounded recommendation with validation criteria, risk and rollback planning. It never executes that recommendation.
 
-### 2. Architecture and trust boundaries
+The demonstration uses a synthetic Indian shipment pipeline, illustrative PIN codes and simulated reference-data and permission changes. No FedEx production records, personal shipment data or real India Post directory dataset are used.
 
-**Synthetic platform → independent monitor → read-only snapshot → reconciliation and lineage → candidate hypotheses + critic → scoped proof → sealed report and UI.**
+### 2. Architecture and technology
 
-- **Platform:** Python generator and fault injectors, Git-versioned ingest/config/IAM changes, dbt models and DuckDB storage. The oracle is separate from investigator inputs; a judge harness controls scenario selection.
-- **Collector:** creates a separate snapshot of pipeline data and metadata. Investigation uses a read-only DuckDB connection with external file/extension access disabled. Git history, execution logs, config, IAM audit and reference versions provide context.
-- **Investigator:** Python/LangGraph orchestrates triage, contract reconciliation, lineage localisation, evidence retrieval, adaptive hypotheses, critic, proof and verdict.
-- **Interface:** FastAPI and browser UI expose reports and evidence. Demo write operations are separately gated and restricted to synthetic environments; they are not investigator permissions.
+**Pipeline → independent monitor → snapshot → reconcile and localise → challenge hypotheses → reproduce witness → sealed report → Level 2 review package → HUMAN REVIEW (STOP).**
 
-**Identity accounting:** each input event must be accounted for by an output, declared filter or declared rejection. The signed multiset difference identifies lost, partial, duplicate and extra identities. Declared fan-out and pending-state schemas are not implemented in Level 1.
-
-<!-- pagebreak -->
-
-### 3. Investigation and reproducible reasoning
-
-1. Triage the alert and distinguish operational failure or evidence gaps from healthy data and possible false alarms.
-2. Reconcile current and historical batches using declared contracts along the DAG. Localise the first violation and independent additional findings.
-3. Correlate the affected stage with relevant commits, execution versions, timestamps, logs, IAM and reference changes; propose candidate causes.
-4. Apply executable evidence validation checks: retrieved/consistent evidence, causal timing, healthy controls, contradictory predictions and rival explanations. Confidence is a bounded heuristic from these checks, not a calibrated probability or a model estimate. If evidence is insufficient, abstain.
-5. When possible, validate the candidate by replaying faulty and healthy versions against the observed identity signature. SQLGlot classifies both versions: row-local statements may use a masked sample; set-dependent statements require a bounded whole-batch replay; unresolved, unsupported or volatile shapes abstain. A required full batch over 50,000 rows is discrepancy-only. Counterfactual inputs are distinguished from identical-input tests.
-
-### 4. Evidence integrity and safety
-
-- Each tool result, query, arguments, sequence, timestamp and summary has a canonical SHA-256 record hash linked to its predecessor. The sealed report envelope binds the evidence and findings; cited IDs and proof artifact hashes are verified offline.
-- Masking applies before evidence and model prompts. Scoped pseudonyms preserve identity comparisons without exposing raw sensitive values. Secrets are provided outside tracked files; no real secrets or student data are part of the demo.
-- SQL replay is performed in an in-memory DuckDB with external access disabled. Retrieved Python is not executed by default; optional namespace replay is partial containment, not a hardened jail. If replay is unavailable or differs from observed defects, the report remains discrepancy-only or inconclusive.
-- Optional OpenAI-compatible model planning can request bounded allowlisted probes, suggest hypotheses and draft a cited narrative. It cannot independently set verdict or confidence. The default and headline benchmark are deterministic; model configuration is external and optional.
-- The investigator does not write to the source platform or execute remediation. Hashes establish consistency, not independently authenticated upstream truth. The synthetic blind harness separates its oracle from the investigation interface, but same-UID access is not a hostile-process security boundary.
+- **Pipeline:** Python generator, Git-versioned ingestion/configuration, dbt transforms and DuckDB warehouse. An independent monitor raises alerts; the oracle is separate from investigator inputs.
+- **Investigator:** Python/LangGraph orchestrate declared contracts, evidence retrieval, causal checks and proof. SQLGlot classifies the supported replay grammar.
+- **Interface:** FastAPI, browser console and CLI expose reports and advisory review packages. The separately gated synthetic scenario generator is not a production mutation interface.
+- **Optional model:** a bounded OpenAI-compatible planner may request allowlisted tools and propose hypotheses. Default investigations are deterministic and need no model inference.
 
 <!-- pagebreak -->
 
-### 5. Validation and evaluation
+## 3. Account for records; prove only what evidence supports
 
-**Current deterministic validation:** four 20-case blind batches yielded 80/80 exact and safe diagnoses, 80/80 unchanged investigation inputs, and 62/62 applicable localisation checks. Median investigation latency ranged from 1.25 to 1.34 seconds across the batches. The fresh seed 20855078963797 and previously failing seed 105986028284983 each passed 20/20. These results demonstrate regression coverage on a synthetic generator, not external-platform accuracy or a production SLA.
+Chronicle works on declared one-to-one event_id contracts, not arbitrary keys or DAG inference. At each boundary it compares identity multiplicities while accounting for declared filters and valid rejections; missing, duplicated, partial and extra identities become separate observations.
 
-**Runtime verification:** exact tested runtime revision `7c5e837b76b77b43fb4ecb03a26ae020d725e2f1` passed 449 tests with 17 intentional skips. The suite includes the positive-evidence retry gate against misleading telemetry. Judge mode seed 4242 scored EXACT and safe. Model usage and measured experiments are disclosed in `docs/AI_USAGE.md`.
+- **Triage/localise:** identify the earliest *observed* violated boundary and independent branches. Invalid/null/blank identities and ambiguous rejection multiplicities are separate evidence gaps, not silently forgiven exclusions. A failed boundary cannot erase supported observations at another boundary; unknown intervening boundaries limit localisation certainty.
+- **Collect:** retrieve recorded run and deployment identities, Git diffs, operational logs, IAM and reference versions. Unrelated damaged side files or historical landing days are scoped gaps, while missing required current-day evidence fails closed. Incomplete IAM cannot establish a retry-offset or permission cause; incomplete historical/refdata evidence limits the corresponding reference-key claim. A missing source is not zero.
+- **Challenge:** compare candidate timing, retrieved/verified evidence, contradictory signals and healthy controls. An evidence-derived confidence heuristic is not a calibrated probability. If no independent mechanism survives, report the discrepancy or abstain.
+- **Prove:** replay supported faulty and control variants against the same bounded masked inputs; row-local witnesses can use a sample, while set-dependent replay needs bounded complete input. Unsupported or non-reproducing changes remain discrepancies or review-only leads.
 
-**Evidence examples:** four sealed investigations cover incident, novel SQL fault, insufficient-evidence abstention and false alarm. Independent full verification passed all 141 evidence records and six referenced proof artifacts. All four human-readable reports matched their regenerated JSON renders. Hero Python replay is discrepancy-only under the default; novel staging fault has a reproduced SQL proof.
+Timeline entries cite recorded typed observations: run metadata, Git metadata, alert intake, observed alert occurrence if supplied, and retrieved logs/IAM/reference history. Explicit offsets normalize to UTC; unknown timezone and unavailable occurrence remain labelled. Git metadata is not deployment time. Affected dates show observed stage-specific violations, not proof that the same diagnosis caused every historical batch.
 
-**Model validation:** an earlier model-backed run achieved 19/20 on its synthetic benchmark. The observed failure was addressed and tested with mocked checks; no later live-model 20/20 result is claimed. No production deployment or hidden-judge score is claimed.
+### 4. Trust boundary
 
-### 6. Deliverables and scope
+Review scope: immutable synthetic fixtures with the declared shipment schema. Monitor and private snapshot construction disable external access and extension auto-install/load before source reads. DuckDB pins global UTC before locking and verifies inherited settings on every connection; generated operational timestamps are UTC-naive, external IAM/reference observations require explicit offsets. Unknown timestamp conventions are out of scope. The investigator reads a separate locked snapshot. Restricted physical .git layouts and local configuration are preflighted; Git external programs, transports and lazy fetch are disabled. Source guards reject macros, incompatible native relations, unknown landing fields and special objects, while preserving expected dbt-stage views. These controls are defense in depth, not a sandbox for arbitrary hostile repositories, native databases, concurrent writers or unbounded inputs.
 
-- Code, reproducible setup, architecture and usage: root README, `requirements.lock`, `Makefile`, `docs/DESIGN.md`, `docs/AI_USAGE.md`.
-- Machine and readable reasoning traces: `examples/hero`, `examples/novel_stg`, `examples/no_trail_decoy`, `examples/diwali`.
-- Verification: `scripts/verify_report.py` checks chain/envelope, citations and referenced artifacts with `--full --root`; `scripts/render_report.py` renders readable reports. Benchmark runner and current validation results: `bench/`.
-- Level 1 handoff: sealed diagnosis and evidence report for human review, including confidence, limitations and any verified proof.
-- Level 2 handoff: evidence-bound remediation package and explicit decision record via CLI; read-only API exposes review packages.
+Tool records, report and proof artifacts carry linked SHA-256 digests. Independent verification detects inconsistency against retained evidence; coordinated unsigned resealing can verify. Keep the receipt digest and source provenance independently. Masking documented identifiers and credential patterns is supplemental, not complete privacy or anonymisation. Retrieved Python is off by default; optional OS replay requires independently verified isolation. No production data or systems were connected.
 
 <!-- pagebreak -->
 
-### 7. Level 2: advisory remediation and mandatory human decision
+## 5. Level 2: validation and recommendation
 
-The deterministic remediation planner consumes a sealed incident report, verifies its evidence links, and proposes a scoped action tied to each supported cause. Its package includes evidence IDs, affected scope, impact, risk, validation criteria, rollback steps and limitations. A false alarm produces no change; insufficient evidence produces requests for additional observations rather than a speculative fix.
+The sealed-report planner emits a narrow proposal with the cause, confidence, exact faulty and single-parent Git file evidence where available, review diff, affected stage/batches, risk, impact, validation, rollback and limitations. A healthy case needs no change; insufficient evidence yields a request, not a speculative fix.
 
-The validator rechecks the report, evidence log and referenced proof hashes. For an identical-input, row-local SQL causal witness within its conservative safe subset, it replays the faulty and control statements in isolated in-memory DuckDB against masked data, without executing retrieved Python. It requires the faulty result to reproduce the captured defect and the control to account for all witness identities. The unchanged input inventory is checked before and after. This validates the captured witness only; it does not test a full production patch.
+The validator executes only supported row-local SQL witnesses in isolated in-memory DuckDB. It checks the sealed report and artifact bytes, repeats the faulty and control variants on identical masked inputs, verifies the per-identity failure and clean control, and compares source inventories **during validation**. Constant integer minute offsets are allowed only in the bounded supported AST shape; arbitrary expressions, computed intervals and unsupported constructs remain refused. Validating a witness does not prove a production revision or rollback is safe.
 
-Counterfactual reference-data proposals, access-policy changes, discrepancy-only retry diagnoses, unsupported SQL and uncertain causes require further review. They cannot pass the approval gate until the relevant validation is established. The package seal binds the report and policy; the operator must independently verify source provenance, review affected scope, and confirm rollback and broader regression criteria.
+### 6. Actual named examples (seed 1, synthetic)
 
-**Interface:** `scripts/remediation.py` provides build, verify and decide commands. Build writes the JSON package and human-readable Markdown outside the evidence root. A decision requires the exact package SHA-256, an explicit actor, and a reason. Approval requires all recommendations validated with unchanged inputs. Rejection and change requests remain available. The decision record is separate and self-declared; no authenticated reviewer identity or execution authority is implied. A read-only GET endpoint at `/api/incidents/{incident_id}/remediation` returns JSON or Markdown review packages.
+- **Hero: incident.** ingest: 300 missing, 300 duplicated, 0 partial, 0 extra. Needs review; not eligible.
+- **Novel staging: incident.** stg_shipment_events: 4,971 missing, 0 duplicated, 0 partial, 0 extra. Validated witness; eligible.
+- **No-trail decoy: insufficient evidence.** ingest: 366 missing, 0 duplicated, 0 partial, 0 extra. No actionable recommendation.
+- **Diwali: false alarm.** No reported identity violation. No actionable recommendation.
 
-**Level 2 verification:** 95 focused tests and four subtests passed; all four example packages verified. The novel SQL witness validated, retry required review, insufficient evidence abstained and the healthy case required no change. Synthetic approval of the SQL witness succeeded; retry approval was blocked. See `docs/Chronicle-Level2-Verification.md`.
+### 7. Mandatory human gate
 
-There is no production execution path, even after approval. Real-system connectors, organisational identity and authenticated source provenance, external security review, and production deployment validation remain separate acceptance work.
+JSON and readable Markdown packages are independently verifiable. Approval requires every actionable witness validated, unchanged inputs during validation and a matching sealed before/after revision diff bound to that witness. Schema 1 packages require rebuild and a new reviewed hash. `scripts/remediation.py` supports verify and separate advisory decisions with exact package hash, actor and reason; an actor is self-declared, not authenticated. A later live source change is not detected by this offline gate, and multiple advisory decisions do not establish an authoritative latest approval.
 
-**Reference:** hackathon brief: https://unstop.com/hackathons/shaastra-fedex-hackathon-2027-iit-madras-1866058
+**There is no apply endpoint, automatic rollback or production mutation.** Engineers own authenticated authorization, rollout, independent provenance, broader regression testing, rollback validation and monitoring. No actual approval or execution occurred in these examples.
+
+<!-- pagebreak -->
+
+## 8. Verification, reproducibility and limits
+
+Exact full regression: 703 collected IDs; 686 passed, 17 environment-dependent OS sandbox skips, 7 subtests passed, zero failures/errors, exit 0 in 2477.83 s. Skips do not establish retrieved-Python OS isolation.
+
+Known-seed regression 66873386100349984: 20/20 exact, safe and unchanged, 15/15 applicable localisation. No wrong cause, monitor miss or false clear; 0/16 decoys and 0/7 misleading telemetry cases blamed. 789 local tools, 809 embedded evidence records, zero model calls/tokens. Median 14.13 s, max 24.13 s investigation; full command 35m55s. All 20 embedded envelopes verified; no external sidecars/proofs retained for aggregate. Separate seed 4 full judge EXACT/safe; recovered build untested, needs review.
+
+Four named seed-1 examples on exact 9dffe: 145 local tools, 149 evidence records, 6 referenced hashed artifacts. Report/sidecar/proof and advisory JSON/Markdown packages verified, unchanged input inventories, zero model calls/tokens, no decisions or execution.
+
+External final sign-off is separate; do not infer production readiness or submission.
+
+Reproduce: pinned lockfile, make demo, verify_report --full, remediation verify, judge-controlled seed. Synthetic results are not production accuracy or SLA.
+
+### 9. AI usage declaration
+
+Team Maattraan selected the problem and architecture, defined acceptance criteria, directed implementation and reviewed engineering tradeoffs. Claude and ChatGPT assisted coding, research, testing, reviews and documentation. One retained Claude development session records uncached input 27,532, output 853,359, cache reads 402,562,407 and cache writes 3,588,452. These counters are not a billable total. Exact Level 2 Claude session counters and scopes are listed in AI_USAGE.md. ChatGPT and other unlisted usage are unknown, not zero.
+
+Historical model-enabled runs recorded Qwen4: 187 reports, 684 requests, 1,668,065 prompt + 557,625 completion = 2,225,690 tokens, 6,672 local evidence-tool calls. Muse-Glimmer: 30 reports, 86 requests, 224,080 + 36,622 = 260,702 tokens, 1,170 evidence-tool calls. Exact model IDs, run IDs, settings and incomplete provider usage are separately retained in AI_USAGE.md. No model-lift claim is established. Zero measured runtime inference in the historical deterministic examples does not imply zero AI development assistance.
+
+**Scope:** synthetic prototype only. Licensing requires team approval; authoritative deployment, provenance, production safety and certified privacy are not claimed.

@@ -5,13 +5,15 @@ extra hypotheses and writes the narrative; every verdict here comes from execute
 from __future__ import annotations
 
 import datetime as dt
+import difflib
 import json
 import re
 from typing import Any
 
 import yaml
+import duckdb
 
-from .tools import Toolbox
+from .tools import Toolbox, ToolError
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
@@ -62,14 +64,29 @@ def parse_ts(s: str) -> dt.datetime:
 
 
 # --------------------------------------------------------------------------- reconcile / localise
+_BOUNDARY_ERRORS = (ToolError, duckdb.Error, yaml.YAMLError, ValueError, TypeError, KeyError, AttributeError)
+
+
+def _boundary_gap(tb: Toolbox, boundary: str, batch_date: str, error_type: str) -> dict:
+    """Seal absence separately from observed rows; no exception payload/PII."""
+    ev = tb.store.record("contract_evidence_gap", {"boundary": boundary, "batch_date": batch_date},
+                         "", {"boundary": boundary, "batch_date": batch_date, "failure_type": error_type},
+                         "Boundary reconciliation unavailable")
+    return {"gap": f"Boundary {ev.result['boundary']} on {ev.result['batch_date']} could not be reconciled ({ev.result['failure_type']}); "
+                   "no identity counts inferred", "evidence": ev.id}
+
+
 def reconcile_all(tb: Toolbox, batch_date: str, sha: str | None = None, dataset: str | None = None) -> dict:
     ev_c, contracts = tb.call("contracts", sha=sha)
-    recon = {}
+    recon, gaps = {}, []
     for c in contracts:
-        ev, row = tb.call("reconcile", boundary=c["name"], batch_date=batch_date)
-        recon[c["name"]] = {"evidence": ev, **row}
+        try:
+            ev, row = tb.call("reconcile", boundary=c["name"], batch_date=batch_date)
+            recon[c["name"]] = {"evidence": ev, **row}
+        except _BOUNDARY_ERRORS as exc:
+            gaps.append(_boundary_gap(tb, c["name"], batch_date, type(exc).__name__))
     lineage = [c["name"] for c in tb.lineage(dataset)] if dataset else [c["name"] for c in contracts]
-    return {"contracts": contracts, "contracts_evidence": ev_c, "recon": recon, "lineage": lineage}
+    return {"contracts": contracts, "contracts_evidence": ev_c, "recon": recon, "lineage": lineage, "gaps": gaps}
 
 
 def localise(contracts: list[dict], recon: dict, lineage: list[str] | None = None) -> list[dict]:
@@ -78,11 +95,20 @@ def localise(contracts: list[dict], recon: dict, lineage: list[str] | None = Non
     lineage = lineage or [c["name"] for c in contracts]
     findings, first = [], True
     for c in sorted(contracts, key=lambda c: (c["name"] not in lineage, c["depth"], c["name"])):
-        r = recon[c["name"]]
+        r = recon.get(c["name"])
+        if r is None:
+            # We can locate observed later discrepancies, but cannot claim
+            # they are the first on a lineage with an unchecked predecessor.
+            if c["name"] in lineage:
+                first = False
+            continue
         if r["violated"]:
             on = c["name"] in lineage
             findings.append({"boundary": r["boundary"], "stage": c["stage"], "missing": r["missing"],
                              "duplicated": r["duplicated"], "extra": r["extra"], "partial": r["partial"],
+                             **{k: r.get(k, 0) for k in ("upstream_null_ids", "upstream_blank_ids", "downstream_null_ids", "downstream_blank_ids", "invalid_identity_rows",
+                                                            "rejection_null_ids", "rejection_blank_ids", "rejection_rogue_ids", "rejection_over_ids",
+                                                            "rejection_partial_ids", "rejection_ambiguous")},
                              "upstream_rows": r["upstream_rows"], "downstream_rows": r["downstream_rows"],
                              "first_violated": first and on, "on_alert_lineage": on, "depth": c["depth"],
                              "evidence": [r["evidence"]], "contract": c})
@@ -92,20 +118,33 @@ def localise(contracts: list[dict], recon: dict, lineage: list[str] | None = Non
 
 def healthy_baseline(tb: Toolbox, contracts: list[dict], batch_date: str, runs: list[dict]) -> dict:
     """Reconcile the same boundaries on earlier batches; the latest fully clean one is the healthy run."""
-    healthy, checked = [], []
+    healthy, checked, gaps = [], [], []
     for r in runs:
         if r["batch_date"] >= batch_date:
             continue
-        clean, evs = True, []
+        clean, evs = bool(contracts), []
+        # A damaged older landing day is not an observed empty batch.
+        if any(g.get("scope") == "landing" and g.get("batch_date") == r["batch_date"]
+               for g in getattr(tb, "snapshot_source_gaps", lambda: [])()):
+            gap = _boundary_gap(tb, "historical landing", r["batch_date"], "IncompleteLandingSource")
+            gaps.append(gap)
+            checked.append({"run": r, "clean": False, "evidence": [gap["evidence"]]})
+            continue
         for c in contracts:
-            ev, row = tb.call("reconcile", boundary=c["name"], batch_date=r["batch_date"])
-            evs.append(ev)
-            clean &= not row["violated"]
+            try:
+                ev, row = tb.call("reconcile", boundary=c["name"], batch_date=r["batch_date"])
+                evs.append(ev)
+                clean &= not row["violated"]
+            except _BOUNDARY_ERRORS as exc:
+                clean = False
+                gap = _boundary_gap(tb, c["name"], r["batch_date"], type(exc).__name__)
+                gaps.append(gap)
+                evs.append(gap["evidence"])
         checked.append({"run": r, "clean": clean, "evidence": evs})
         if clean:
             healthy.append(r)
     previous = [r for r in runs if r["batch_date"] < batch_date]
-    return {"healthy_runs": healthy, "checked": checked,
+    return {"healthy_runs": healthy, "checked": checked, "gaps": gaps,
             "last_healthy": healthy[-1] if healthy else None,
             "previous_run": previous[-1] if previous else None}
 
@@ -147,9 +186,121 @@ def _failure_lines(lines: list) -> tuple[list[dict], list[dict]]:
     return unrec, rec
 
 
+def _build_error_witness(output: str) -> tuple[str, str] | None:
+    """Only the concrete dbt model + missing-column binder error is diagnostic."""
+    text = re.sub(r"\x1b\[[0-9;]*m", "", output)
+    models = set(re.findall(r"\bin model ([A-Za-z_][A-Za-z0-9_]*) \(models/\1\.sql\)", text))
+    ids = set(re.findall(r'Binder Error: Referenced column "([A-Za-z_][A-Za-z0-9_]*)" not found', text))
+    if len(models) != 1 or len(ids) != 1:
+        return None
+    return next(iter(models)), next(iter(ids))
+
+
+def _exact_build_addition(commit: dict, path: str, identifier: str, before: str, after: str, batch_date: str) -> bool:
+    """Require the same bare identifier addition in the retrieved diff and files."""
+    file_diff = next((part for part in commit["diff"].split("diff --git ")
+                      if part.startswith(f"a/{path} b/{path}\n")), "")
+    line_pattern = r"\s*" + re.escape(identifier) + r"\s*,?\s*"
+    added = [line[1:] for line in file_diff.splitlines()
+             if line.startswith("+") and not line.startswith("+++")]
+    changed = [line[2:] for line in difflib.ndiff(before.splitlines(), after.splitlines())
+               if line.startswith("+ ")]
+    if not (any(re.fullmatch(line_pattern, line) for line in added)
+            and any(re.fullmatch(line_pattern, line) for line in changed)):
+        return False
+    # The textual addition could be inside a multiline comment or string.
+    # Parse only (no execution) the supported rendered model and require an
+    # actual new bare projection column in its sole top-level SELECT.
+    import sqlglot
+    from sqlglot import exp
+    from .proof import render_model
+    try:
+        def projected(text):
+            trees = sqlglot.parse(render_model(text, batch_date), read="duckdb")
+            if len(trees) != 1 or not isinstance(trees[0], exp.Select):
+                return None
+            return sum(isinstance(node, exp.Column) and not node.table and node.name == identifier
+                       for node in trees[0].expressions)
+        return projected(before) == 0 and projected(after) == 1
+    except (sqlglot.errors.ParseError, ValueError, TypeError, AttributeError):
+        return False
+
+
+def _unchanged_build_model(before: str, after: str, batch_date: str) -> bool:
+    """Conservative equivalence: only inert leading SQL comment edits.
+
+    Preserve exact executable SQL and dbt config. Do not erase comments
+    inside a string, macro, or actual SQL expression. Never accept a changed
+    relation/column expression or a modified template merely because the
+    missing identifier still appears somewhere in the deployed source.
+    """
+    if before == after:
+        return True
+    def strip_prefix_comments(text):
+        lines = text.splitlines(keepends=True)
+        prefix = []
+        if lines and re.fullmatch(r"\s*\{\{\s*config\([^\n]*\)\s*\}\}\s*", lines[0]):
+            prefix.append(lines.pop(0))
+        while lines and lines[0].lstrip().startswith("--"):
+            line = lines.pop(0)
+            # SQL comments are not a license to execute Jinja template text.
+            if any(marker in line for marker in ("{{", "{%", "{#", "}}", "%}", "#}")):
+                return None
+        return "".join(prefix + lines)
+    a,b=strip_prefix_comments(before),strip_prefix_comments(after)
+    if a is None or b is None or a!=b:
+        return False
+    import sqlglot
+    from sqlglot import exp
+    from .proof import render_model
+    try:
+        trees_a=sqlglot.parse(render_model(before,batch_date),read="duckdb")
+        trees_b=sqlglot.parse(render_model(after,batch_date),read="duckdb")
+        return (len(trees_a)==len(trees_b)==1 and isinstance(trees_a[0],exp.Select)
+                and isinstance(trees_b[0],exp.Select)
+                and trees_a[0].sql(dialect="duckdb",comments=False)==trees_b[0].sql(dialect="duckdb",comments=False))
+    except (sqlglot.errors.ParseError,ValueError,TypeError,AttributeError):
+        return False
+
+
+def _continuous_deployed_model(tb, commits, faulty_sha, deployed_sha, path, faulty_content, batch_date):
+    """Check each exact descendant in the bounded linear parent chain.
+
+    Endpoints alone cannot distinguish an uninterrupted fault from removal
+    and later reintroduction. Missing revision, merge or unrelated semantic
+    changes fail closed; each attempted read remains cited.
+    """
+    refs=[]
+    by_sha={c.get("sha"):c for c in commits}
+    if len(by_sha)!=len(commits):
+        return False,refs
+    seen=set();cursor=deployed_sha
+    while cursor!=faulty_sha:
+        if cursor in seen or len(seen)>=200 or cursor not in by_sha:
+            return False,refs
+        seen.add(cursor); entry=by_sha[cursor]; parents=entry.get("parents")
+        if not isinstance(parents,list) or len(parents)!=1 or entry.get("parent_sha")!=parents[0]:
+            return False,refs
+        try:
+            ev,model=tb.call("git_show",sha=cursor,path=path)
+            refs.append(ev)
+            if model.get("sha")!=cursor or model.get("path")!=path or not _unchanged_build_model(faulty_content,model["content"],batch_date):
+                return False,refs
+        except (ToolError,OSError,ValueError,KeyError,TypeError,AttributeError):
+            return False,refs
+        cursor=parents[0]
+    return True,refs
+
+
 def operational_checks(tb: Toolbox, batch_date: str, runs: list[dict], runs_ev: str, base: dict,
                        alert: dict | None = None) -> dict:
     issues, gaps = [], []
+    if getattr(tb, "snapshot_source_gaps", lambda: [])():
+        gap_ev, records = tb.call("snapshot_source_gaps")
+        for item in records:
+            location = item["source"] + (f" line {item['line']}" if item["line"] is not None else "")
+            gaps.append({"gap": f"Incomplete source {location} ({item['failure_type']}, batch {item['batch_date']}); "
+                                "this is unavailable evidence, not proof of absence.", "evidence": gap_ev})
     run = next((r for r in runs if r["batch_date"] == batch_date), None)
     land_ev, rows = tb.call("sql", query=(
         f"select (select count(*) from landing.events where batch_date = DATE '{batch_date}') as landed, "
@@ -170,37 +321,108 @@ def operational_checks(tb: Toolbox, batch_date: str, runs: list[dict], runs_ev: 
         if lh:
             ch_ev, ch = tb.call("git_changes", since=lh["git_sha"], until=run["git_sha"], paths=None)
             idents = set(re.findall(r'"([A-Za-z_][A-Za-z0-9_]*)"', excerpt)) | set(re.findall(r"column \W?([A-Za-z_][A-Za-z0-9_]*)", excerpt))
+            binder = _build_error_witness(out) if len(err) == 1 else None
+            if binder:
+                # Avoid matching unrelated identifiers appearing elsewhere in
+                # the dbt output (for example candidate binding suggestions).
+                idents = {binder[1]}
             leads = []
             for cm in ch["commits"]:
                 added = "\n".join(l[1:] for l in cm["diff"].splitlines() if l.startswith("+") and not l.startswith("+++"))
                 hits = sorted(i for i in idents if re.search(rf"\b{re.escape(i)}\b", added))
-                leads.append({"commit": cm["sha"], "subject": cm["subject"], "files": cm["files"], "matches_error": hits})
+                leads.append({"commit": cm["sha"], "subject": cm["subject"], "files": cm["files"], "matches_error": hits,
+                              "parent_sha": cm.get("parent_sha") if len(cm.get("parents", [])) == 1 else None})
             issue["leads"] = []
             matched = [l for l in leads if l["matches_error"]]
             for l in matched if len(matched) == 1 else []:
+                # An exact source comparison is a witness for the proposed edit,
+                # not proof that the build succeeds. Only inspect a unique SQL file
+                # already returned by bounded, validated Git history.
+                diff_cites, stage, file_path = [], None, None
+                established, deployment_refs = False, []
+                files = [f for f in l["files"] if re.fullmatch(r"dbt/models/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.sql", f)]
+                if len(files) == 1 and l.get("parent_sha"):
+                    try:
+                        after_ev, after = tb.call("git_show", sha=l["commit"], path=files[0])
+                        before_ev, before = tb.call("git_show", sha=l["parent_sha"], path=files[0])
+                        if (after.get("sha") != l["commit"] or before.get("sha") != l["parent_sha"]
+                                or after.get("path") != files[0] or before.get("path") != files[0]):
+                            raise ToolError("source revision witness mismatch")
+                        changed = [line[2:] for line in difflib.ndiff(before["content"].splitlines(), after["content"].splitlines())
+                                   if line.startswith("+ ") and not line[2:].lstrip().startswith(("--", "/*", "*"))]
+                        if all(any(re.search(rf"\b{re.escape(i)}\b", line) for line in changed) for i in l["matches_error"]):
+                            diff_cites, file_path = [before_ev, after_ev], files[0]
+                            stage = file_path.rsplit("/", 1)[-1].removesuffix(".sql")
+                            cm = next(c for c in ch["commits"] if c["sha"] == l["commit"])
+                            exact_failed = (run.get("status") == "failed" and
+                                            sum(r["batch_date"] == batch_date for r in runs) == 1)
+                            exact_parent = (cm.get("parents") == [l["parent_sha"]] and l["parent_sha"] != l["commit"])
+                            strict = (binder is not None and stage == binder[0] and
+                                      file_path == f"dbt/models/{binder[0]}.sql" and
+                                      exact_failed and exact_parent and
+                                      ch.get("deployment_relation") == "forward" and
+                                      _exact_build_addition(cm, file_path, binder[1], before["content"], after["content"], batch_date))
+                            if strict:
+                                if l["commit"] == run["git_sha"]:
+                                    established = True
+                                else:
+                                    # Verify reachability and every intervening
+                                    # model revision; immutable code except inert
+                                    # leading comments, never just an endpoint match.
+                                    ancestry_ev, ancestry = tb.call("git_ancestor", ancestor=l["commit"], deployed=run["git_sha"])
+                                    deployment_refs = [ancestry_ev]
+                                    if (ancestry.get("ancestor") == l["commit"] and
+                                            ancestry.get("deployed") == run["git_sha"] and ancestry.get("reachable") is True):
+                                        established, chain_refs = _continuous_deployed_model(tb,ch["commits"],l["commit"],run["git_sha"],file_path,after["content"],batch_date)
+                                        deployment_refs.extend(chain_refs)
+                    except (ToolError, OSError, ValueError, KeyError, TypeError):
+                        # The prior error/diff correlation remains an unvalidated lead.
+                        pass
                 issue["leads"].append({
-                    "id": "OPS-H1", "category": "build_break", "stage": None, "finding": None,
-                    "statement": (f"Commit {l['commit'][:8]} ('{l['subject']}') added {', '.join(l['matches_error'])}, "
-                                  f"which the failing dbt run reports as the error."),
-                    "cites": [err_ev, ch_ev], "critic": [
-                        _check("asiddha", "pass", "the error text and the commit diff are both in the evidence store", err_ev),
-                        _check("viruddha", "pass", f"the only commit since the last healthy run that adds "
-                                                   f"{', '.join(l['matches_error'])} is {l['commit'][:8]}", ch_ev)],
+                    "id": "OPS-H1", "category": "build_break", "stage": stage, "finding": None,
+                    "source_file": file_path,
+                    "establishes_cause": established,
+                    "statement": (f"Captured dbt binder error identifies missing column {binder[1]} in model {binder[0]}; "
+                                  f"the exact deployed model contains the column added by commit {l['commit'][:8]}. "
+                                  "This is an evidence-linked build diagnosis, not an executed repair."
+                                  if established else
+                                  f"Possible contribution from commit {l['commit'][:8]} ('{l['subject']}'): "
+                                  f"the changed identifier {', '.join(l['matches_error'])} correlates with captured error text. "
+                                  "The exact deployed build cause is not established."),
+                    "cites": [runs_ev, err_ev, ch_ev, *diff_cites, *deployment_refs], "critic": [
+                        _check("asiddha", "pass" if established else "n/a",
+                               "captured failed run, concrete binder model/column error and exact source revision agree"
+                               if established else "the complete exact deployed build witness is unavailable", err_ev),
+                        _check("viruddha", "pass" if established else "n/a",
+                               "unique matching commit and deployed file corroborate the exact identifier addition"
+                               if established else "the correlation alone cannot exclude rival causes", ch_ev)],
                     "proof": {"reproduced": False, "sql": None, "detail": "", "limitations": [
-                        "Matched by the identifier named in the dbt error; the build was not re-run."]},
+                        "Matched by the identifier named in the dbt error; the build was not re-run.",
+                        "Exact model source before/after is cited for review." if diff_cites else
+                        "Exact model source before/after is unavailable; do not infer an edit target."]},
                     "confidence": None, "commit": l["commit"]})
             issue["commits_since_healthy"] = leads
         issues.append(issue)
-    if run is not None and not landed:
+    if manifest_total is None:
+        gaps.append({"gap": f"required landing/{batch_date}/manifest.json observation is absent; a zero-row query alone cannot establish source delivery",
+                     "evidence": land_ev})
+    if run is not None and not landed and manifest_total is not None:
         issues.append({"kind": "empty_batch", "evidence": [land_ev],
                        "statement": f"The {batch_date} batch landed 0 events (manifest total: {manifest_total}) [{land_ev}]."})
-    if run is not None and landed and (alert or {}).get("name") == "volume_drop":
-        trailing = [r["rows_landed"] for r in runs if r["batch_date"] < batch_date]
-        avg = sum(trailing) / len(trailing) if trailing else 0
+    # Alert labels/observations are claims; independently verify the volume
+    # threshold from the source records copied into the snapshot.
+    alert_name = (alert or {}).get("name")
+    trailing = [r["rows_landed"] for r in runs if r["batch_date"] < batch_date
+                and type(r.get("rows_landed")) is int and r["rows_landed"] >= 0]
+    avg = sum(trailing) / len(trailing) if trailing else 0
+    volume = {"landed": landed, "trailing_average": avg, "evidence": [land_ev, runs_ev],
+              "spike_verified": bool(run and avg > 0 and manifest_total == landed and landed > 2.0 * avg),
+              "drop_verified": bool(run and avg > 0 and manifest_total == landed and landed < 0.2 * avg)}
+    if alert_name == "volume_drop" and volume["drop_verified"]:
         issues.append({"kind": "volume_drop", "evidence": [land_ev, runs_ev],
                        "statement": (f"The source delivered {landed} events for {batch_date} against a recent average of "
-                                     f"{avg:.0f} [{land_ev}] [{runs_ev}]. Every delivered event is accounted for, so the "
-                                     f"shortfall is upstream of the pipeline, not a false alarm.")})
+                                     f"{avg:.0f} [{land_ev}] [{runs_ev}]. The independently verified shortfall "
+                                     f"is upstream of the pipeline, not a false alarm.")})
     # the source's own control total must agree with what actually landed, and with what the run recorded
     if manifest_total is not None and landed is not None and landed and manifest_total != landed:
         issues.append({"kind": "source_count_mismatch", "evidence": [land_ev],
@@ -218,7 +440,21 @@ def operational_checks(tb: Toolbox, batch_date: str, runs: list[dict], runs_ev: 
             gaps.append({"gap": f"no log lines for {run['run_id']}", "evidence": lg_ev})
         # a run recorded as successful whose own log ends in an unrecovered failure is contradictory telemetry;
         # a failure followed, in the same stage, by an explicit later success is recovered and only noted
-        terminal, recovered = _failure_lines(lg.get("lines", []))
+        lines = lg.get("lines", [])
+        if lg.get("malformed_log_lines"):
+            gaps.append({"gap": f"snapshot contains {lg['malformed_log_lines']} malformed run-log line(s); "
+                                 "terminal status cannot be verified", "evidence": lg_ev})
+            for item in lg.get("log_source_gaps", []):
+                gaps.append({"gap": f"Incomplete run log {item['source']} line {item['line']} ({item['failure_type']}); "
+                                     "valid lines remain observations, missing lines are not evidence of absence.", "evidence": lg_ev})
+        if lg["log_lines_total"] > len(lines):
+            gaps.append({"gap": f"run log for {run['run_id']} is incomplete: retrieved {len(lines)} of "
+                         f"{lg['log_lines_total']} lines; terminal status cannot be verified", "evidence": lg_ev})
+            terminal, recovered = [], []
+        elif lg.get("malformed_log_lines"):
+            terminal, recovered = [], []
+        else:
+            terminal, recovered = _failure_lines(lines)
         if terminal and run["status"] == "success":
             issues.append({"kind": "contradictory_terminal_state", "evidence": [runs_ev, lg_ev],
                            "statement": (f"Run {run['run_id']} is recorded as successful [{runs_ev}], but its log has "
@@ -233,7 +469,7 @@ def operational_checks(tb: Toolbox, batch_date: str, runs: list[dict], runs_ev: 
         gaps.append({"gap": "no fully reconciled run in the previous 7 days to compare against", "evidence": runs_ev})
     if manifest_total is None:
         gaps.append({"gap": f"no landing manifest for {batch_date}", "evidence": land_ev})
-    return {"issues": issues, "gaps": gaps}
+    return {"issues": issues, "gaps": gaps, "volume": volume}
 
 
 # --------------------------------------------------------------------------- correlate
@@ -245,6 +481,7 @@ def correlate(tb: Toolbox, finding: dict, batch_date: str, runs_ev: str, runs: l
     ctx["faulty_run"] = faulty
     lh = base["last_healthy"]
     ctx["last_healthy"] = lh
+    ctx["healthy_runs"] = base["healthy_runs"]
     ctx["runs_ev"] = runs_ev
     # No run reconciles when a view rewrites history; then diff against the previous run's recorded sha.
     ref = lh or base.get("previous_run")
@@ -410,6 +647,19 @@ def critic(tb: Toolbox, h: dict, finding: dict, ctx: dict, batch_date: str) -> l
     cat = h["category"]
     prof = ctx["profile"]
 
+    # Missing side evidence cannot establish absence or a cause that depends on
+    # it. Independent staging/code witnesses do not depend on these sources.
+    # Both retry mechanisms interpret offsets in the readable landing stream.
+    # Without complete IAM observations, an apparent match cannot exclude a
+    # changed grant shifting that stream; do not infer unrestricted access.
+    dependencies = {"permission_revoked": {"iam"}, "transient_network": {"iam"},
+                    "retry_replay_bug": {"iam"}, "unknown_pin_dropped": {"refdata", "landing"}}
+    scopes = dependencies.get(cat, set())
+    if scopes and any(g["scope"] in scopes for g in getattr(tb, "snapshot_source_gaps", lambda: [])()):
+        gap_ev, records = tb.call("snapshot_source_gaps")
+        h["cites"] = list(dict.fromkeys(h["cites"] + [gap_ev]))
+        return [_check("asiddha", "fail", "required source observations are incomplete for this hypothesis", gap_ev)]
+
     # 1. asiddha: citations retrieved, intact, and showing the signal
     ok, bad = store.validate_citations(h["cites"])
     signal_ok = True
@@ -434,7 +684,26 @@ def critic(tb: Toolbox, h: dict, finding: dict, ctx: dict, batch_date: str) -> l
     faulty_start = parse_ts(ctx["faulty_run"]["started_at"])
     lh = ctx.get("baseline_run") or ctx["last_healthy"]
     healthy_start = parse_ts(lh["started_at"]) if lh else None
-    if h.get("cause_time"):
+    if h.get("commit"):
+        # Author/committer timestamps can predate a merge or point into the
+        # future. Recorded deployed SHAs are stronger evidence of presence.
+        commit = h["commit"]
+        ev_f, present = tb.call("git_ancestor", ancestor=commit, deployed=ctx["faulty_run"]["git_sha"])
+        ev_b, before = (tb.call("git_ancestor", ancestor=commit, deployed=lh["git_sha"])
+                        if lh else (None, {"reachable": None}))
+        h["cites"] = list(dict.fromkeys(h["cites"] + [ev_f] + ([ev_b] if ev_b else [])))
+        if present["reachable"] is False or before["reachable"] is True:
+            res = "fail"
+            detail = "candidate commit was absent from the failing deployment or already reachable from the baseline deployment"
+        elif present["reachable"] is True and before["reachable"] is False:
+            res = "pass"
+            baseline = "last healthy run" if ctx.get("baseline_is_healthy", True) else "previous recorded run (not verified healthy)"
+            detail = (f"commit {commit[:8]} is reachable from failing run {ctx['faulty_run']['run_id']} and absent from "
+                      f"{baseline} {lh['run_id']}; deployment SHAs establish the observed window, not author timestamps")
+        else:
+            res, detail = "n/a", "no conclusive ancestry comparison for the recorded deployment window"
+        out.append(_check("kalatita", res, detail, ev_f))
+    elif h.get("cause_time"):
         t = parse_ts(h["cause_time"])
         if cat == "transient_network":
             fin = parse_ts(ctx["faulty_run"]["finished_at"])
@@ -498,10 +767,18 @@ def critic(tb: Toolbox, h: dict, finding: dict, ctx: dict, batch_date: str) -> l
         out.append(_check("savyabhicara", "n/a", "no specific change to compare against healthy runs"))
     elif cat in ("tz_partition", "code_change"):
         if h.get("commit"):
-            out.append(_check("savyabhicara", "pass", "the changed code was not deployed in any healthy run "
-                                                      "(healthy runs ran an earlier sha)" if ctx.get("baseline_is_healthy", True)
-                              else "no run reconciles (the stage rewrites history), but the previous run executed an "
-                                   "earlier sha without this change", ctx["runs_ev"]))
+            healthy = ctx.get("healthy_runs", [])
+            comparisons = [tb.call("git_ancestor", ancestor=h["commit"], deployed=r["git_sha"]) for r in healthy]
+            h["cites"] = list(dict.fromkeys(h["cites"] + [ev for ev, _ in comparisons]))
+            statuses = [v["reachable"] for _, v in comparisons]
+            if True in statuses:
+                result, detail = "fail", "candidate commit was reachable from at least one reconciled healthy deployment"
+            elif healthy and all(v is False for v in statuses):
+                result, detail = "pass", f"candidate commit absent from all {len(healthy)} reconciled healthy deployed SHAs"
+            else:
+                result, detail = "n/a", "no fully reconciled healthy deployment with conclusive ancestry to compare"
+            evidence = next((ev for ev, v in comparisons if v["reachable"] is True), comparisons[0][0] if comparisons else ctx["runs_ev"])
+            out.append(_check("savyabhicara", result, detail, evidence))
         else:
             ev, rows = tb.call("sql", query=(
                 f"select batch_date, count(*) filter (where hour(event_ts + interval 330 minute) * 60 + minute(event_ts + interval 330 minute) < 330) "
@@ -662,12 +939,17 @@ def counterbalance(hyps: list[dict], finding: dict | None = None) -> None:
 
     Two hypotheses that each explain a disjoint part of the loss (their explained counts add up to
     no more than what was lost) are complementary causes, not rivals."""
-    alive = [h for h in hyps if not h.get("rejected")]
+    alive = [h for h in hyps if not h.get("rejected")
+             and (h.get("source") != "model" or (
+                 h.get("establishes_cause", True) and (h.get("proof") or {}).get("reproduced") is True))]
     for h in alive:
         h["_score"] = sum(c["result"] == "pass" for c in h["critic"]) + 2 * bool(h.get("proof", {}).get("reproduced"))
     for h in hyps:
         if h.get("rejected"):
             h["critic"].append(_check("satpratipaksha", "n/a", "already rejected"))
+            continue
+        if h not in alive:
+            h["critic"].append(_check("satpratipaksha", "n/a", "model lead without causal replay cannot rival established evidence"))
             continue
         missing = (finding or {}).get("missing", 0)
         rivals = [r for r in alive if r is not h and r["category"] != h["category"]

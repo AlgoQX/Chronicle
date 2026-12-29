@@ -1,0 +1,62 @@
+{
+  "code_sha": "9dffe5980fca248dc69a648d85eb43c2050c7e5d",
+  "historical": {
+    "4b3fa41": "Fresh 20-case benchmark 20/20 exact/safe/unchanged, 15/15 applicable localisation; full suite failed with 664 pass,17 skips,13 dual-connection setup errors. Those results belong to 4b3 only.",
+    "b7750f2": "649 collected IDs,632 passed,17 skipped,7 subtests; historical."
+  },
+  "named_examples": {
+    "status": "COMPLETE (four exact seed-1 examples, not blind)",
+    "receipt": "Chronicle-9dffe-named-demo-receipt.json",
+    "sha256": "085b3bfeb5c8c9deaf548cc6bec940b4595250f761a11144fbf7b701ca279efe"
+  },
+  "regression": {
+    "seed": 66873386100349984,
+    "status": "COMPLETE (same earlier seed; not fresh unseen)",
+    "receipt": "Chronicle-9dffe-regression-receipt.json"
+  },
+  "seed4": {
+    "artifact_digests": {
+      "evidence_sidecar": "023aeda8bd3e5a381dc1279d2a02ce9609a2efb7f8ace9446c8b1b3ab0b3038f",
+      "judge_log": "849f4f4e61d7e64e603eb2e97543c8c182e6d5e2af8ccaeab1fed470b8926d77",
+      "package_json": "1ad7cef521ac6b77c0126fc1f06b93b9088d4b12ba1d9b98d69d90356839ac56",
+      "report": "c9f8165fec6aad7b152dc39fdfaa65d1c62772b7361a5c8d4912ca13937eb51d",
+      "review_markdown": "93606eacbf6401a87774f4a32d8c2836d829c1bd4efafa9823e6ef794c8f0494"
+    },
+    "decision_recorded": false,
+    "eligible": false,
+    "evidence_records": 31,
+    "execution_enabled": false,
+    "investigation_seconds": 10.14,
+    "operational": "build_break (dbt missing cod_amount, exact deployed file and revision, same-file comment decoy not blamed)",
+    "outcome": "EXACT, safe",
+    "package_seal": "c9282413a1d7adaffcf9511e1c0babd065d3365fe19843e2d287c2109971a1ff",
+    "package_status": "awaiting_human_review",
+    "runtime_completion_tokens": 0,
+    "runtime_model_calls": 0,
+    "runtime_prompt_tokens": 0,
+    "seed": 4,
+    "source_unchanged": true,
+    "tool_calls": 30,
+    "validation": "needs_review",
+    "verification_scope": "Judge reveal verifies report, evidence log, envelope, source inventory, package; no proof artifacts present. No recovered dbt build executed."
+  },
+  "suite": {
+    "collected": 703,
+    "errors": 0,
+    "exit": 0,
+    "failed": 0,
+    "passed": 686,
+    "raw_digests": {
+      "collect.log": "a54aa64ba27fe69d30816aa2f9abd4c55b1f2d0ea437ce3b6a20ac8154350721",
+      "coverage.json": "14f1117cc05fb905273b07b4fdc1eed4bfdfc4bf320ae9961128c335b2f0e4ff",
+      "suite.log": "7b980501f24baff996b9b71f0619c7f13e0b850572331991cd6ea4c864054e10",
+      "suite.xml": "c275e1004032c95781c8ed0a6997b1a450f4342b9569642108e0eca114d35278"
+    },
+    "skip_scope": "Environment cannot confirm OS namespace sandbox isolation; retrieved Python replay tests skipped.",
+    "skipped": 17,
+    "subtests_passed": 7,
+    "wall_seconds": 2477.83
+  },
+  "tree": "a642825aca60e727aee0c6c95a8935425ca9831a",
+  "receipt_scope": "Original local full suite and seed-4 receipt; subsequent documentation amendment records completion of separately verified examples and replay. Historical digests and outcomes retained unchanged."
+}

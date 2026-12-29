@@ -1,13 +1,18 @@
-"""Build the Level 1 presentation (docs/Chronicle_Level1.pptx) from docs/SLIDES.md.
+"""Build a Level 2 draft presentation from docs/SLIDES.md.
 
-    python scripts/make_deck.py      # needs python-pptx (not part of the investigator's pinned deps)
+    python -m pip install -r requirements.presentation.lock
+    python scripts/make_deck.py --output /tmp/Chronicle_Level2_Draft.pptx
+
+This optional dependency lock is separate from the investigator's runtime lock.
+Review and refresh the draft against the integrated release before submission.
 
 Each "## N. Title" section becomes a slide: its "On slide:" bullets go on the slide and its
 "Speaker notes:" paragraph goes into the slide's notes. A title slide and a closing slide with the
-submission details are added; anything the team still has to fill in is marked <fill in>.
+submission details are added. Historical benchmark claims remain scoped in the draft.
 """
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -20,7 +25,7 @@ from pptx.util import Emu, Inches, Pt
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "docs" / "SLIDES.md"
-OUT = ROOT / "docs" / "Chronicle_Level1.pptx"
+OUT = ROOT / "docs" / "Chronicle_Level2_Draft.pptx"
 
 INK = RGBColor(0x1B, 0x22, 0x2C)
 MUTED = RGBColor(0x5B, 0x66, 0x75)
@@ -104,7 +109,7 @@ def content_slide(prs, idx, total, title, bullets, notes):
         dot.font.name = FONT
         _runs(p, b, size, INK, False)
     foot = s.shapes.add_textbox(Inches(0.6), prs.slide_height - Inches(0.5), prs.slide_width - Inches(1.2), Inches(0.3))
-    _text(foot.text_frame, f"Chronicle  \u00B7  Shaastra FedEx Hackathon 2027, Level 1  \u00B7  {idx}/{total}", 10, MUTED)
+    _text(foot.text_frame, f"Chronicle  \u00B7  Shaastra FedEx Hackathon 2027, Level 2 draft  \u00B7  {idx}/{total}", 10, MUTED)
     s.notes_slide.notes_text_frame.text = notes
     return s
 
@@ -122,12 +127,12 @@ def title_slide(prs):
     sub.text_frame.word_wrap = True
     _text(sub.text_frame, "From one abnormal signal to a located, explained and proven cause, read-only.", 24, PAPER)
     p = sub.text_frame.add_paragraph()
-    _runs(p, "Shaastra FedEx Hackathon 2027 \u00B7 Self-Healing Platform track \u00B7 Level 1", 16, PAPER, False)
+    _runs(p, "Shaastra FedEx Hackathon 2027 \u00B7 Self-Healing Platform track \u00B7 Level 2", 16, PAPER, False)
     team = s.shapes.add_textbox(Inches(0.8), prs.slide_height - Inches(1.3), prs.slide_width - Inches(1.6), Inches(0.6))
     _text(team.text_frame, "Team Maattraan", 16, PAPER)
-    s.notes_slide.notes_text_frame.text = ("Chronicle is our Level 1 entry. It takes one abnormal signal from a live data "
+    s.notes_slide.notes_text_frame.text = ("Chronicle extends the Level 1 entry with advisory human-gated remediation. It takes one signal from a data "
                                            "platform and works out what broke, where and why, with evidence, a computed "
-                                           "confidence and a proof where one is possible, without writing to anything.")
+                                           "confidence and a proof where one is possible, without writing to source data. No change is applied.")
 
 
 def closing_slide(prs, total):
@@ -139,13 +144,13 @@ def closing_slide(prs, total):
     tf = body.text_frame
     tf.word_wrap = True
     lines = [
-        ("Repository: ", "github.com/AlgoQX/Chronicle (private until the team shares it)"),
+        ("Repository: ", "github.com/AlgoQX/Chronicle (verify judge access)"),
         ("Setup: ", "`make setup` (pinned requirements.lock, Python 3.11+)"),
-        ("Hero demo: ", "`make demo`  then  `python scripts/verify_report.py runtime/reports/<report>.json --full`"),
-        ("Live SQL proof: ", "`python scripts/run_scenario.py novel_stg`"),
+        ("Hero demo: ", "`make demo` (verified proposal; printed report and package paths)"),
+        ("Live SQL proof: ", "`make demo SCENARIO=novel_stg` (isolated SQL witness)"),
         ("Judge mode: ", "`python scripts/judge.py seed <any number> --reveal`  (or generate / investigate / reveal)"),
         ("Your own data: ", "`python scripts/judge.py snapshot <runtime dir> --batch-date YYYY-MM-DD`"),
-        ("AI usage: ", "docs/AI_USAGE.md  \u00B7  token totals: <fill in>"),
+        ("AI usage: ", "docs/AI_USAGE.md  \u00B7  measured and unavailable totals"),
     ]
     for i, (k, v) in enumerate(lines):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
@@ -160,6 +165,9 @@ def closing_slide(prs, total):
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=OUT, help="Draft PPTX output path")
+    args = parser.parse_args()
     slides = parse(SRC.read_text())
     if not slides:
         print("no slides found in docs/SLIDES.md")
@@ -171,8 +179,8 @@ def main() -> int:
     for i, sl in enumerate(slides, start=2):
         content_slide(prs, i, total, sl["title"], sl["bullets"], sl["notes"])
     closing_slide(prs, total)
-    prs.save(OUT)
-    print(f"wrote {OUT.relative_to(ROOT)} ({total} slides)")
+    prs.save(args.output)
+    print(f"wrote draft {args.output} ({total} slides); review against final release before submission")
     return 0
 
 

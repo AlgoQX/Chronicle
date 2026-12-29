@@ -1,0 +1,3 @@
+# Archived synthetic regression evidence
+
+These four example trees are byte-for-byte copies of the checked-in examples from executable candidate `c8576eec46041866d464dcf0d30067100465c729`. The retained evidence was produced earlier, under the historical runtime snapshot named in the former example README, not on the c857 candidate. They are stable legacy/mutation fixtures; their earlier report limitations and unavailable sealed parent revision are intentional and must not be interpreted as current release claims. Current public examples are verified separately. No synthetic QA decision is a human or production approval.

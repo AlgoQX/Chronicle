@@ -1,18 +1,12 @@
-# Chronicle remediation review examples
+# Exact advisory packages
 
-These four packages were derived from the sealed Chronicle evidence bundles using the Level 2 package builder. No production change or actual human approval has occurred.
+Four named seed-1 synthetic examples on exact 9dffe5980fca248dc69a648d85eb43c2050c7e5d: 145 local tools, 149 evidence records, 6 referenced hashed artifacts. Report/sidecar/proof and advisory JSON/Markdown packages verified, unchanged input inventories, zero model calls/tokens, no decisions or execution.
 
-| Scenario | Package status | Validation | Decision boundary |
-|---|---|---|---|
-| [Silent retry corruption](hero/review.md) | Awaiting human review | Needs review; a causal replay has not been established | Approval blocked; investigate or request changes |
-| [Novel staging SQL fault](novel_stg/review.md) | Awaiting human review | Validated on a sealed, masked witness in isolated memory | Eligible for a human review decision, not deployment |
-| [Insufficient evidence](no_trail_decoy/review.md) | Insufficient evidence | No actionable candidate | Collect more evidence; approval blocked |
-| [Healthy volume spike](diwali/review.md) | No change | No change recommended | Continue monitoring; approval blocked |
+| Case | Package status | Validation / eligibility |
+|---|---|---|
+| [hero](hero/review.md) | awaiting_human_review | needs_review / not eligible |
+| [novel_stg](novel_stg/review.md) | awaiting_human_review | validated / eligible |
+| [no_trail_decoy](no_trail_decoy/review.md) | insufficient_evidence | No actionable recommendation |
+| [diwali](diwali/review.md) | no_change | No actionable recommendation |
 
-From the repository root, independently verify the package and reproduce its validation against the exact source bundle:
-
-```sh
-python scripts/remediation.py --root examples/novel_stg verify level2_examples/novel_stg/package.json
-```
-
-The verifier checks report and evidence integrity, re-derives the recommendation, and repeats supported sandbox validation. It refuses altered packages, source artifacts or unsupported approval requests. The approval record is hash-bound and explicitly non-executing; an actor name is self-declared, not authenticated identity. Operators must independently determine production provenance, impact, and authorization.
+Eligibility is for offline captured witness and exact revision, not authenticated human approval or production rollout. No apply endpoint.

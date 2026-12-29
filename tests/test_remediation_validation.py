@@ -9,11 +9,12 @@ from remediation import validation
 from remediation.planner import recommend
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+ARCHIVED = Path(__file__).resolve().parent / "fixtures" / "archived_examples"
 
 
-def load_example(name, tmp_path):
+def load_example(name, tmp_path, *, archived=False):
     root = tmp_path / name
-    shutil.copytree(EXAMPLES / name, root)
+    shutil.copytree((ARCHIVED if archived else EXAMPLES) / name, root)
     report = json.loads(next((root / "reports").glob("*.json")).read_text())
     plans = recommend(report)["recommendations"]
     return root, report, plans
@@ -33,7 +34,7 @@ def test_actual_sealed_sql_control_validates_without_writing(tmp_path):
 
 
 def test_tampered_artifact_fails_closed(tmp_path, monkeypatch):
-    root, report, plans = load_example("novel_stg", tmp_path)
+    root, report, plans = load_example("novel_stg", tmp_path, archived=True)
     rec = next(r for r in plans if r["change_type"] == "code_revision")
     proof = report["root_causes"][0]["proof"]
     p = root / proof["test_path"]
@@ -45,7 +46,7 @@ def test_tampered_artifact_fails_closed(tmp_path, monkeypatch):
 
 
 def test_unsealed_and_forged_recommendation_fail_closed(tmp_path, monkeypatch):
-    root, report, plans = load_example("novel_stg", tmp_path)
+    root, report, plans = load_example("novel_stg", tmp_path, archived=True)
     rec = next(r for r in plans if r["change_type"] == "code_revision")
     monkeypatch.setattr(validation.replay, "sql_replay", lambda *a, **kw: pytest.fail("replayed unbound proposal"))
     changed = copy.deepcopy(report)
@@ -57,7 +58,7 @@ def test_unsealed_and_forged_recommendation_fail_closed(tmp_path, monkeypatch):
 
 
 def test_missing_log_fails_closed(tmp_path):
-    root, report, plans = load_example("novel_stg", tmp_path)
+    root, report, plans = load_example("novel_stg", tmp_path, archived=True)
     next((root / "reports").glob("*.jsonl")).unlink()
     assert validation.validate_recommendation(report, plans[0], root)["status"] == "blocked"
 
@@ -92,7 +93,7 @@ def test_literal_parser_does_not_execute_calls():
 
 
 def test_source_mutation_during_replay_blocks(tmp_path, monkeypatch):
-    root, report, plans = load_example("novel_stg", tmp_path)
+    root, report, plans = load_example("novel_stg", tmp_path, archived=True)
     rec = next(r for r in plans if r["change_type"] == "code_revision")
     original = validation.replay.sql_replay
     def change_source(*a, **kw):
@@ -102,3 +103,28 @@ def test_source_mutation_during_replay_blocks(tmp_path, monkeypatch):
     out = validation.validate_recommendation(report, rec, root)
     assert out["status"] == "blocked"
     assert out["source_unchanged"] is False
+
+
+@pytest.mark.parametrize("offset", ["interval 0 minute", "interval 330 minute",
+                                    "interval '330' minute", "interval 1440 minute"])
+def test_bounded_literal_minute_offset_is_row_local(offset):
+    sql = f"SELECT event_id, cast(event_ts + {offset} as date) AS event_date FROM data"
+    assert validation._safe_sql(sql, "data")
+
+
+@pytest.mark.parametrize("offset", [
+    "interval (weight_kg) minute", "interval (1 + 2) minute",
+    "interval -330 minute", "interval 1.5 minute", "interval 1441 minute",
+    "interval 999999999 minute", "interval 330 second", "interval 1 day",
+    "interval '330 minutes'", "interval '330' invalid",
+    "interval '330' minute to second", "interval '1e3' minute",
+    "interval (random()) minute", "interval '330 minute; DROP TABLE data'",
+])
+def test_computed_unbounded_or_wrong_unit_interval_rejected(offset):
+    assert not validation._safe_sql(f"SELECT event_id, event_ts + {offset} FROM data", "data")
+
+
+def test_literal_interval_does_not_widen_other_sql_nodes():
+    assert not validation._safe_sql("SELECT interval 330 minute FROM data", "data")
+    assert not validation._safe_sql("SELECT event_id FROM data WHERE event_ts + interval 330 minute > now()", "data")
+    assert not validation._safe_sql("SELECT event_id FROM data; SELECT event_ts + interval 330 minute FROM data", "data")

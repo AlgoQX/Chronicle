@@ -12,7 +12,8 @@ it runs in its own process, refuses to run twice, and records the report's file 
 reveal re-scores that exact sealed report and never rebuilds anything: it exits nonzero if the report
 file, its evidence chain or envelope, any proof artifact, or the sealed oracle differ from what was
 recorded. snapshot investigates a private copy of the judge's runtime and checks that the source is
-byte-identical afterwards.
+byte-identical afterwards. Successful investigations also build and re-verify a
+Level 2 proposal outside the proof root. No decision is recorded and execution stays off.
 """
 from __future__ import annotations
 
@@ -22,9 +23,11 @@ import hashlib
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
+import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -34,6 +37,8 @@ from investigator.evidence import verify_report  # noqa: E402
 from investigator.graph import investigate  # noqa: E402
 from monitor.alert import check_batch  # noqa: E402
 from chronicle_platform.runtime import Runtime  # noqa: E402
+from remediation import package  # noqa: E402
+from scripts.level2_handoff import build_handoff, print_handoff  # noqa: E402
 
 
 def _sha(path: Path) -> str:
@@ -53,7 +58,7 @@ def show(report: dict, rt_root: Path) -> None:
         w("\nWhere (event-id reconciliation):")
         for f in report["findings"]:
             tag = "FIRST VIOLATED" if f.get("first_violated") else ("on alert lineage" if f.get("on_alert_lineage") else "independent")
-            w(f"  [{tag}] {f['boundary']}: {f['missing']} lost, {f['duplicated']} duplicated, {f['extra']} extra  {f['evidence']}")
+            w(f"  [{tag}] {f['boundary']}: {f['missing']} lost, {f['duplicated']} duplicated, {f.get('partial', 0)} partial, {f['extra']} extra  {f['evidence']}")
     w("\nWhy (accepted explanations):")
     if not [c for c in report["root_causes"] if c.get("establishes_cause", True)]:
         w("  Chronicle abstains: no explanation survived the checks and the proof step.")
@@ -127,7 +132,7 @@ def generate(seed: int) -> str:
     os.chmod(oracle_path, 0o400)
     os.chmod(sealed, 0o500)
     _save(d, {"run_id": run_id, "batch_date": truth["batch_date"], "oracle_sha256": _sha(oracle_path),
-              "inputs_sha256": inputs_fingerprint(rt), "generated": dt.datetime.now(dt.timezone.utc).isoformat()})
+              "inputs_sha256": inputs_fingerprint(rt), "review_required": True, "generated": dt.datetime.now(dt.timezone.utc).isoformat()})
     print(f"Generated judge run {run_id}. Seed and ground truth sealed in {sealed} (sha256 recorded in run.json).")
     print("The sealed folder is protected by file mode and process separation under the same OS user, not by "
           "an OS-enforced identity boundary.")
@@ -137,7 +142,7 @@ def generate(seed: int) -> str:
 def investigate_run(run_id: str) -> int:
     d = _run_dir(run_id)
     meta = json.loads((d / "run.json").read_text())
-    if meta.get("report"):
+    if meta.get("report") or meta.get("no_alert"):
         print(f"Run {run_id} was already investigated ({meta['report']}); a run is investigated once.")
         return 1
     from blind_benchmark import inputs_fingerprint
@@ -147,6 +152,9 @@ def investigate_run(run_id: str) -> int:
         return 2
     alert = check_batch(rt_root, dt.date.fromisoformat(meta["batch_date"]))
     if alert is None:
+        if inputs_fingerprint(Runtime(rt_root)) != meta["inputs_sha256"]:
+            print("DISCREPANCY: platform inputs changed during the no-alert check")
+            return 2
         meta["report"] = None
         meta["no_alert"] = True
         _save(d, meta)
@@ -158,9 +166,20 @@ def investigate_run(run_id: str) -> int:
     meta.update({"report": str(rpath.relative_to(d)), "report_sha256": _sha(rpath),
                  "envelope_sha256": (report.get("envelope") or {}).get("sha256"),
                  "investigated": dt.datetime.now(dt.timezone.utc).isoformat()})
-    _save(d, meta)
-    print(f"\nReport: {rpath}\nSealed. Score it with: python scripts/judge.py reveal {run_id}")
-    return 0
+    try:
+        review = build_handoff(rpath, rt_root, d / "review")
+        if inputs_fingerprint(Runtime(rt_root)) != meta["inputs_sha256"]:
+            raise ValueError("Platform input inventory changed")
+        meta.update({"review_package": "review/package.json", "review_sha256": review["sha256"]})
+        _save(d, meta)
+        print(f"\nReport: {rpath}\nSealed. Score it with: python scripts/judge.py reveal {run_id}")
+        print_handoff(review, d / "review")
+        return 0
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError) as exc:
+        meta["handoff_failed"] = True
+        _save(d, meta)
+        print(f"Level 2 handoff failed ({type(exc).__name__}); no decision recorded.", file=sys.stderr)
+        return 2
 
 
 def reveal(run_id: str) -> int:
@@ -194,6 +213,22 @@ def reveal(run_id: str) -> int:
                 problems += verify_artifacts(report, d / "platform")
                 if (report.get("envelope") or {}).get("sha256") != meta.get("envelope_sha256"):
                     problems.append("report envelope differs from the one recorded at investigation")
+    if meta.get("handoff_failed") or (meta.get("review_required") and report is not None
+                                     and not meta.get("review_package")):
+        problems.append("Level 2 handoff did not verify")
+    if meta.get("review_package") and report is not None:
+        try:
+            rel = Path(meta["review_package"])
+            if rel != Path("review/package.json"):
+                raise ValueError("Unexpected package location")
+            review = package.parse(package.read_file(d / rel))
+            package.verify(review, d / "platform")
+            if review["sha256"] != meta.get("review_sha256"):
+                raise ValueError("Package seal changed")
+            if package.read_file(d / "review" / "review.md") != package.markdown(review).encode("utf-8"):
+                raise ValueError("Markdown does not match package")
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
+            problems.append("Level 2 package or readable review failed verification")
     if problems:
         for p in problems:
             print(f"DISCREPANCY: {p}")
@@ -237,28 +272,64 @@ def _tree_digest(root: Path) -> str:
 
 
 def run_snapshot(runtime_dir: Path, batch_date: str, alert_path: Path | None) -> int:
-    """Investigate a private copy: the judge's runtime is never written to."""
-    links = [p for p in runtime_dir.rglob("*") if p.is_symlink()]
-    if links or runtime_dir.is_symlink():
-        print(f"Refusing: the snapshot contains {len(links) or 1} symlink(s) (first: {(links or [runtime_dir])[0]}); "
-              "pass a plain directory.")
+    """Investigate a private copy, verify a proposal, and check the original tree on every exit."""
+    try:
+        runtime_dir = package.checked_path(runtime_dir)
+        parent = package.checked_path(JUDGE)
+    except ValueError:
+        print("Refusing a snapshot or output directory with symlink components.")
         return 2
-    before = _tree_digest(runtime_dir)
-    work = JUDGE / f"snapshot-{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%SZ}-{os.urandom(3).hex()}"
-    shutil.copytree(runtime_dir, work / "platform", symlinks=True)
-    alert = json.loads(alert_path.read_text()) if alert_path else check_batch(work / "platform", dt.date.fromisoformat(batch_date))
-    if alert is None:
-        print("The monitor raised no alert for that batch; pass --alert with your own alert JSON to investigate anyway.")
-        return 0
-    report = investigate(alert, runtime_root=work / "platform", label="judge-snapshot")
-    show(report, work / "platform")
-    after = _tree_digest(runtime_dir)
-    print(f"\nReport: {work / 'platform' / 'reports' / (report['incident_id'] + '.json')}")
-    if after != before:
-        print("DISCREPANCY: the source runtime changed during the investigation")
+    if not runtime_dir.is_dir() or parent.is_relative_to(runtime_dir):
+        print("Refusing: use an existing snapshot directory outside the judge output tree.")
         return 2
-    print(f"Source runtime unchanged (tree sha256 {before[:16]}…).")
-    return 0
+    try:
+        # Refuse special files before copying or fingerprinting; never open
+        # imported FIFOs/devices/sockets, or traverse linked source paths.
+        for path in runtime_dir.rglob("*"):
+            mode = path.lstat().st_mode
+            if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode)):
+                print("Refusing: the snapshot contains a symlink or nonregular object; pass a plain directory.")
+                return 2
+    except OSError:
+        print("Refusing: the snapshot inventory could not be inspected.")
+        return 2
+    try:
+        before = _tree_digest(runtime_dir)
+    except OSError:
+        print("Could not fingerprint the source snapshot; not investigating.")
+        return 2
+    rc = 0
+    report = review = work = None
+    try:
+        parent.mkdir(parents=True, exist_ok=True)
+        work = Path(tempfile.mkdtemp(prefix="snapshot-", dir=parent))
+        shutil.copytree(runtime_dir, work / "platform", symlinks=True)
+        alert = json.loads(alert_path.read_text()) if alert_path else check_batch(work / "platform", dt.date.fromisoformat(batch_date))
+        if alert is None:
+            print("The monitor raised no alert for that batch; pass --alert with your own alert JSON to investigate anyway. "
+                  "No package was generated.")
+        else:
+            report = investigate(alert, runtime_root=work / "platform", label="judge-snapshot")
+            rpath = work / "platform" / "reports" / (report["incident_id"] + ".json")
+            review = build_handoff(rpath, work / "platform", work / "review")
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError, RecursionError) as exc:
+        print(f"Snapshot handoff failed ({type(exc).__name__}); no decision recorded.", file=sys.stderr)
+        rc = 2
+    finally:
+        try:
+            after = _tree_digest(runtime_dir)
+        except OSError:
+            after = None
+        if after != before:
+            print("DISCREPANCY: the source runtime changed or could not be re-fingerprinted")
+            rc = 2
+        else:
+            print(f"Source runtime unchanged (tree sha256 {before[:16]}…).")
+    if rc == 0 and report is not None and review is not None:
+        show(report, work / "platform")
+        print(f"\nReport: {work / 'platform' / 'reports' / (report['incident_id'] + '.json')}")
+        print_handoff(review, work / "review")
+    return rc
 
 
 def main():
@@ -290,7 +361,7 @@ def main():
     if a.runtime_dir.is_symlink():
         print(f"Refusing: {a.runtime_dir} is itself a symlink; pass a plain directory.")
         return 2
-    return run_snapshot(a.runtime_dir.resolve(), a.batch_date, a.alert)
+    return run_snapshot(a.runtime_dir.absolute(), a.batch_date, a.alert)
 
 
 if __name__ == "__main__":

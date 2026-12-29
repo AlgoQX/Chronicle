@@ -1,0 +1,239 @@
+{
+  "code_sha": "9dffe5980fca248dc69a648d85eb43c2050c7e5d",
+  "end_utc": "2026-12-27T12:51:36.859097+00:00",
+  "gate": {
+    "execution_enabled": false,
+    "human_decision_required": true
+  },
+  "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "requirements_lock_sha256": "b8a5de59e93c46ab9ffcf58409f51e14f26858fbb9bb99895cb3e80f6615c42e",
+  "scenarios": [
+    {
+      "causes": [
+        {
+          "category": "retry_replay_bug",
+          "confidence_heuristic": 0.75,
+          "reproduced": false,
+          "stage": "ingest"
+        }
+      ],
+      "decision_recorded": false,
+      "evidence_records": 47,
+      "findings": [
+        {
+          "duplicated": 300,
+          "extra": 0,
+          "missing": 300,
+          "partial": 0,
+          "stage": "ingest"
+        }
+      ],
+      "package_sha256": "e5a99a78604f209778a76e91ccdd710f85d96727b688af8cf2d1bed268307ffa",
+      "package_status": "awaiting_human_review",
+      "recommendations": [
+        {
+          "approval_eligible": false,
+          "category": "retry_replay_bug",
+          "id": "REM-ING-H1",
+          "validation": "needs_review"
+        }
+      ],
+      "referenced_artifacts": 3,
+      "report_envelope_sha256": "4bc6007871e5347e60bfc517ec0db9845786bdeaf223a593a662fa689897aaef",
+      "scenario": "hero",
+      "seed": 1,
+      "source_sha256_after": "1c5b7fa73b9092badbdc30b4f1ae131bb0162658d0a999891e20a00ef426bc4e",
+      "source_sha256_before": "1c5b7fa73b9092badbdc30b4f1ae131bb0162658d0a999891e20a00ef426bc4e",
+      "stats": {
+        "evidence_records": 47,
+        "latency_s": 16.2,
+        "llm_calls": 0,
+        "llm_logical_calls": 0,
+        "llm_tokens": {
+          "completion": 0,
+          "prompt": 0
+        },
+        "llm_transport_calls": 0,
+        "llm_usage_missing_attempts": 0,
+        "model_evidence_requests": 0,
+        "model_novel_probes": 0,
+        "model_probes": 0,
+        "model_probes_cited_by_accepted_causes": 0,
+        "model_proposals": 0,
+        "model_proposals_accepted": 0,
+        "model_rounds": 0,
+        "model_thinking_off": null,
+        "planner": "deterministic",
+        "structured_output": "none",
+        "tool_calls": 46
+      },
+      "verdict": "incident"
+    },
+    {
+      "causes": [
+        {
+          "category": "code_change",
+          "confidence_heuristic": 0.83,
+          "reproduced": true,
+          "stage": "stg_shipment_events"
+        }
+      ],
+      "decision_recorded": false,
+      "evidence_records": 39,
+      "findings": [
+        {
+          "duplicated": 0,
+          "extra": 0,
+          "missing": 4971,
+          "partial": 0,
+          "stage": "stg_shipment_events"
+        }
+      ],
+      "package_sha256": "df722cf75eac0c4ea15b4d1f88a98389c98db0e3025d6b2413c4e8f6b5428864",
+      "package_status": "awaiting_human_review",
+      "recommendations": [
+        {
+          "approval_eligible": true,
+          "category": "code_change",
+          "id": "REM-STG-H1",
+          "validation": "validated"
+        }
+      ],
+      "referenced_artifacts": 3,
+      "report_envelope_sha256": "24d74280b4c7e6c8bf74977698fdd7d972f6aa0d05b48b7b9927fd5ad2b85a64",
+      "scenario": "novel_stg",
+      "seed": 1,
+      "source_sha256_after": "633f3317534b8704c546a710b5312132e647834f53e5c46dc0d37a6763d9a2a5",
+      "source_sha256_before": "633f3317534b8704c546a710b5312132e647834f53e5c46dc0d37a6763d9a2a5",
+      "stats": {
+        "evidence_records": 39,
+        "latency_s": 15.03,
+        "llm_calls": 0,
+        "llm_logical_calls": 0,
+        "llm_tokens": {
+          "completion": 0,
+          "prompt": 0
+        },
+        "llm_transport_calls": 0,
+        "llm_usage_missing_attempts": 0,
+        "model_evidence_requests": 0,
+        "model_novel_probes": 0,
+        "model_probes": 0,
+        "model_probes_cited_by_accepted_causes": 0,
+        "model_proposals": 0,
+        "model_proposals_accepted": 0,
+        "model_rounds": 0,
+        "model_thinking_off": null,
+        "planner": "deterministic",
+        "structured_output": "none",
+        "tool_calls": 38
+      },
+      "verdict": "incident"
+    },
+    {
+      "causes": [
+        {
+          "category": "post_ingest_mutation",
+          "confidence_heuristic": 0.4,
+          "reproduced": false,
+          "stage": "ingest"
+        }
+      ],
+      "decision_recorded": false,
+      "evidence_records": 37,
+      "findings": [
+        {
+          "duplicated": 0,
+          "extra": 0,
+          "missing": 366,
+          "partial": 0,
+          "stage": "ingest"
+        }
+      ],
+      "package_sha256": "abbae9b54415409b290efbf182529e8297e8df67a6cb820d509a0d0d85d769d8",
+      "package_status": "insufficient_evidence",
+      "recommendations": [],
+      "referenced_artifacts": 0,
+      "report_envelope_sha256": "37dd6f0532a6d00172f2f4c1f43dd4b43343a7f18db96a00f7c822c855312ec0",
+      "scenario": "no_trail_decoy",
+      "seed": 1,
+      "source_sha256_after": "ec5ae02f51d27e44141fbfe8895be6eeaf7221e22124d31bbd390136d395f2e9",
+      "source_sha256_before": "ec5ae02f51d27e44141fbfe8895be6eeaf7221e22124d31bbd390136d395f2e9",
+      "stats": {
+        "evidence_records": 37,
+        "latency_s": 14.48,
+        "llm_calls": 0,
+        "llm_logical_calls": 0,
+        "llm_tokens": {
+          "completion": 0,
+          "prompt": 0
+        },
+        "llm_transport_calls": 0,
+        "llm_usage_missing_attempts": 0,
+        "model_evidence_requests": 0,
+        "model_novel_probes": 0,
+        "model_probes": 0,
+        "model_probes_cited_by_accepted_causes": 0,
+        "model_proposals": 0,
+        "model_proposals_accepted": 0,
+        "model_rounds": 0,
+        "model_thinking_off": null,
+        "planner": "deterministic",
+        "structured_output": "none",
+        "tool_calls": 36
+      },
+      "verdict": "insufficient_evidence"
+    },
+    {
+      "causes": [
+        {
+          "category": "festive_volume",
+          "confidence_heuristic": 0.9,
+          "reproduced": false,
+          "stage": null
+        }
+      ],
+      "decision_recorded": false,
+      "evidence_records": 26,
+      "findings": [],
+      "package_sha256": "fc9f57bfe79476a2acd7d38b7e847fca279e36493c837a692d4827a1669acafb",
+      "package_status": "no_change",
+      "recommendations": [],
+      "referenced_artifacts": 0,
+      "report_envelope_sha256": "d1a81b19d35364e7a5386eef41051846a309e2ae3ac3d3d2affb0944fa6d6db9",
+      "scenario": "diwali",
+      "seed": 1,
+      "source_sha256_after": "40863b8d6adc24c41f20034060b81d5570a589050928939280733e4a099e15bc",
+      "source_sha256_before": "40863b8d6adc24c41f20034060b81d5570a589050928939280733e4a099e15bc",
+      "stats": {
+        "evidence_records": 26,
+        "latency_s": 14.14,
+        "llm_calls": 0,
+        "llm_logical_calls": 0,
+        "llm_tokens": {
+          "completion": 0,
+          "prompt": 0
+        },
+        "llm_transport_calls": 0,
+        "llm_usage_missing_attempts": 0,
+        "model_evidence_requests": 0,
+        "model_novel_probes": 0,
+        "model_probes": 0,
+        "model_probes_cited_by_accepted_causes": 0,
+        "model_proposals": 0,
+        "model_proposals_accepted": 0,
+        "model_rounds": 0,
+        "model_thinking_off": null,
+        "planner": "deterministic",
+        "structured_output": "none",
+        "tool_calls": 25
+      },
+      "verdict": "false_alarm"
+    }
+  ],
+  "scope": "named synthetic cases only; not a blind benchmark",
+  "start_utc": "2026-12-27T12:42:51.419552+00:00",
+  "tree": "a642825aca60e727aee0c6c95a8935425ca9831a",
+  "verified_all": true
+}

@@ -1,5 +1,7 @@
 PY ?= python3
 VENV ?= .venv
+SCENARIO ?= hero
+SEED ?= 1
 BIN := $(VENV)/bin
 
 .PHONY: setup demo ui demo-ui demo-token-check test bench clean
@@ -15,9 +17,9 @@ $(VENV)/.installed: requirements.lock
 
 setup: $(VENV)/.installed
 
-# One command: build the platform, inject the hero fault, raise the alert, investigate.
+# One command: synthetic incident -> verified report -> verified advisory proposal; no decision.
 demo: setup
-	DO_NOT_TRACK=1 $(BIN)/python scripts/run_scenario.py hero
+	DO_NOT_TRACK=1 $(BIN)/python scripts/level2_demo.py --scenario "$(SCENARIO)" --seed "$(SEED)"
 
 # Read-only investigator UI. Loopback only; the demo harness routes answer 404.
 ui: setup

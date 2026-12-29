@@ -17,12 +17,41 @@ def render(r: dict) -> str:
          f"**Alert:** {r['alert'].get('name')} on `{r['alert'].get('dataset')}`: {r['alert'].get('message')}", "",
          f"**Verdict:** {r['verdict']} (domain {r.get('domain')}, severity {r.get('severity')})", "",
          "## Summary", "", r.get("summary", ""), ""]
+    # Optional fields keep historical sealed reports readable without
+    # inventing missing dates or claiming a chronology across unknown offsets.
+    def inline(value):
+        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=True)
+        text = text.replace("|", "\\u007c").replace("<", "\\u003c").replace(">", "\\u003e")
+        text = text.replace(chr(96), "\\u0060").replace("\n", "\\n").replace("\r", "\\r")
+        return chr(96) + text + chr(96)
+
+    if r.get("timeline"):
+        L += ["## Timeline (recorded observations)", "",
+              "Offset-aware observations are normalized to UTC; timezone-unknown and unavailable times are separate.",
+              "", "| Time | Basis | Event / context | Evidence |", "|---|---|---|---|"]
+        for event in r["timeline"]:
+            context = {k: v for k, v in event.items() if k not in ("timestamp", "time_basis", "evidence")}
+            stamp = event.get("timestamp")
+            L.append(f"| {inline(stamp) if stamp else 'Time unavailable'} | {inline(event.get('time_basis', 'not recorded'))} | {inline(context)} | {inline(event.get('evidence', []))} |")
+        L.append("")
+    if r.get("affected_dates"):
+        L += ["## Affected dates (observed violations and identity gaps)", "",
+              "Dates are observed in captured evidence; historical causation and unobserved dates are not established.", ""]
+        for day in r["affected_dates"]:
+            note = "; " + inline(day["observations"]) if day.get("observations") else ""
+            L.append(f"- {inline(day.get('batch_date'))}: {inline(day.get('evidence', []))}{note}")
+        L.append("")
+    if r.get("causal_chain"):
+        L += ["## Causal chain (evidence-linked claims)", ""]
+        for item in r["causal_chain"]:
+            L.append(f"- {inline(item)}")
+        L.append("")
     if r.get("findings"):
-        L += ["## Where (event-id reconciliation)", "", "| Boundary | Lost | Duplicated | Extra | Role | Evidence |",
-              "|---|---|---|---|---|---|"]
+        L += ["## Where (event-id reconciliation)", "", "| Boundary | Lost | Duplicated | Partial loss | Extra | Role | Evidence |",
+              "|---|---|---|---|---|---|---|"]
         for f in r["findings"]:
             role = "first violated" if f.get("first_violated") else ("on alert lineage" if f.get("on_alert_lineage") else "independent")
-            L.append(f"| {f['boundary']} | {f['missing']} | {f['duplicated']} | {f.get('extra', 0)} | {role} | {', '.join(f['evidence'])} |")
+            L.append(f"| {f['boundary']} | {f['missing']} | {f['duplicated']} | {f.get('partial', 0)} | {f.get('extra', 0)} | {role} | {', '.join(f['evidence'])} |")
         L.append("")
     for o in r.get("operational") or []:
         L.append(f"- Operational: {o['statement']}")
